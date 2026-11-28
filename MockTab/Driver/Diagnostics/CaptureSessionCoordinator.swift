@@ -256,7 +256,18 @@ final class CaptureSessionCoordinator: ObservableObject {
                     width: $0.width, lastApplied: $0.lastApplied, setting: $0.setting,
                     productID: String(format: "0x%04X", $0.deviceProductID),
                     pairedProductID: $0.pairedProductID == 0 ? nil : String(format: "0x%04X", $0.pairedProductID))
-            })
+            },
+            appOverrides: Self.appOverridesSnapshot(s.appOverrides))
+    }
+
+    private static func appOverridesSnapshot(_ overrides: [TabletSettings.AppOverride]) -> [CaptureAppOverride]? {
+        guard !overrides.isEmpty else { return nil }
+        return overrides.map { o in
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: o.bundleID)
+            let family = AppFamily.of(bundleID: o.bundleID, bundleURL: url)
+            return CaptureAppOverride(
+                family: family.rawValue, bundleID: family == .apple ? o.bundleID : nil, keys: o.overriddenKeys.sorted())
+        }
     }
 
     /// Every tool the registry has ever recorded for this tablet, newest

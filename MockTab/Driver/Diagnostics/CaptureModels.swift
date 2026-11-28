@@ -121,7 +121,10 @@ struct CaptureResult: Codable {
     /// - 33: the primary entry in `interfaces` leaves out `reports` and
     ///   `hidReportDescriptor`; the top level holds them.
     /// - 34: `senseOnlyPen`.
-    var captureVersion: Int = 34
+    /// - 35: `appSettings.appOverrides`, and log notes for each posted
+    ///   press and release (target kind, offset from the window top, and
+    ///   whether the window moved).
+    var captureVersion: Int = 35
     /// App marketing version and build-date stamp (`MockTabBuildDate` from the
     /// bundle) of the binary that recorded this capture. Nil only if the keys
     /// are somehow absent.
@@ -768,6 +771,19 @@ struct CaptureAppSettings: Codable {
     /// The pen `penBindings` belong to, named as in `everSeenTools`. Nil
     /// when no pen entered since launch, so they're the tablet's defaults.
     var penBindingsTool: String?
+
+    /// Apps with their own settings: Apple's by bundle ID, others by kind
+    /// only, with the setting keys each changes. Nil when there are none.
+    var appOverrides: [CaptureAppOverride]?
+}
+
+/// See `CaptureAppSettings.appOverrides`.
+struct CaptureAppOverride: Codable {
+    /// An `AppFamily` raw value: apple, electron, chromium, or other.
+    var family: String
+    /// Set for Apple's apps only.
+    var bundleID: String?
+    var keys: [String]
 }
 
 /// See `CaptureAppSettings.penDeadBand`.
