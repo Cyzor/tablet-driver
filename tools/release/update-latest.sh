@@ -88,7 +88,7 @@ if [[ "$TAG" == "snapshot" ]]; then
     m=("${BASH_REMATCH[@]}")
     BODY_NOTES=$(jq -r '.body' <<<"$INFO" | tr -d '\r' | { grep -v '^[[:space:]]*$' || true; } | tail -1 \
         | sed -E 's/^Notes: //; s/^[[:space:]]+//; s/[[:space:]]+$//')
-    if [[ "$BODY_NOTES" =~ ^(Built:|Commit:|Rolling\ pre-release|[0-9]{4}-[0-9]{2}-[0-9]{2}$) ]]; then
+    if [[ "$BODY_NOTES" =~ ^(Built:|Commit:|Rolling\ pre-release|[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2} UTC)?$) ]]; then
         BODY_NOTES=""
     fi
     if [[ -n "$BODY_NOTES" ]]; then

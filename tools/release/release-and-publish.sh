@@ -84,7 +84,8 @@ if (( SNAPSHOT )); then
 
     # update-latest.sh takes the body's last line as the notes; without
     # notes, it uses CHANGELOG.md's Unreleased line.
-    BUILT_ON=$(date -u +'%Y-%m-%d')
+    # Labeled, so a stamp past midnight UTC doesn't read as tomorrow.
+    BUILT_ON=$(date -u +'%Y-%m-%d %H:%M UTC')
     NOTES_FILE=${SNAPSHOT_NOTES:-}
     NOTES_LINE=""
     if [[ -n "$NOTES_FILE" && -s "$NOTES_FILE" ]]; then
@@ -115,6 +116,10 @@ $(grep -v '^[[:space:]]*$' "$NOTES_FILE" | tr '\n' ' ' | sed -E 's/ +$//')"
     git tag -f -a snapshot -m "$STAMP" HEAD
     git push origin snapshot --force
     gh release edit snapshot --notes "$BODY"
+    # Adding an image keeps the release's first publish date. Publishing it
+    # again shows today's; its downloads are private for those few seconds.
+    gh release edit snapshot --draft=true >/dev/null
+    gh release edit snapshot --draft=false --prerelease >/dev/null
 
     echo "==> Opening the release"
     gh release view snapshot --web
