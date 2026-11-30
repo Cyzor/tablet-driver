@@ -588,7 +588,8 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
             FlightRecorder.shared.note("Mac's thermal state: \(state)")
         })
         let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical], queue: .global(qos: .utility))
-        pressure.setEventHandler { [weak pressure] in
+        // @Sendable: runs on the utility queue, so it must not inherit start()'s MainActor isolation.
+        pressure.setEventHandler { @Sendable [weak pressure] in
             guard let event = pressure?.data else { return }
             let level = event.contains(.critical) ? "critical" : event.contains(.warning) ? "warning" : "normal"
             FlightRecorder.shared.note("memory pressure: \(level)")
