@@ -219,6 +219,8 @@ final class CaptureSessionCoordinator: ObservableObject {
     private func appSettingsSnapshot(_ source: DeviceContext?) -> CaptureAppSettings? {
         guard let source else { return nil }
         let s = source.settings
+        // The pen the injector uses; a serial pen's own values beat the tablet's.
+        let pen = source.activeTool
         let band = HIDThread.shared.performAndWait { [injector = source.injector] in
             injector.penDeadBandReading
         }
@@ -235,16 +237,9 @@ final class CaptureSessionCoordinator: ObservableObject {
             displayRegionWidth: s.displayRegionWidth,
             displayRegionHeight: s.displayRegionHeight,
             hasCalibration: !s.calibrationEntries.isEmpty,
-            // Omitted when linear, so its presence in a file always means
-            // the curve is a candidate cause.
-            pressureCurve: s.pressureCurve == .linear
-                ? nil
-                : String(
-                    format: "%.3f,%.3f %.3f,%.3f",
-                    s.pressureCurve.p1.x, s.pressureCurve.p1.y,
-                    s.pressureCurve.p2.x, s.pressureCurve.p2.y),
-            smoothingStrength: s.smoothingStrength,
-            pressureSmoothingStrength: s.pressureSmoothingStrength,
+            pressureCurve: Self.curveText(pen.pressureCurve),
+            smoothingStrength: pen.smoothingStrength,
+            pressureSmoothingStrength: pen.pressureSmoothingStrength,
             dragThreshold: s.dragThreshold,
             tipUpAssistDelay: s.tipUpAssistDelay,
             requireContact: s.requireContact.kindNames,
@@ -319,8 +314,15 @@ final class CaptureSessionCoordinator: ObservableObject {
         return "\(kind) (\(tool.displayID))"
     }
 
-    /// The bindings of the pen the injector uses, where each is stored, and
-    /// which pen that is.
+    /// Control points as a compact string; nil when linear, so its presence
+    /// in a file always means the curve is a candidate cause.
+    private static func curveText(_ curve: BezierCurve) -> String? {
+        curve == .linear ? nil : String(
+            format: "%.3f,%.3f %.3f,%.3f", curve.p1.x, curve.p1.y, curve.p2.x, curve.p2.y)
+    }
+
+    /// The bindings and pen feel of the pen the injector uses, where each
+    /// binding is stored, and which pen that is.
     private func penBindingsSnapshot(_ source: DeviceContext?) -> CapturePenBindings? {
         guard let context = source else { return nil }
         let tool = context.activeTool
@@ -342,7 +344,10 @@ final class CaptureSessionCoordinator: ObservableObject {
             sources: Dictionary(uniqueKeysWithValues: entries.map { ($0.name, tool.valueSource($0.key).rawValue) }),
             tool: toolID.flatMap { id in
                 DeviceRegistry.shared.allKnownTools.first { $0.id == id }.map(Self.captureName)
-            })
+            },
+            pressureCurve: Self.curveText(tool.pressureCurve),
+            smoothingStrength: tool.smoothingStrength,
+            pressureSmoothingStrength: tool.pressureSmoothingStrength)
     }
 
     private func settingsIdentitySnapshot(_ source: DeviceContext?) -> CaptureSettingsIdentity? {

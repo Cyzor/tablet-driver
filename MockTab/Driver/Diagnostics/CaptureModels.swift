@@ -124,7 +124,9 @@ struct CaptureResult: Codable {
     /// - 35: `appSettings.appOverrides`, and log notes for each posted
     ///   press and release (target kind, offset from the window top, and
     ///   whether the window moved).
-    var captureVersion: Int = 35
+    /// - 36: `appSettings` pressure curve and smoothing come from the pen
+    ///   named in `penBindingsTool`, not the tablet-wide values.
+    var captureVersion: Int = 36
     /// App marketing version and build-date stamp (`MockTabBuildDate` from the
     /// bundle) of the binary that recorded this capture. Nil only if the keys
     /// are somehow absent.
@@ -800,6 +802,9 @@ struct CapturePenBindings {
     var bindings: [String: String]
     var sources: [String: String]
     var tool: String?
+    var pressureCurve: String?
+    var smoothingStrength: Double
+    var pressureSmoothingStrength: Double
 }
 
 /// The user's touch configuration at capture time.

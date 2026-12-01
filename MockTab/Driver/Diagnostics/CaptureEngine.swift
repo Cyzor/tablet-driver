@@ -638,6 +638,9 @@ final class CaptureEngine: ObservableObject {
             capturedAppSettings?.penBindings = pen.bindings
             capturedAppSettings?.penBindingSources = pen.sources
             capturedAppSettings?.penBindingsTool = pen.tool
+            capturedAppSettings?.pressureCurve = pen.pressureCurve
+            capturedAppSettings?.smoothingStrength = pen.smoothingStrength
+            capturedAppSettings?.pressureSmoothingStrength = pen.pressureSmoothingStrength
         }
         penBindingsAtFinish = nil
 
