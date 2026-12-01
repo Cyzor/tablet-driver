@@ -28,7 +28,7 @@ struct ButtonsView: View {
     /// Same for the tablet diagram's keys and the second dial's toggle.
     @State var keyRecordTokens = Array(repeating: 0, count: 16)
     @State var dial2RecordToken = 0
-    @State var bezelRecordTokens = [0, 0, 0]
+    @State var bezelRecordTokens = Array(repeating: 0, count: ControlTarget.bezelSlotCount)
 
     /// Live button state, zeroed when this window is not key or is live-resizing.
     /// Zeroing during resize stops ~100 Hz tablet events from compounding the
