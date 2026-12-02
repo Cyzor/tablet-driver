@@ -52,6 +52,7 @@ struct ProfilesView: View {
                     editingName: $editingName,
                     onActivate: { settings.activate($0) },
                     onDelete: { settings.deleteProfileRecordingUndo($0) },
+                    onDuplicate: { settings.duplicateProfile($0) },
                     onDeleteAll: { settings.deleteAllProfilesRecordingUndo() },
                     // Deferred a turn, as in the Devices pane: landing the field
                     // in the same turn as the gesture's own state changes loses
@@ -162,7 +163,7 @@ struct ProfilesView: View {
                         .appControlSize(.small)
                         .fixedSize()
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .help("Save this new profile with the current settings")
+                        .help("Add a profile and switch to it. It starts out matching the tablet's own settings; changes made while it's active stay in it.")
 
                     Button("Cancel") {
                         isCreating = false
@@ -190,7 +191,7 @@ struct ProfilesView: View {
                 // A newer MockTab saved profiles this one can't read; a new one
                 // couldn't be saved beside them.
                 .disabled(settings.profileListLoadFailed)
-                .help("Save the current settings as a new profile")
+                .help("Add a profile that starts out matching the tablet's own settings")
             }
         }
     }
@@ -430,6 +431,7 @@ private struct ProfileListView: View {
     @Binding var editingName: String
     let onActivate: (TabletSettings.Profile) -> Void
     let onDelete: (TabletSettings.Profile) -> Void
+    let onDuplicate: (TabletSettings.Profile) -> Void
     let onDeleteAll: () -> Void
     let onRenameBegin: (TabletSettings.Profile) -> Void
     let onRenameCommit: () -> Void
@@ -546,6 +548,10 @@ private struct ProfileListView: View {
             Label("Rename", systemImage: "pencil")
         }
         .help("Edit the profile name")
+        Button { onDuplicate(preset) } label: {
+            Label("Duplicate", systemImage: "plus.square.on.square")
+        }
+        .help("Add a copy of this profile, with everything it holds")
         Divider()
         // macOS 15 swaps the item live while the menu is open. Earlier
         // systems decide when the menu opens, from `optionKeyDown`.
@@ -830,8 +836,10 @@ private struct ConfigurationSummaryView: View {
     /// this summary, it skips express keys, rings, and touch.
     private func overrideLines(_ o: TabletSettings.AppOverride, in s: TabletSettings) -> [String] {
         let ud = UserDefaults.standard
-        let prefix = s.appOverrideKeyPrefix(o)
-        func value(_ key: String) -> Any? { ud.object(forKey: prefix + key) }
+        // The active profile's override for the app comes before the tablet's.
+        let prefixes = [s.activeProfile.map { Arrangement.overridePrefix(in: s.profileKeyPrefix($0), app: o.bundleID) },
+                        s.appOverrideKeyPrefix(o)].compactMap { $0 }
+        func value(_ key: String) -> Any? { prefixes.lazy.compactMap { ud.object(forKey: $0 + key) }.first }
         func double(_ key: String) -> Double? { (value(key) as? NSNumber)?.doubleValue }
         func bool(_ key: String) -> Bool? { (value(key) as? NSNumber)?.boolValue }
         var lines: [String] = []

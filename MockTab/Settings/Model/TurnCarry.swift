@@ -141,47 +141,27 @@ struct TurnAssignments: Equatable {
     var reverseDirection: Bool
 }
 
-// MARK: - LayeredSetting
+// MARK: - Turned keys
 
-/// One saved setting across a tablet's layers: its value on the tablet
-/// itself, and in each profile and app override that saves its own. A
-/// context reads the override's value first, then the profile's, then the
-/// tablet's.
-struct LayeredSetting<Value: Equatable>: Equatable {
-    var device: Value
-    var profiles: [UUID: Value] = [:]
-    var overrides: [String: Value] = [:]
+extension TurnCarry {
+    /// The pairs a turn can trade between the first and second ring.
+    static let pairedKeys: [(String, String)] = [
+        ("touchRingButtonBinding", "touchRingButtonBinding2"),
+        ("touchRingActiveSlotIndex", "touchRingActiveSlotIndex2"),
+    ]
 
-    func value(override: String?, profile: UUID?) -> Value {
-        if let override, let value = overrides[override] { return value }
-        if let profile, let value = profiles[profile] { return value }
-        return device
-    }
-
-    /// The setting rewritten so every context reads what `desired` gives it,
-    /// each change made in the least specific layer that can hold it: the
-    /// tablet's own for contexts without a profile or override, then each
-    /// profile, then each app override. An override serves every profile at
-    /// once, so where its profiles want different values, `preferredProfile`
-    /// decides.
-    func rewritten(
-        overrideIDs: [String], profileIDs: [UUID], preferredProfile: UUID?,
-        desired: (_ override: String?, _ profile: UUID?) -> Value
-    ) -> LayeredSetting {
-        var result = self
-        result.device = desired(nil, nil)
-        for profile in profileIDs {
-            let want = desired(nil, profile)
-            if result.profiles[profile] != nil || result.device != want { result.profiles[profile] = want }
+    /// The keys a layer rewrites on a turn: those it stores, everything on
+    /// the tablet itself, since nothing sits beneath it, and the partner of
+    /// a stored ring key when the rings trade places, so the layer keeps
+    /// reading both from the same place.
+    func keysToWrite(stored: Set<String>, all: [String], isTablet: Bool) -> Set<String> {
+        if isTablet { return Set(all) }
+        var keys = stored
+        if tradesRotaries {
+            for (a, b) in Self.pairedKeys where stored.contains(a) || stored.contains(b) {
+                keys.formUnion([a, b])
+            }
         }
-        for override in overrideIDs {
-            let contexts: [UUID?] = [nil] + profileIDs.map { Optional($0) }
-            let wants = contexts.map { desired(override, $0) }
-            let underneath = contexts.map { result.value(override: nil, profile: $0) }
-            guard result.overrides[override] != nil || wants != underneath else { continue }
-            let pick = contexts.firstIndex(of: preferredProfile) ?? 0
-            result.overrides[override] = wants[pick]
-        }
-        return result
+        return keys
     }
 }

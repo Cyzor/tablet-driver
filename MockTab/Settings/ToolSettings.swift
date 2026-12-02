@@ -9,10 +9,10 @@ import TabletKit
 /// Per-tool pressure curve, smoothing, and pen-button bindings.
 ///
 /// Each physical pen body gets its own instance, keyed by serial number.
-/// A serial pen reads app override → its own → active profile → device
-/// (`fallbackPrefix`), so a pen's own value beats a profile and anything
-/// unset falls through without migration. The generic pen shares the
-/// device prefix and reads app override → profile → device.
+/// Reads follow the arrangement's chain: the profile's app override, the
+/// tablet's app override, the profile, then the tablet. Within each layer a
+/// serial pen's own value comes first. The generic pen shares the device
+/// prefix and reads only the values for every pen.
 ///
 /// Storage namespaces:
 ///   Default tool (serial = 0): "device-0x357."           (same as devicePrefix)
@@ -246,43 +246,27 @@ final class ToolSettings: ObservableObject {
 
     // MARK: - Layer routing
 
-    /// When non-nil, persist() and savePressureCurve() write here instead of
-    /// the tool's own prefix.  Set by TabletSettings when an app override is active.
-    var overridePrefix: String? = nil
+    /// The arrangement this pen reads and writes in. `TabletSettings`
+    /// points it at the active profile and the effective app override.
+    lazy var arrangement = Arrangement(tablet: fallbackPrefix ?? prefix)
 
-    /// Called after a key is written to overridePrefix so TabletSettings can
-    /// mark the key as overridden in the effective AppOverride.
-    var onOverrideKeyWritten: ((String) -> Void)? = nil
+    /// Called after `key` is written to a layer, to keep item lists in step.
+    var onWritten: ((_ key: String, _ layer: String) -> Void)? = nil
 
-    /// The active profile's prefix and the keys it holds. A serial pen's own
-    /// value beats the profile; the generic pen reads and writes it.
-    var profilePrefix: String? = nil
-    var profileKeys: Set<String> = []
-
-    /// Called after a key is written to `profilePrefix`, to mark it there.
-    var onProfileKeyWritten: ((String) -> Void)? = nil
-
-    /// A serial pen: its own prefix sits above the device's.
-    private var isSerialPen: Bool { fallbackPrefix != nil }
-
-    /// The store's view of this pen's layers.
-    private var penContext: PenContext {
-        PenContext(own: prefix, base: fallbackPrefix, override: overridePrefix,
-                   profile: profilePrefix.map { SettingsLayer(prefix: $0, keys: profileKeys) })
-    }
+    /// A serial pen's ID; the generic pen has none and reads only the layers
+    /// shared by every pen.
+    private var penID: String? { fallbackPrefix != nil ? toolID : nil }
 
     /// Where `key` reads from, highest first.
     private func readPrefixes(_ key: String) -> [String] {
-        store.penLayers(for: key, in: penContext)
+        store.rules.penLayers(for: key, in: arrangement, pen: penID)
     }
 
-    /// Writes `value` where an edit of `key` belongs, and marks it there.
+    /// Writes `value` where an edit of `key` belongs.
     private func write(_ value: Any, forKey key: String) {
-        switch store.set(value, forKey: key, in: store.penWriteTarget(in: penContext)) {
-        case .override: onOverrideKeyWritten?(key)
-        case .profile: onProfileKeyWritten?(key)
-        case .base: break
-        }
+        let layer = store.rules.writeLayer(for: key, in: arrangement, pen: penID)
+        store.set(value, forKey: key, at: layer)
+        onWritten?(key, layer)
     }
 
     // MARK: - Init
@@ -346,9 +330,10 @@ final class ToolSettings: ObservableObject {
     func valueSource(_ key: String) -> ValueSource {
         guard let layer = readPrefixes(key).first(where: { ud.string(forKey: $0 + key) != nil })
         else { return .builtIn }
-        if layer == overridePrefix { return .appOverride }
-        if layer == profilePrefix { return .profile }
-        return isSerialPen && layer == prefix ? .pen : .tablet
+        if layer.contains(".appOverride-") { return .appOverride }
+        if layer.contains(".preset-") { return .profile }
+        if let penID, layer.hasSuffix("tool-\(penID).") { return .pen }
+        return .tablet
     }
 
     /// `key`'s stored action when this build can't read it, so diagnostics
@@ -426,7 +411,7 @@ final class ToolSettings: ObservableObject {
     }
 
     private func loadPressureCurve() {
-        guard let data = store.penCurveData(in: penContext) else {
+        guard let data = store.rules.data(for: "pressureCurve", in: readPrefixes("pressureCurve")) else {
             pressureCurveLoadFailed = false
             pressureCurve = .linear
             return

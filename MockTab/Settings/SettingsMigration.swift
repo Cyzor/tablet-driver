@@ -1,0 +1,377 @@
+// MockTab — native macOS driver for supported drawing tablets
+// SPDX-FileCopyrightText: 2026 Jay Petronis (Cyzor)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+/// Moves a settings domain from the legacy rules to layout 2 without changing
+/// what any context reads. It keeps every value the legacy rules read, removes
+/// the ones they never read, settles each hardware fact on the value in
+/// effect, then compares every setting in every context, old against new, and
+/// writes the old value where the two differ.
+enum SettingsMigration {
+    static let layoutKey = "_settingsLayout"
+    static let currentLayout = 2
+
+    struct Report: Equatable {
+        /// What migration did, by kind, for the log.
+        var counts: [String: Int] = [:]
+        /// Contexts whose value still differs, which no write could fix.
+        var unresolved: [String] = []
+
+        mutating func count(_ what: String, _ n: Int = 1) { counts[what, default: 0] += n }
+    }
+
+    static func needsMigration(_ domain: [String: Any]) -> Bool {
+        ((domain[layoutKey] as? Int) ?? 0) < currentLayout
+    }
+
+    /// Migrates the settings in `defaults` in place when they predate the
+    /// current layout, after `backUp` saves a copy. Runs before anything
+    /// reads settings. A failed copy is logged and migration goes ahead,
+    /// since this build reads only the current layout. Returns nil when
+    /// nothing needed migrating.
+    static func migrateIfNeeded(
+        domain name: String, defaults: UserDefaults = .standard, backUp: () -> Bool
+    ) -> (report: Report, backedUp: Bool)? {
+        let domain = defaults.persistentDomain(forName: name) ?? [:]
+        guard needsMigration(domain) else { return nil }
+        let backedUp = backUp()
+        let (migrated, report) = migrate(domain)
+        for key in domain.keys where migrated[key] == nil { defaults.removeObject(forKey: key) }
+        for (key, value) in migrated where !same(domain[key], value) { defaults.set(value, forKey: key) }
+        return (report, backedUp)
+    }
+
+    /// The migrated domain and what migration did. Keys outside tablet
+    /// namespaces come through unchanged, apart from the layout marker.
+    static func migrate(_ domain: [String: Any]) -> (domain: [String: Any], report: Report) {
+        var out = domain
+        var report = Report()
+        for prefix in tabletPrefixes(in: domain) {
+            let tablet = LegacyTablet(prefix: prefix, domain: domain)
+            tablet.migrate(into: &out, report: &report)
+        }
+        out[layoutKey] = currentLayout
+        return (out, report)
+    }
+
+    static func tabletPrefixes(in domain: [String: Any]) -> [String] {
+        let pattern = try! NSRegularExpression(pattern: #"^device-0x[0-9A-Fa-f]+(#[^.]+)?\."#)
+        var prefixes = Set<String>()
+        for key in domain.keys {
+            let range = NSRange(key.startIndex..., in: key)
+            if let match = pattern.firstMatch(in: key, range: range), let r = Range(match.range, in: key) {
+                prefixes.insert(String(key[r]))
+            }
+        }
+        return prefixes.sorted()
+    }
+
+    static let genericPens: Set<String> = ["stylus", "eraser", "mouse"]
+
+    /// Settings that live on the tablet alone and that the legacy rules read
+    /// per tablet: hardware facts, and the two app-wide keys the tablet's
+    /// loader reads. Other app-wide keys never had a tablet value.
+    static let tabletOnlySettings: [SettingKey] =
+        SettingKey.all.filter { $0.group == .hardware && !$0.retired && !$0.isFamily }
+        + [.touchOnsetDelayMs, .touchTapStabilizationPt]
+}
+
+/// One tablet's settings under the legacy rules.
+private struct LegacyTablet {
+    let prefix: String
+    let original: StoredValues
+    /// Profile ID (uppercase UUID string) → keys it holds.
+    let profiles: [String: Set<String>]
+    let profileOrder: [String]
+    /// Bundle ID → keys the override holds.
+    let overrides: [String: Set<String>]
+    let overrideOrder: [String]
+    let overrideNames: [String: String]
+    let active: String?
+    let pens: [String]
+
+    init(prefix: String, domain: [String: Any]) {
+        self.prefix = prefix
+        original = StoredValues(values: domain)
+        func list(_ key: String) -> [[String: Any]] {
+            guard let data = domain[prefix + key] as? Data,
+                  let items = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            else { return [] }
+            return items
+        }
+        var profiles: [String: Set<String>] = [:], order: [String] = []
+        for item in list("_presets") {
+            guard let id = (item["id"] as? String)?.uppercased(), profiles[id] == nil else { continue }
+            profiles[id] = Set(item["overriddenKeys"] as? [String] ?? [])
+            order.append(id)
+        }
+        self.profiles = profiles
+        profileOrder = order
+        var overrides: [String: Set<String>] = [:], names: [String: String] = [:], oorder: [String] = []
+        for item in list("_appOverrides") {
+            guard let id = item["bundleID"] as? String, overrides[id] == nil else { continue }
+            overrides[id] = Set(item["overriddenKeys"] as? [String] ?? [])
+            names[id] = item["appName"] as? String
+            oorder.append(id)
+        }
+        self.overrides = overrides
+        overrideOrder = oorder
+        overrideNames = names
+        let active = (domain[prefix + "_activeProfile"] as? String)?.uppercased()
+        self.active = active.flatMap { profiles[$0] != nil ? $0 : nil }
+        var pens = Set<String>()
+        for item in list("_knownTools") { if let id = item["id"] as? String { pens.insert(id) } }
+        for key in domain.keys where key.hasPrefix(prefix + "tool-") {
+            let rest = key.dropFirst(prefix.count + "tool-".count)
+            if let dot = rest.firstIndex(of: ".") { pens.insert(String(rest[..<dot])) }
+        }
+        self.pens = pens.subtracting(SettingsMigration.genericPens).sorted()
+    }
+
+    func profilePrefix(_ id: String) -> String { "\(prefix)preset-\(id)." }
+    func overridePrefix(_ id: String) -> String { "\(prefix)appOverride-\(id)." }
+    func penPrefix(_ id: String) -> String { "\(prefix)tool-\(id)." }
+
+    // MARK: Contexts
+
+    struct Context: Hashable {
+        var profile: String?
+        var app: String?
+        var pen: String?
+    }
+
+    func contexts(pens withPens: Bool) -> [Context] {
+        var out: [Context] = []
+        for p in [nil] + profileOrder.map(Optional.some) {
+            for a in [nil] + overrideOrder.map(Optional.some) {
+                for n in withPens ? [nil] + pens.map(Optional.some) : [nil] {
+                    out.append(Context(profile: p, app: a, pen: n))
+                }
+            }
+        }
+        return out
+    }
+
+    // MARK: Legacy reads
+
+    func legacyContext(_ c: Context) -> SettingsContext {
+        SettingsContext(
+            tablet: prefix,
+            override: c.app.map { SettingsLayer(prefix: overridePrefix($0), keys: overrides[$0] ?? []) },
+            profile: c.profile.map { SettingsLayer(prefix: profilePrefix($0), keys: profiles[$0] ?? []) })
+    }
+
+    /// What `key` read in context `c` under the legacy rules; nil for the default.
+    func oldValue(_ key: String, _ c: Context) -> Any? {
+        let rules = LegacyRules(source: original)
+        let ctx = legacyContext(c)
+        switch key {
+        case SettingKey.touchRingSlotsJSON.name:
+            return original.object(forKey: rules.ringSlotsLayer(in: ctx) + key)
+        case SettingKey.rotariesJSON.name:
+            return original.object(forKey: rules.rotariesLayer(in: ctx, seedsFromShared: false).prefix + key) as? Data
+        case SettingKey.targetDisplayUUID.name:
+            guard rules.tabletLayer(for: key, in: ctx) == rules.tabletLayer(for: SettingKey.targetDisplayIndex.name, in: ctx)
+            else { return nil }
+            return rules.tabletLayer(for: key, in: ctx).flatMap { original.object(forKey: $0 + key) }
+        default:
+            break
+        }
+        if SettingKey.named(key)?.group == .pen {
+            let pen = PenContext(
+                own: c.pen.map(penPrefix) ?? prefix, base: c.pen == nil ? nil : prefix,
+                override: c.app.map(overridePrefix), profile: ctx.profile)
+            if key == SettingKey.pressureCurve.name { return rules.penCurveData(in: pen) }
+            return rules.penLayers(for: key, in: pen).lazy.compactMap { original.object(forKey: $0 + key) }.first
+        }
+        return rules.tabletLayer(for: key, in: ctx).flatMap { original.object(forKey: $0 + key) }
+    }
+
+    // MARK: New reads
+
+    func arrangement(_ c: Context) -> Arrangement {
+        Arrangement(tablet: prefix, profile: c.profile.flatMap(UUID.init(uuidString:)), app: c.app)
+    }
+
+    /// What `key` reads in context `c` under the new rules, in `values`.
+    func newValue(_ key: String, _ c: Context, in values: StoredValues) -> Any? {
+        let rules = SettingsRules(source: values)
+        let arr = arrangement(c)
+        switch key {
+        case SettingKey.touchRingSlotsJSON.name:
+            return values.object(forKey: rules.ringSlotsLayer(in: arr) + key)
+        case SettingKey.rotariesJSON.name:
+            return values.object(forKey: rules.rotariesLayer(in: arr, seedsFromShared: false).prefix + key) as? Data
+        case SettingKey.targetDisplayUUID.name:
+            guard rules.layer(for: key, in: arr) == rules.layer(for: SettingKey.targetDisplayIndex.name, in: arr)
+            else { return nil }
+            return rules.layer(for: key, in: arr).flatMap { values.object(forKey: $0 + key) }
+        default:
+            break
+        }
+        if SettingKey.named(key)?.group == .pen {
+            let layers = rules.penLayers(for: key, in: arr, pen: c.pen)
+            if key == SettingKey.pressureCurve.name { return rules.data(for: key, in: layers) }
+            return layers.lazy.compactMap { values.object(forKey: $0 + key) }.first
+        }
+        return rules.layer(for: key, in: arr).flatMap { values.object(forKey: $0 + key) }
+    }
+
+    // MARK: Migration
+
+    func migrate(into out: inout [String: Any], report: inout SettingsMigration.Report) {
+        // 1. Keep what the legacy rules read; remove what they never read.
+        for key in out.keys where key.hasPrefix(prefix) {
+            let rest = String(key.dropFirst(prefix.count))
+            guard let name = rest.split(separator: ".").last.map(String.init), !name.hasPrefix("_") else { continue }
+            guard let setting = SettingKey.named(name) else {
+                report.count("unknown keys left as they are")
+                continue
+            }
+            if setting.retired {
+                out[key] = nil
+                report.count("retired values removed")
+                continue
+            }
+            if let reason = unreadReason(rest: rest, name: name, group: setting.group) {
+                out[key] = nil
+                report.count(reason)
+            }
+        }
+
+        // 2. Facts and app-wide keys: the value in effect, on the tablet.
+        let inEffect = Context(profile: active, app: nil, pen: nil)
+        for setting in SettingsMigration.tabletOnlySettings {
+            let value = oldValue(setting.name, inEffect)
+            if let value {
+                if !same(out[prefix + setting.name], value) { report.count("facts set to the value in effect") }
+                out[prefix + setting.name] = value
+            }
+            let effective = value ?? setting.defaultValue?.plain
+            for c in contexts(pens: false) where !same(oldValue(setting.name, c) ?? setting.defaultValue?.plain, effective) {
+                report.count("facts that differed in another context")
+            }
+        }
+
+        // 3. Compare every context; write the old value where they differ.
+        var createdOverrides: [String: [String]] = [:]
+        let keys = SettingKey.all.filter {
+            !$0.retired && !$0.isFamily && ($0.group == .tablet || $0.group == .pen)
+        }
+        for setting in keys {
+            let key = setting.name
+            let all = contexts(pens: setting.group == .pen)
+            func misses(_ values: StoredValues) -> Set<Context> {
+                Set(all.filter { c in
+                    let old = oldValue(key, c)
+                    return old != nil && !same(newValue(key, c, in: values), old)
+                })
+            }
+            var missing = misses(StoredValues(values: out))
+            for c in all where missing.contains(c) {
+                guard let old = oldValue(key, c) else { continue }
+                let pinKey = key == SettingKey.targetDisplayUUID.name ? SettingKey.targetDisplayIndex.name : nil
+                var placed = false
+                for (layer, kind) in candidates(c, isPen: setting.group == .pen) {
+                    let saved = out[layer + key], savedPair = pinKey.map { out[layer + $0] }
+                    out[layer + key] = old
+                    if let pinKey { out[layer + pinKey] = oldValue(pinKey, c) }
+                    let after = misses(StoredValues(values: out))
+                    if !after.contains(c) && after.isSubset(of: missing) {
+                        missing = after
+                        placed = true
+                        report.count("values pinned in \(kind)")
+                        if let app = c.app, let profile = c.profile, layer.hasPrefix(overridePrefixIn(profile, app)) {
+                            createdOverrides[profile, default: []].append(app)
+                        }
+                        break
+                    }
+                    out[layer + key] = saved
+                    if let pinKey, let savedPair { out[layer + pinKey] = savedPair }
+                }
+                if !placed { report.count("contexts no write could fix") }
+            }
+        }
+
+        // Profiles that gained an override for an app list it.
+        for (profile, apps) in createdOverrides {
+            let listKey = profilePrefix(profile) + "_appOverrides"
+            var items = (out[listKey] as? Data).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+            for app in Set(apps) where !items.contains(where: { $0["bundleID"] as? String == app }) {
+                items.append(["bundleID": app, "appName": overrideNames[app] ?? app, "overriddenKeys": [String]()])
+            }
+            out[listKey] = try? JSONSerialization.data(withJSONObject: items, options: [.sortedKeys])
+        }
+
+        // 4. Verify.
+        let values = StoredValues(values: out)
+        for setting in keys {
+            for c in contexts(pens: setting.group == .pen) {
+                let old = oldValue(setting.name, c)
+                guard old != nil, !same(newValue(setting.name, c, in: values), old) else { continue }
+                report.unresolved.append("\(prefix)\(setting.name) profile \(c.profile ?? "-") app \(c.app ?? "-") pen \(c.pen ?? "-")")
+            }
+        }
+    }
+
+    func overridePrefixIn(_ profile: String, _ app: String) -> String { "\(profilePrefix(profile))appOverride-\(app)." }
+
+    /// Why the legacy rules never read the value at `rest`, or nil when they did.
+    func unreadReason(rest: String, name: String, group: SettingGroup) -> String? {
+        let tabletOnly = group == .hardware || group == .appWide
+        if rest.hasPrefix("preset-") {
+            let id = String(rest.dropFirst("preset-".count).prefix(36)).uppercased()
+            guard let keys = profiles[id] else { return "values of profiles no longer listed removed" }
+            if tabletOnly { return "fact copies in profiles removed" }
+            return keys.contains(name) ? nil : "profile values never read removed"
+        }
+        if rest.hasPrefix("appOverride-") {
+            let id = String(rest.dropFirst("appOverride-".count).dropLast(name.count + 1))
+            guard let keys = overrides[id] else { return "values of app overrides no longer listed removed" }
+            if tabletOnly { return "fact copies in app overrides removed" }
+            return group == .pen || keys.contains(name) ? nil : "app override values never read removed"
+        }
+        if rest.hasPrefix("tool-") {
+            return group == .pen ? nil : "non-pen values under a pen removed"
+        }
+        return nil
+    }
+
+    /// Layers to try for an old value context `c` no longer reads, least
+    /// specific first.
+    func candidates(_ c: Context, isPen: Bool) -> [(String, String)] {
+        let arrangement = c.profile.map(profilePrefix) ?? prefix
+        let place = c.profile == nil ? "the tablet" : "a profile"
+        var out = [(arrangement, place)]
+        if isPen, let pen = c.pen { out.append(("\(arrangement)tool-\(pen).", "\(place)'s pen")) }
+        if let app = c.app {
+            let layer = "\(arrangement)appOverride-\(app)."
+            out.append((layer, "\(place)'s app override"))
+            if isPen, let pen = c.pen { out.append(("\(layer)tool-\(pen).", "\(place)'s app override pen")) }
+        }
+        return out
+    }
+}
+
+extension SettingDefault {
+    /// The value as UserDefaults stores it.
+    var plain: Any {
+        switch self {
+        case .bool(let v): return v
+        case .int(let v): return v
+        case .double(let v): return v
+        case .string(let v): return v
+        }
+    }
+}
+
+/// Whether two stored values are equal.
+private func same(_ a: Any?, _ b: Any?) -> Bool {
+    switch (a, b) {
+    case (nil, nil): return true
+    case let (a?, b?): return (a as AnyObject).isEqual(b)
+    default: return false
+    }
+}

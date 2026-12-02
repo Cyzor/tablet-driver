@@ -19,74 +19,46 @@ extension TabletSettings {
     }
 
     /// Activates `profile` (or pass `nil` to revert to raw device settings)
-    /// and republishes all settings values.
+    /// and republishes all settings values, with the profile's app overrides
+    /// shown beside the tablet's own.
     func activate(_ profile: Profile?) {
         activeProfile = profile
         saveActiveProfileID()
+        loadAppOverrides()
+        configureToolLayers(activeTool)
         reloadAll()
     }
 
-    /// Snapshots the current in-memory settings into a new profile, saves it,
-    /// and makes it active.
+    /// Adds an empty profile and makes it active. It holds nothing yet, so
+    /// everything reads from the tablet's own settings until an edit.
     func saveAsProfile(name: String) {
         // The saved list couldn't be read, so it can't be saved either: a
         // profile made now would vanish at relaunch, with every edit made in it.
         guard !profileListLoadFailed else { return }
-        // Copy the device's (or active profile's) values, not an app
-        // override's: a profile applies in every app.
-        let selected = activeAppOverride, driving = driverOverride
-        let setAside = effectiveOverride != nil
-        if setAside {
-            activeAppOverride = nil
-            driverOverride = nil
-            reloadAll()
-        }
-        defer {
-            if setAside {
-                activeAppOverride = selected
-                driverOverride = driving
-                reloadAll()
-            }
-        }
-        var profile = Profile(name: name)
-        let prefix = profileKeyPrefix(profile)
-
-        // Copy every current live value into the profile namespace.
-        ud.set(activeAreaX, forKey: prefix + "activeAreaX")
-        ud.set(activeAreaY, forKey: prefix + "activeAreaY")
-        ud.set(activeAreaWidth, forKey: prefix + "activeAreaWidth")
-        ud.set(activeAreaHeight, forKey: prefix + "activeAreaHeight")
-        ud.set(proportionalMapping, forKey: prefix + "proportionalMapping")
-        ud.set(targetDisplayIndex, forKey: prefix + "targetDisplayIndex")
-        ud.set(targetDisplayUUID, forKey: prefix + "targetDisplayUUID")
-        ud.set(toggleDisplayIDs, forKey: prefix + "toggleDisplayIDs")
-        ud.set(smoothingStrength, forKey: prefix + "smoothingStrength")
-        ud.set(doubleClickDistance, forKey: prefix + "doubleClickDistance")
-        ud.set(pen1Raw, forKey: prefix + "penButton1Binding")
-        ud.set(pen2Raw, forKey: prefix + "penButton2Binding")
-        ud.set(expressKeyRaw, forKey: prefix + "expressKeyBindings")
-        ud.set(bezelButtonRaw, forKey: prefix + "bezelButtonBindings")
-        ud.set(touchRingButtonRaw, forKey: prefix + "touchRingButtonBinding")
-        ud.set(touchRingButtonRaw2, forKey: prefix + "touchRingButtonBinding2")
-        if let data = try? JSONEncoder().encode(touchRingSlots) {
-            ud.set(data, forKey: prefix + "touchRingSlotsJSON")
-        }
-        if let data = try? JSONEncoder().encode(rotaries) {
-            ud.set(data, forKey: prefix + "rotariesJSON")
-        }
-        ud.set(touchRingActiveSlotIndex, forKey: prefix + "touchRingActiveSlotIndex")
-        ud.set(touchRingActiveSlotIndex2, forKey: prefix + "touchRingActiveSlotIndex2")
-        if let data = try? JSONEncoder().encode(pressureCurve) {
-            ud.set(data, forKey: prefix + "pressureCurve")
-        }
-        ud.set(calibrationJSON, forKey: prefix + "calibrationJSON")
-
-        profile.overriddenKeys = Set(Self.profileSettingKeys)
-
+        let profile = Profile(name: name)
         profiles.append(profile)
         saveProfileList()
-        activeProfile = profile
-        saveActiveProfileID()
+        activate(profile)
+    }
+
+    /// Adds a copy of `profile`, with everything it holds, below it.
+    @discardableResult
+    func duplicateProfile(_ profile: Profile) -> Profile? {
+        guard !profileListLoadFailed else { return nil }
+        let name = String(format: String(localized: "%@ copy", comment: "Name of a duplicated profile"), profile.name)
+        let copy = Profile(name: uniqueProfileName(name), overriddenKeys: profile.overriddenKeys)
+        let from = profileKeyPrefix(profile), to = profileKeyPrefix(copy)
+        for (key, value) in storedValues(withPrefix: from) {
+            ud.set(value, forKey: to + key.dropFirst(from.count))
+        }
+        let index = profiles.firstIndex(where: { $0.id == profile.id }).map { $0 + 1 } ?? profiles.count
+        profiles.insert(copy, at: index)
+        saveProfileList()
+        record(String(localized: "Duplicate Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
+            guard let self, let current = self.profiles.first(where: { $0.id == copy.id }) else { return }
+            self.deleteProfileRecordingUndo(current)
+        }
+        return copy
     }
 
     /// Creates a new profile from a parsed import dict (keys are the same internal
@@ -104,7 +76,8 @@ extension TabletSettings {
         var profile = Profile(name: name)
         let prefix = profileKeyPrefix(profile)
         var writtenKeys = Set<String>()
-        for (key, value) in values {
+        // Facts and app-wide keys belong to the tablet, never to a profile.
+        for (key, value) in values where !SettingsRules.isTabletOnly(key) {
             ud.set(value, forKey: prefix + key)
             writtenKeys.insert(key)
         }
@@ -207,23 +180,10 @@ extension TabletSettings {
         saveProfileList()
     }
 
-    /// Every UserDefaults key a profile can hold: what saving records, what
-    /// deleting erases, and what undo snapshots.
-    static let profileSettingKeys = [
-        "activeAreaX", "activeAreaY", "activeAreaWidth", "activeAreaHeight",
-        "proportionalMapping", "targetDisplayIndex", "targetDisplayUUID", "toggleDisplayIDs",
-        "smoothingStrength", "doubleClickDistance", "penButton1Binding", "penButton2Binding",
-        "expressKeyBindings", "bezelButtonBindings", "touchRingButtonBinding",
-        "touchRingButtonBinding2", "touchRingSlotsJSON",
-        "touchRingActiveSlotIndex", "touchRingActiveSlotIndex2", "pressureCurve", "calibrationJSON",
-        "rotariesJSON",
-    ]
-
     /// Deletes `profile` and all its stored values. If it was active, reverts
     /// to device defaults.
     func deleteProfile(_ profile: Profile) {
-        let prefix = profileKeyPrefix(profile)
-        for key in Self.profileSettingKeys { ud.removeObject(forKey: prefix + key) }
+        for key in storedValues(withPrefix: profileKeyPrefix(profile)).keys { ud.removeObject(forKey: key) }
         profiles.removeAll { $0.id == profile.id }
         if activeProfile?.id == profile.id {
             activate(nil)
@@ -240,11 +200,7 @@ extension TabletSettings {
     /// so undo restores it exactly and a subsequent redo deletes it again —
     /// self-recursive, same idiom as everywhere else in this file.
     func deleteProfileRecordingUndo(_ profile: Profile) {
-        let prefix = profileKeyPrefix(profile)
-        var snapshot: [String: Any] = [:]
-        for key in Self.profileSettingKeys {
-            if let v = ud.object(forKey: prefix + key) { snapshot[key] = v }
-        }
+        let snapshot = storedValues(withPrefix: profileKeyPrefix(profile))
         let index = profiles.firstIndex(where: { $0.id == profile.id })
         let wasActive = activeProfile?.id == profile.id
 
@@ -252,39 +208,29 @@ extension TabletSettings {
 
         record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
             guard let self else { return }
-            var restored = profile
-            restored.overriddenKeys = Set(snapshot.keys)
+            let restored = profile
             if let index, index <= self.profiles.count {
                 self.profiles.insert(restored, at: index)
             } else {
                 self.profiles.append(restored)
             }
-            for (key, value) in snapshot { self.ud.set(value, forKey: prefix + key) }
+            for (key, value) in snapshot { self.ud.set(value, forKey: key) }
             self.saveProfileList()
-            if wasActive {
-                self.activeProfile = restored
-                self.saveActiveProfileID()
-                self.reloadAll()
-            }
+            if wasActive { self.activate(restored) }
             self.record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
                 self?.deleteProfileRecordingUndo(restored)
             }
         }
     }
 
-    /// Registers undo for a profile `saveAsProfile` just made active.
-    /// Saving copies the live values, so nothing else changes: undo removes
-    /// the profile and reactivates `previous`; redo puts the same profile
-    /// back, values and all, and activates it again.
+    /// Registers undo for a profile `saveAsProfile` just made active: undo
+    /// removes the profile and reactivates `previous`; redo puts the same
+    /// profile back, with anything edited in it, and activates it again.
     func recordSaveProfile(_ profile: Profile, previous previousID: UUID?) {
         let name = String(localized: "Save Profile", comment: "Undo action name: creating a new named preset in the Profiles pane")
         record(name) { [weak self] in
             guard let self else { return }
-            let prefix = self.profileKeyPrefix(profile)
-            var stored: [String: Any] = [:]
-            for key in Self.profileSettingKeys {
-                if let v = self.ud.object(forKey: prefix + key) { stored[key] = v }
-            }
+            let stored = self.storedValues(withPrefix: self.profileKeyPrefix(profile))
             let current = self.profiles.first(where: { $0.id == profile.id }) ?? profile
             let index = self.profiles.firstIndex(where: { $0.id == profile.id })
             self.deleteProfile(current)
@@ -296,7 +242,7 @@ extension TabletSettings {
                 } else {
                     self.profiles.append(current)
                 }
-                for (key, value) in stored { self.ud.set(value, forKey: prefix + key) }
+                for (key, value) in stored { self.ud.set(value, forKey: key) }
                 self.saveProfileList()
                 self.activate(current)
                 self.recordSaveProfile(current, previous: previousID)
@@ -312,10 +258,9 @@ extension TabletSettings {
         let activeID = activeProfile?.id
         var snapshot: [String: Any] = [:]
         for profile in captured {
-            let prefix = profileKeyPrefix(profile)
-            for key in Self.profileSettingKeys {
-                if let v = ud.object(forKey: prefix + key) { snapshot[prefix + key] = v }
-                ud.removeObject(forKey: prefix + key)
+            for (key, value) in storedValues(withPrefix: profileKeyPrefix(profile)) {
+                snapshot[key] = value
+                ud.removeObject(forKey: key)
             }
         }
         profiles = []

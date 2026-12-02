@@ -976,6 +976,53 @@ final class TabletSettings: ObservableObject {
     /// All per-app overrides registered for this device.
     @Published var appOverrides: [AppOverride] = []
 
+    /// Apps with an override in the tablet's own settings, and in the active
+    /// profile. `appOverrides` shows both together.
+    var baseOverrideIDs: Set<String> = []
+    var profileOverrideIDs: Set<String> = []
+
+    /// The frontmost app other than MockTab, so a profile switch can find its override.
+    var frontmostBundleID: String?
+
+    /// Every stored value whose key starts with `prefix`, by full key.
+    func storedValues(withPrefix prefix: String) -> [String: Any] {
+        ud.dictionaryRepresentation().filter { $0.key.hasPrefix(prefix) }
+    }
+
+    /// The settings stored in the layer at `prefix`, a pen's own included,
+    /// leaving out item lists and the layers nested inside it.
+    func storedKeyNames(under prefix: String, in values: [String: Any]) -> Set<String> {
+        var names = Set<String>()
+        for key in values.keys where key.hasPrefix(prefix) {
+            var name = key.dropFirst(prefix.count)
+            if name.hasPrefix("tool-"), let dot = name.firstIndex(of: ".") { name = name[name.index(after: dot)...] }
+            guard !name.hasPrefix("_"), !name.hasPrefix("appOverride-"), !name.hasPrefix("preset-") else { continue }
+            names.insert(String(name))
+        }
+        return names
+    }
+
+    /// Recomputes which settings each profile and app override holds from
+    /// what's stored, for the counts and badges the panes show.
+    func refreshHeldKeys() {
+        let values = storedValues(withPrefix: devicePrefix)
+        for i in profiles.indices {
+            profiles[i].overriddenKeys = storedKeyNames(under: profileKeyPrefix(profiles[i]), in: values)
+        }
+        if let id = activeProfile?.id { activeProfile = profiles.first { $0.id == id } }
+        for i in appOverrides.indices {
+            let id = appOverrides[i].bundleID
+            var held = storedKeyNames(under: Arrangement.overridePrefix(in: devicePrefix, app: id), in: values)
+            if let profile = activeProfile {
+                held.formUnion(storedKeyNames(under: Arrangement.overridePrefix(in: profileKeyPrefix(profile), app: id),
+                                              in: values))
+            }
+            appOverrides[i].overriddenKeys = held
+        }
+        activeAppOverride = activeAppOverride.flatMap { a in appOverrides.first { $0.bundleID == a.bundleID } }
+        driverOverride = driverOverride.flatMap { d in appOverrides.first { $0.bundleID == d.bundleID } }
+    }
+
     /// Overrides `followAppOverride` added that haven't been edited yet.
     var followedEmptyOverrideIDs: Set<String> = []
 

@@ -82,22 +82,22 @@ for round in 0..<rounds {
     // Tablet reads.
     for key in keys {
         let old = Oracle.resolveLayer(ud, key: key, device: tablet, override: override, profile: profile)
-        expectEqual(store.tabletLayer(for: key, in: context), old, "round \(round): tablet layer for \(key)")
+        expectEqual(store.legacy.tabletLayer(for: key, in: context), old, "round \(round): tablet layer for \(key)")
         compared += 1
     }
-    expectEqual(store.ringSlotsLayer(in: context),
+    expectEqual(store.legacy.ringSlotsLayer(in: context),
                 Oracle.touchRingSlotsLayer(device: tablet, override: override, profile: profile),
                 "round \(round): ring slots layer")
     for seeds in [false, true] {
         let old = Oracle.rotariesLayer(ud, device: tablet, override: override, profile: profile, seeds: seeds)
-        let new = store.rotariesLayer(in: context, seedsFromShared: seeds)
+        let new = store.legacy.rotariesLayer(in: context, seedsFromShared: seeds)
         expect(new.prefix == old.prefix && new.seeds == old.seedsFromShared,
                "round \(round): rotaries layer (seeds \(seeds)) — got \(new), expected \(old)")
     }
-    expectEqual(store.tabletCurveData(in: context),
+    expectEqual(store.legacy.tabletCurveData(in: context),
                 Oracle.tabletCurveData(ud, device: tablet, override: override, profile: profile),
                 "round \(round): tablet curve")
-    expectEqual(store.tabletWriteTarget(in: context).prefix,
+    expectEqual(store.legacy.tabletWriteTarget(in: context).prefix,
                 Oracle.tabletWritePrefix(device: tablet, override: override, profile: profile),
                 "round \(round): tablet write")
     compared += 5
@@ -112,17 +112,17 @@ for round in 0..<rounds {
             let old = Oracle.readPrefixes(key, prefix: own, fallbackPrefix: fallback,
                                           overridePrefix: override?.prefix, profilePrefix: profile?.prefix,
                                           profileKeys: profile?.keys ?? [])
-            expectEqual(store.penLayers(for: key, in: pen), old, "round \(round): pen layers for \(key), serial \(serial)")
+            expectEqual(store.legacy.penLayers(for: key, in: pen), old, "round \(round): pen layers for \(key), serial \(serial)")
             compared += 1
         }
         let oldLayers = Oracle.readPrefixes("pressureCurve", prefix: own, fallbackPrefix: fallback,
                                             overridePrefix: override?.prefix, profilePrefix: profile?.prefix,
                                             profileKeys: profile?.keys ?? [])
-        expectEqual(store.penCurveData(in: pen), Oracle.penCurveData(ud, layers: oldLayers),
+        expectEqual(store.legacy.penCurveData(in: pen), Oracle.penCurveData(ud, layers: oldLayers),
                     "round \(round): pen curve, serial \(serial)")
         let (oldPrefix, oldMark) = Oracle.penWrite(prefix: own, fallbackPrefix: fallback,
                                                    overridePrefix: override?.prefix, profilePrefix: profile?.prefix)
-        let target = store.penWriteTarget(in: pen)
+        let target = store.legacy.penWriteTarget(in: pen)
         let mark: Int
         switch target {
         case .override: mark = 1
@@ -138,7 +138,7 @@ for round in 0..<rounds {
     let key = rng.pick(keys)
     let value = randomValue(for: key)
     let before = snapshot()
-    store.set(value, forKey: key, in: store.tabletWriteTarget(in: context))
+    store.set(value, forKey: key, in: store.legacy.tabletWriteTarget(in: context))
     let written = Oracle.tabletWritePrefix(device: tablet, override: override, profile: profile) + key
     var after = snapshot(), others = before
     after[written] = nil
@@ -149,5 +149,44 @@ for round in 0..<rounds {
     compared += 1
 }
 ud.removePersistentDomain(forName: suiteName)
+
+// The current rules against a hand-written table.
+do {
+    let id = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    let p = tablet + "preset-\(id.uuidString).", o = tablet + "appOverride-com.example.Paint."
+    let po = p + "appOverride-com.example.Paint."
+    let none = Arrangement(tablet: tablet), inProfile = Arrangement(tablet: tablet, profile: id)
+    let inApp = Arrangement(tablet: tablet, app: "com.example.Paint")
+    let both = Arrangement(tablet: tablet, profile: id, app: "com.example.Paint")
+    expectEqual(none.chain, [tablet], "chain: tablet alone")
+    expectEqual(inProfile.chain, [p, tablet], "chain: profile")
+    expectEqual(inApp.chain, [o, tablet], "chain: app override")
+    expectEqual(both.chain, [po, o, p, tablet], "chain: profile and app override")
+    expectEqual([none, inProfile, inApp, both].map(\.writeLayer), [tablet, p, o, po], "write layers")
+
+    let rules = SettingsRules(source: StoredValues(values: [
+        tablet + "activeAreaX": 0.1, p + "activeAreaX": 0.2, o + "proportionalMapping": false,
+        p + "tabletOrientation": 1, tablet + "penDeadBand": 3,
+        "touchOnsetDelayMs": 50.0, p + "touchOnsetDelayMs": 20.0,
+        "activeAreaY": 0.5,
+        tablet + "tool-0xA.smoothingStrength": 0.3, p + "smoothingStrength": 0.4,
+    ]))
+    expectEqual(rules.layer(for: "activeAreaX", in: both), p, "first stored layer")
+    expectEqual(rules.layer(for: "activeAreaX", in: none), tablet, "tablet without a profile")
+    expectEqual(rules.layer(for: "proportionalMapping", in: both), o, "tablet's override under a profile")
+    expectEqual(rules.layer(for: "proportionalMapping", in: inProfile), nil, "override unread outside its app")
+    expectEqual(rules.layer(for: "tabletOrientation", in: inProfile), nil, "facts read the tablet only")
+    expectEqual(rules.layer(for: "penDeadBand", in: both), tablet, "facts read the tablet")
+    expectEqual(rules.layer(for: "touchOnsetDelayMs", in: inProfile), "", "app-wide keys: tablet, then bare")
+    expectEqual(rules.layer(for: "activeAreaY", in: none), nil, "no bare fallback for tablet keys")
+    expectEqual(rules.penLayers(for: "smoothingStrength", in: inProfile, pen: "0xA"),
+                [p + "tool-0xA.", p, tablet + "tool-0xA.", tablet], "pen layers: own first within each")
+    expectEqual(rules.penLayers(for: "smoothingStrength", in: inProfile, pen: nil), [p, tablet], "generic pen layers")
+    expectEqual(rules.writeLayer(for: "tabletOrientation", in: both), tablet, "facts write to the tablet")
+    expectEqual(rules.writeLayer(for: "touchOnsetDelayMs", in: both), tablet, "app-wide keys write to the tablet")
+    expectEqual(rules.writeLayer(for: "smoothingStrength", in: both, pen: "0xA"), po + "tool-0xA.", "pen keys to the pen's layer")
+    expectEqual(rules.writeLayer(for: "activeAreaX", in: both, pen: "0xA"), po, "tablet keys never under a pen")
+    compared += 21
+}
 print("\(rounds) domains, \(compared) comparisons")
 finish()

@@ -283,6 +283,7 @@ extension SettingKey {
         SettingKey("_hardwareSerials", .registry, .data),
         SettingKey("_captureFingerprintSalt", .registry, .data),
         SettingKey("_lastLaunchedBuild", .registry, .string),
+        SettingKey("_settingsLayout", .registry, .int),
         SettingKey("_updateInstallPending", .registry, .dictionary),
         SettingKey("_updateInstallFailed", .registry, .string),
         SettingKey("_updateStaging", .registry, .string),

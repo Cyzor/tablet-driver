@@ -248,35 +248,18 @@ for (id, picks) in [(0x00F4, true), (0x00F8, true), (0x034D, true), (0x034E, tru
 // MARK: - Where carried values are written
 
 do {
-    let a = "com.example.a", p = UUID(), q = UUID()
-    // Tablet only: the tablet's own value changes.
-    let solo = LayeredSetting(device: 1).rewritten(overrideIDs: [], profileIDs: [], preferredProfile: nil) { _, _ in 2 }
-    expect(solo == LayeredSetting(device: 2), "tablet alone rewrites its own value")
-
-    // An override that kept its orientation, sharing the tablet's value: the
-    // tablet's value turns, and the override keeps the old one as its own.
-    let shared = LayeredSetting(device: 1).rewritten(overrideIDs: [a], profileIDs: [], preferredProfile: nil) { o, _ in
-        o == nil ? 2 : 1
-    }
-    expect(shared.device == 2 && shared.overrides[a] == 1, "unturned override keeps the old value as its own")
-
-    // A profile with its own value turns in place; nothing new is written.
-    let profiled = LayeredSetting(device: 1, profiles: [p: 5]).rewritten(
-        overrideIDs: [], profileIDs: [p, q], preferredProfile: p
-    ) { _, profile in profile == p ? 6 : 1 }
-    expect(profiled.device == 1 && profiled.profiles == [p: 6], "a profile's own value turns in place")
-
-    // Nothing turned: nothing changes.
-    let still = LayeredSetting(device: 1, profiles: [p: 5], overrides: [a: 7])
-    let same = still.rewritten(overrideIDs: [a], profileIDs: [p], preferredProfile: nil) { still.value(override: $0, profile: $1) }
-    expect(same == still, "no turn writes nothing")
-
-    // An override serving two profiles that want different values keeps the
-    // preferred profile's.
-    let split = LayeredSetting(device: 1, overrides: [a: 1]).rewritten(
-        overrideIDs: [a], profileIDs: [p], preferredProfile: p
-    ) { o, profile in o == nil ? 1 : (profile == p ? 3 : 4) }
-    expect(split.overrides[a] == 3, "override keeps the preferred profile's value")
+    let all = ["expressKeyBindings", "touchRingButtonBinding", "touchRingButtonBinding2", "reverseRingDirection"]
+    var trade = TurnCarry()
+    trade.tradesRotaries = true
+    expect(TurnCarry().keysToWrite(stored: [], all: all, isTablet: true) == Set(all),
+           "the tablet writes every key, stored or not")
+    expect(TurnCarry().keysToWrite(stored: ["expressKeyBindings"], all: all, isTablet: false) == ["expressKeyBindings"],
+           "a profile or override writes only what it stores")
+    expect(trade.keysToWrite(stored: ["touchRingButtonBinding"], all: all, isTablet: false)
+           == ["touchRingButtonBinding", "touchRingButtonBinding2"],
+           "trading rings writes both of a stored pair")
+    expect(TurnCarry().keysToWrite(stored: ["touchRingButtonBinding"], all: all, isTablet: false) == ["touchRingButtonBinding"],
+           "without a trade, a pair stays as stored")
 }
 
 print("tablet-position-tests: \(models) models line up in every orientation (\(readOutOfOrder) read out of numbering order)")

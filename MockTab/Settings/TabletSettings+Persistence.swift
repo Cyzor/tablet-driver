@@ -15,9 +15,8 @@ extension TabletSettings {
 
     // MARK: - Reload
 
-    /// Reloads every setting from UserDefaults using the current `devicePrefix`
-    /// and `activeProfile`.  Falls back to bare unprefixed keys, then to
-    /// the defaults in `SettingKey`.
+    /// Reloads every setting from UserDefaults in the arrangement in effect,
+    /// falling back to the defaults in `SettingKey`.
     func reloadAll() {
         isLoading = true
         activeAreaX = loadDouble(.activeAreaX)
@@ -138,43 +137,45 @@ extension TabletSettings {
 
     // MARK: - Persistence helpers
 
-    /// Routes a write to the effective app override, then profile, then device
-    /// namespace. Marks the key as overridden in whichever layer receives the
-    /// write. Uses `effectiveOverride` (not the chip-bar selection) because
-    /// some writes originate from hardware while another app is frontmost —
-    /// display-toggle express key, touch-ring mode cycle — and must land in
-    /// the frontmost app's override, not whichever chip the user left selected.
-    /// No-ops while `isLoading` to avoid echoing values back during reload.
+    /// Saves an edit where the rules put it: facts and app-wide keys on the
+    /// tablet itself, everything else in the most specific layer of the
+    /// arrangement in effect, so an edit never escapes a profile. Uses
+    /// `effectiveOverride` (not the chip-bar selection) because some writes
+    /// originate from hardware while another app is frontmost — the
+    /// display-toggle express key, the touch-ring mode cycle — and must land
+    /// in the frontmost app's override. No-ops while `isLoading` to avoid
+    /// echoing values back during reload.
     func persist(_ key: String, _ value: Any) {
         guard !isLoading else { return }
-        markHeld(key, in: store.set(value, forKey: key, in: store.tabletWriteTarget(in: liveContext)))
+        let layer = store.rules.writeLayer(for: key, in: liveArrangement)
+        store.set(value, forKey: key, at: layer)
+        noteWritten(key, at: layer)
     }
 
-    /// Records that the layer a write landed in holds `key`. The curve and
-    /// ring mode savers leave pens' profile keys as they are until the next
-    /// reload, as they always have.
-    func markHeld(_ key: String, in target: SettingsWriteTarget, updatingPens: Bool = true) {
-        switch target {
-        case .override: markOverrideKey(key)
-        case .profile: markProfileKey(key, updatingPens: updatingPens)
-        case .base: break
-        }
+    /// Keeps the item lists in step with a write: a key written in a profile
+    /// or app override joins its list, and an override first written under a
+    /// profile joins that profile's list.
+    func noteWritten(_ key: String, at layer: String) {
+        guard layer != devicePrefix, !layer.hasPrefix(devicePrefix + "tool-") else { return }
+        if layer.contains(".appOverride-") { markOverrideKey(key) } else { markProfileKey(key) }
     }
 
-    /// The live context: the effective app override and the active profile.
-    var liveContext: SettingsContext { settingsContext(override: effectiveOverride, profile: activeProfile) }
+    /// The arrangement in effect: the active profile and the effective app override.
+    var liveArrangement: Arrangement { arrangement(override: effectiveOverride, profile: activeProfile) }
 
-    /// The store's view of `override` and `profile` on this tablet.
-    func settingsContext(override: AppOverride?, profile: Profile?) -> SettingsContext {
-        SettingsContext(
-            tablet: devicePrefix,
-            override: override.map { SettingsLayer(prefix: appOverrideKeyPrefix($0), keys: $0.overriddenKeys) },
-            profile: profile.map { SettingsLayer(prefix: profileKeyPrefix($0), keys: $0.overriddenKeys) })
+    /// The arrangement of `profile` with `override`'s app on this tablet.
+    func arrangement(override: AppOverride?, profile: Profile?) -> Arrangement {
+        Arrangement(tablet: devicePrefix, profile: profile?.id, app: override?.bundleID)
     }
 
-    /// Records `key` as held by the effective app override.
+    /// Records `key` as held by the effective app override, and the override
+    /// as belonging to the arrangement in effect.
     func markOverrideKey(_ key: String) {
-        guard var override = effectiveOverride, !override.overriddenKeys.contains(key) else { return }
+        guard var override = effectiveOverride else { return }
+        let joined = activeProfile != nil
+            ? profileOverrideIDs.insert(override.bundleID).inserted
+            : baseOverrideIDs.insert(override.bundleID).inserted
+        guard joined || !override.overriddenKeys.contains(key) else { return }
         override.overriddenKeys.insert(key)
         if activeAppOverride?.bundleID == override.bundleID { activeAppOverride = override }
         if driverOverride?.bundleID == override.bundleID { driverOverride = override }
@@ -185,7 +186,7 @@ extension TabletSettings {
     }
 
     /// Records `key` as held by the active profile.
-    func markProfileKey(_ key: String, updatingPens: Bool = true) {
+    func markProfileKey(_ key: String) {
         guard var preset = activeProfile, !preset.overriddenKeys.contains(key) else { return }
         preset.overriddenKeys.insert(key)
         activeProfile = preset
@@ -193,46 +194,30 @@ extension TabletSettings {
             profiles[idx] = preset
         }
         saveProfileList()
-        // Pens read a profile key only once it's marked.
-        guard updatingPens else { return }
-        for tool in [activeTool] + Array(toolCache.values) { tool.profileKeys = preset.overriddenKeys }
     }
 
-    /// Points a pen's layers at the effective app override and the active
-    /// profile, with callbacks that mark what it writes there.
+    /// Points a pen at the arrangement in effect, with a callback that keeps
+    /// the item lists in step with what it writes.
     func configureToolLayers(_ tool: ToolSettings) {
-        tool.overridePrefix = effectiveOverride.map { appOverrideKeyPrefix($0) }
-        tool.profilePrefix = activeProfile.map { profileKeyPrefix($0) }
-        tool.profileKeys = activeProfile?.overriddenKeys ?? []
-        tool.onOverrideKeyWritten = { [weak self] key in self?.markOverrideKey(key) }
-        tool.onProfileKeyWritten = { [weak self] key in self?.markProfileKey(key) }
+        tool.arrangement = liveArrangement
+        tool.onWritten = { [weak self] key, layer in self?.noteWritten(key, at: layer) }
     }
 
     // MARK: - Load helpers
 
-    /// Returns the UserDefaults key-prefix of whichever inheritance layer "owns"
-    /// `key`, or `nil` if no layer has set it. This is the single source of
-    /// truth for the read-time precedence walk:
-    ///
-    ///   active app override (if key is in its `overriddenKeys`)
-    ///   → active profile  (if key is in its `overriddenKeys`)
-    ///   → device prefix
-    ///   → bare unprefixed key (a global `defaults write` value)
-    ///   → nil  (caller substitutes the catalog's default)
-    ///
-    /// The empty-string return ("") signals "use the bare key" —
-    /// `prefix + key` is then literally `key`.
-    ///
-    /// All `load*` helpers below go through this function; the rule itself
-    /// lives in `SettingsStore.tabletLayer`.
+    /// Returns the UserDefaults key prefix of the layer `key` reads from in
+    /// the arrangement in effect, or `nil` if no layer stores it (the caller
+    /// substitutes the catalog's default). "" signals the bare key, which
+    /// only the app-wide keys read. All `load*` helpers below go through
+    /// this function; the rules live in `SettingsRules`.
     private func resolveLayer(for key: String) -> String? {
         resolveLayer(for: key, override: effectiveOverride, profile: activeProfile)
     }
 
     /// `resolveLayer(for:)` for any app override and profile, not only the
-    /// live ones: where `key` reads from in that context.
+    /// live ones: where `key` reads from in that arrangement.
     func resolveLayer(for key: String, override: AppOverride?, profile: Profile?) -> String? {
-        store.tabletLayer(for: key, in: settingsContext(override: override, profile: profile))
+        store.rules.layer(for: key, in: arrangement(override: override, profile: profile))
     }
 
     private func loadDouble(_ key: String, default d: Double) -> Double {
@@ -270,13 +255,11 @@ extension TabletSettings {
             return
         }
         guard let data = try? JSONEncoder().encode(pressureCurve) else { return }
-        // Same layer as persist(): see its comment for why the effective override.
-        let target = store.tabletWriteTarget(in: liveContext)
-        markHeld("pressureCurve", in: store.set(data, forKey: "pressureCurve", in: target), updatingPens: false)
+        persist("pressureCurve", data)
     }
 
     private func loadPressureCurve() {
-        guard let data = store.tabletCurveData(in: liveContext) else {
+        guard let data = store.rules.data(for: "pressureCurve", in: liveArrangement.chain) else {
             pressureCurveLoadFailed = false
             // No layer has one: the default, not whatever the last context held.
             pressureCurve = .linear
@@ -303,9 +286,7 @@ extension TabletSettings {
             return
         }
         guard let data = try? JSONEncoder().encode(touchRingSlots) else { return }
-        // Same layer as persist(): see its comment for why the effective override.
-        let target = store.tabletWriteTarget(in: liveContext)
-        markHeld("touchRingSlotsJSON", in: store.set(data, forKey: "touchRingSlotsJSON", in: target), updatingPens: false)
+        persist("touchRingSlotsJSON", data)
     }
 
     // MARK: - Per-dial persistence
@@ -319,8 +300,7 @@ extension TabletSettings {
             return
         }
         guard let data = try? JSONEncoder().encode(rotaries) else { return }
-        let target = store.tabletWriteTarget(in: liveContext)
-        markHeld("rotariesJSON", in: store.set(data, forKey: "rotariesJSON", in: target), updatingPens: false)
+        persist("rotariesJSON", data)
     }
 
     /// Loads `rotaries` from the most specific level that stores ring modes,
@@ -361,8 +341,8 @@ extension TabletSettings {
     /// The level `loadRotaries` reads in a context, and whether that level has
     /// only the shared ring modes to start both controls from.
     func rotariesLayer(override: AppOverride?, profile: Profile?) -> (prefix: String, seedsFromShared: Bool) {
-        let layer = store.rotariesLayer(in: settingsContext(override: override, profile: profile),
-                                        seedsFromShared: rotariesSeedFromSharedModes)
+        let layer = store.rules.rotariesLayer(in: arrangement(override: override, profile: profile),
+                                              seedsFromShared: rotariesSeedFromSharedModes)
         return (layer.prefix, layer.seeds)
     }
 
@@ -380,10 +360,9 @@ extension TabletSettings {
         loadRotaries(controlCount: max(1, controlCount))
     }
 
-    /// The level `loadTouchRingSlots` reads in a context. Unlike other keys it
-    /// never falls through to a global `defaults` value.
+    /// The level `loadTouchRingSlots` reads in a context.
     func touchRingSlotsLayer(override: AppOverride?, profile: Profile?) -> String {
-        store.ringSlotsLayer(in: settingsContext(override: override, profile: profile))
+        store.rules.ringSlotsLayer(in: arrangement(override: override, profile: profile))
     }
 
     /// Loads touchRingSlots from the override, profile, or device layer.
@@ -444,13 +423,12 @@ extension TabletSettings {
 
     // MARK: - First-run defaults
 
-    /// Writes the default ExpressKey bindings to the device layer if neither
-    /// it nor the bare global key holds any. Never through `persist()`, which
+    /// Writes the default ExpressKey bindings to the device layer if it holds none. Never through `persist()`, which
     /// would put them in an active profile or app override; those keep their
     /// own bindings, and the live value changes only when no layer has one.
     func applyExpressKeyDefaults(vendorID: Int = 0x056A, splitPad: Bool = false, modeKeys: [Int: ButtonBinding] = [:]) {
         let key = "expressKeyBindings"
-        guard ud.string(forKey: devicePrefix + key) == nil, ud.string(forKey: key) == nil else { return }
+        guard ud.string(forKey: devicePrefix + key) == nil else { return }
         let showsDefaults = resolveLayer(for: key) == nil
         let wasLoading = isLoading
         isLoading = true

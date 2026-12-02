@@ -8,6 +8,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 
 swift_test settings-store-tests \
     "$ROOT/MockTab/Settings/SettingsStore.swift" \
+    "$ROOT/MockTab/Settings/LegacySettingsRules.swift" \
+    "$ROOT/MockTab/Settings/SettingsRules.swift" \
     "$ROOT/MockTab/Settings/SettingKey.swift" \
     "$DIR/oracle.swift" "$DIR/main.swift"
 "$TEST_BIN" "$@"

@@ -6,5 +6,5 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-swift_test settings-backup-tests "$ROOT/MockTab/Settings/Serialization/SettingsBackup.swift" "$DIR/main.swift"
+swift_test settings-backup-tests "$ROOT/MockTab/Settings/Serialization/SettingsBackup.swift" "$ROOT/MockTab/App/DateStamp.swift" "$DIR/main.swift"
 "$TEST_BIN"

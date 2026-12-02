@@ -43,10 +43,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Moves settings saved by an earlier layout to the current one, after
+    /// saving a copy beside the build copies.
+    private func migrateSettings(domain: String) {
+        guard let (report, backedUp) = SettingsMigration.migrateIfNeeded(domain: domain, backUp: {
+            SettingsBackup.backUpBefore("migration", domain: domain)
+        }) else { return }
+        let log = Logger(subsystem: "com.cyzor.mocktab", category: "settings")
+        if !backedUp { log.error("Couldn't save a copy of the settings before migrating them") }
+        let counts = report.counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        log.notice("Settings migrated to layout \(SettingsMigration.currentLayout): \(counts, privacy: .public)")
+        for context in report.unresolved {
+            log.error("Settings migration left a difference: \(context, privacy: .public)")
+        }
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // First, before any setting is read, written, or migrated.
         if let domain = Bundle.main.bundleIdentifier {
             SettingsBackup.backUpOnBuildChange(build: Bundle.main.versionLabel, domain: domain)
+            migrateSettings(domain: domain)
         }
 
         // Prevent AppKit from inserting a "Quit and Keep Windows" item at ⌘⌥Q.

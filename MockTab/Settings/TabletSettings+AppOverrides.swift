@@ -29,6 +29,7 @@ extension TabletSettings {
         let isSelf = bundleID == (Bundle.main.bundleIdentifier ?? "")
         let previousEffective = effectiveOverride?.bundleID
         isSelfFrontmost = isSelf
+        frontmostBundleID = isSelf ? nil : bundleID
         driverOverride = isSelf ? nil : appOverrides.first { $0.bundleID == bundleID }
         guard effectiveOverride?.bundleID != previousEffective else { return }
         configureToolLayers(activeTool)
@@ -58,10 +59,13 @@ extension TabletSettings {
             guard appOverrides.first(where: { $0.bundleID == id })?.overriddenKeys.isEmpty == true
             else { continue }
             appOverrides.removeAll { $0.bundleID == id }
+            baseOverrideIDs.remove(id)
+            profileOverrideIDs.remove(id)
             saveAppOverrides()
         }
         if let bundleID, let appName, !appOverrides.contains(where: { $0.bundleID == bundleID }) {
             appOverrides.append(AppOverride(bundleID: bundleID, appName: appName))
+            if activeProfile != nil { profileOverrideIDs.insert(bundleID) } else { baseOverrideIDs.insert(bundleID) }
             saveAppOverrides()
             followedEmptyOverrideIDs.insert(bundleID)
         }
@@ -72,10 +76,12 @@ extension TabletSettings {
     /// Creates an empty override entry; settings modified afterwards are routed to it.
     /// No-ops if the app already has a registered override.
     func addAppOverride(bundleID: String, appName: String) {
-        guard !appOverrides.contains(where: { $0.bundleID == bundleID }) else { return }
-        appOverrides.append(AppOverride(bundleID: bundleID, appName: appName))
+        if activeProfile != nil { profileOverrideIDs.insert(bundleID) } else { baseOverrideIDs.insert(bundleID) }
+        if !appOverrides.contains(where: { $0.bundleID == bundleID }) {
+            appOverrides.append(AppOverride(bundleID: bundleID, appName: appName))
+        }
         saveAppOverrides()
-        activeAppOverride = appOverrides.last
+        activeAppOverride = appOverrides.first { $0.bundleID == bundleID }
         configureToolLayers(activeTool)
         // No reloadAll needed — the override is empty; values are unchanged.
         record(String(localized: "Add App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
@@ -111,114 +117,71 @@ extension TabletSettings {
         }
     }
 
-    /// Removes override keys for `bundleID` scoped to `keyScope`.
-    /// Deletes the entire override entry when no keys remain.
-    /// Pass `keyScope: nil` to remove all keys (full delete).
-    /// Registers undo by snapshotting UserDefaults values before deletion.
+    /// The current arrangement's layer for `bundleID`'s override.
+    func arrangementOverridePrefix(_ bundleID: String) -> String {
+        activeProfile.map { profileKeyPrefix($0) + "appOverride-\(bundleID)." }
+            ?? "\(devicePrefix)appOverride-\(bundleID)."
+    }
+
+    /// Removes the current arrangement's settings for `bundleID`, limited to
+    /// `keyScope` when given. The chip stays while the other arrangement (the
+    /// base, under a profile) still has an override for the app. One Undo.
     func removeAppOverride(bundleID: String, keyScope: Set<String>? = nil) {
-        guard let override = appOverrides.first(where: { $0.bundleID == bundleID }) else { return }
-        let prefix = appOverrideKeyPrefix(override)
-        let keysToRemove =
-            keyScope.map { override.overriddenKeys.intersection($0) }
-            ?? override.overriddenKeys
-
-        // Snapshot stored values before deleting so undo can restore them.
-        var snapshot: [String: Any] = [:]
-        for key in keysToRemove {
-            if let value = ud.object(forKey: prefix + key) {
-                snapshot[key] = value
-            }
+        guard appOverrides.contains(where: { $0.bundleID == bundleID }) else { return }
+        let prefix = arrangementOverridePrefix(bundleID)
+        let stored = storedValues(withPrefix: prefix)
+        let removed = stored.filter { full in
+            keyScope.map { scope in storedKeyNames(under: prefix, in: [full.key: full.value]).isSubset(of: scope) } ?? true
         }
-        let capturedOverride = override
-        let capturedPrefix = prefix
-
-        for key in keysToRemove { ud.removeObject(forKey: prefix + key) }
-
-        let remaining = override.overriddenKeys.subtracting(keysToRemove)
-        if remaining.isEmpty {
+        let before = (appOverrides, baseOverrideIDs, profileOverrideIDs)
+        for key in removed.keys { ud.removeObject(forKey: key) }
+        if removed.count == stored.count {
+            if activeProfile != nil { profileOverrideIDs.remove(bundleID) } else { baseOverrideIDs.remove(bundleID) }
+        }
+        if !baseOverrideIDs.contains(bundleID) && !profileOverrideIDs.contains(bundleID) {
             appOverrides.removeAll { $0.bundleID == bundleID }
-        } else {
-            var updated = override
-            updated.overriddenKeys = remaining
-            if let idx = appOverrides.firstIndex(where: { $0.bundleID == bundleID }) {
-                appOverrides[idx] = updated
-            }
+            if activeAppOverride?.bundleID == bundleID { activeAppOverride = nil }
         }
+        refreshHeldKeys()
         saveAppOverrides()
+        configureToolLayers(activeTool)
+        reloadAll()
 
-        if activeAppOverride?.bundleID == bundleID {
-            if remaining.isEmpty {
-                activeAppOverride = nil
-                configureToolLayers(activeTool)
-            } else {
-                activeAppOverride = appOverrides.first { $0.bundleID == bundleID }
-            }
-            reloadAll()
-        }
-
-        // Self-recursive so this also redoes: undo restores the removed
-        // values/struct, then re-registers a fresh "Remove App Override" that
-        // simply re-invokes this same function with its original arguments —
-        // which naturally captures its own new snapshot and re-registers its
-        // own undo, so the pair keeps toggling indefinitely.
         record(String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
             guard let self else { return }
-            // Restore UserDefaults values.
-            for (key, value) in snapshot {
-                self.ud.set(value, forKey: capturedPrefix + key)
-            }
-            // Re-insert the override struct.
-            if !self.appOverrides.contains(where: { $0.bundleID == capturedOverride.bundleID }) {
-                self.appOverrides.append(capturedOverride)
-                self.saveAppOverrides()
-            }
+            for (key, value) in removed { self.ud.set(value, forKey: key) }
+            (self.appOverrides, self.baseOverrideIDs, self.profileOverrideIDs) = before
+            self.saveAppOverrides()
+            self.reloadAll()
             self.record(String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
                 self?.removeAppOverride(bundleID: bundleID, keyScope: keyScope)
             }
         }
     }
 
-    /// Removes every app override for this tablet — all apps, all keys, not
-    /// just the current tab's. Registers a single undo action that restores
-    /// the full set (Option-click "Remove All" in the override banner).
+    /// Removes every app override of the current arrangement, under one Undo.
     func removeAllAppOverrides() {
-        guard !appOverrides.isEmpty else { return }
-        let capturedOverrides = appOverrides
-
-        // Snapshot every stored override value before deleting so one undo
-        // can restore all of them.
-        var snapshot: [String: Any] = [:]
-        for override in capturedOverrides {
-            let prefix = appOverrideKeyPrefix(override)
-            for key in override.overriddenKeys {
-                if let value = ud.object(forKey: prefix + key) {
-                    snapshot[prefix + key] = value
-                }
-            }
-        }
-
-        for override in capturedOverrides {
-            let prefix = appOverrideKeyPrefix(override)
-            for key in override.overriddenKeys { ud.removeObject(forKey: prefix + key) }
-        }
-        appOverrides.removeAll()
+        let ids = activeProfile != nil ? profileOverrideIDs : baseOverrideIDs
+        guard !ids.isEmpty else { return }
+        let before = (appOverrides, baseOverrideIDs, profileOverrideIDs)
+        var removed: [String: Any] = [:]
+        for id in ids { removed.merge(storedValues(withPrefix: arrangementOverridePrefix(id))) { a, _ in a } }
+        for key in removed.keys { ud.removeObject(forKey: key) }
+        if activeProfile != nil { profileOverrideIDs = [] } else { baseOverrideIDs = [] }
+        appOverrides.removeAll { !baseOverrideIDs.contains($0.bundleID) && !profileOverrideIDs.contains($0.bundleID) }
+        if let a = activeAppOverride, !appOverrides.contains(where: { $0.bundleID == a.bundleID }) { activeAppOverride = nil }
+        refreshHeldKeys()
         saveAppOverrides()
-
-        if activeAppOverride != nil {
-            activeAppOverride = nil
-            configureToolLayers(activeTool)
-            reloadAll()
-        }
-
-        // Self-recursive redo — see `removeAppOverride`'s comment for the shape.
-        record(String(localized: "Remove All App Overrides", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
+        configureToolLayers(activeTool)
+        reloadAll()
+        let name = String(localized: "Remove All App Overrides", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")
+        record(name) { [weak self] in
             guard let self else { return }
-            for (key, value) in snapshot { self.ud.set(value, forKey: key) }
-            self.appOverrides = capturedOverrides
+            for (key, value) in removed { self.ud.set(value, forKey: key) }
+            (self.appOverrides, self.baseOverrideIDs, self.profileOverrideIDs) = before
             self.saveAppOverrides()
-            self.record(String(localized: "Remove All App Overrides", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
-                self?.removeAllAppOverrides()
-            }
+            self.reloadAll()
+            self.record(name) { [weak self] in self?.removeAllAppOverrides() }
         }
     }
 
@@ -247,21 +210,18 @@ extension TabletSettings {
 
         let override = existing ?? AppOverride(bundleID: bundleID, appName: appName)
         let prefix = appOverrideKeyPrefix(override)
+        let wasListed = baseOverrideIDs.contains(bundleID)
 
         // Snapshot the prior state (if any) before mutating, so the import can
         // be undone like every other override mutation in this file.
         var previousValues: [String: Any] = [:]
-        if let existing {
-            for key in existing.overriddenKeys {
-                if let v = ud.object(forKey: prefix + key) { previousValues[key] = v }
-            }
+        let held = storedKeyNames(under: prefix, in: storedValues(withPrefix: prefix))
+        for key in held {
+            if let v = ud.object(forKey: prefix + key) { previousValues[key] = v }
         }
         let previousOverride = existing
 
-        if let existing {
-            let staleKeys = existing.overriddenKeys.subtracting(values.keys)
-            for key in staleKeys { ud.removeObject(forKey: prefix + key) }
-        }
+        for key in held.subtracting(values.keys) { ud.removeObject(forKey: prefix + key) }
         for (key, value) in values {
             ud.set(value, forKey: prefix + key)
         }
@@ -274,6 +234,8 @@ extension TabletSettings {
         } else {
             appOverrides.append(updated)
         }
+        baseOverrideIDs.insert(bundleID)
+        refreshHeldKeys()
         saveAppOverrides()
 
         if activeAppOverride?.bundleID == bundleID || driverOverride?.bundleID == bundleID {
@@ -289,12 +251,14 @@ extension TabletSettings {
             if let previousOverride {
                 // Restore the prior values, removing any keys the import added
                 // that weren't part of the previous override.
-                let addedKeys = Set(values.keys).subtracting(previousOverride.overriddenKeys)
+                let addedKeys = Set(values.keys).subtracting(previousValues.keys)
                 for key in addedKeys { self.ud.removeObject(forKey: prefix + key) }
                 for (key, value) in previousValues { self.ud.set(value, forKey: prefix + key) }
                 if let idx = self.appOverrides.firstIndex(where: { $0.bundleID == bundleID }) {
                     self.appOverrides[idx] = previousOverride
                 }
+                if !wasListed { self.baseOverrideIDs.remove(bundleID) }
+                self.refreshHeldKeys()
                 self.saveAppOverrides()
                 if self.activeAppOverride?.bundleID == bundleID || self.driverOverride?.bundleID == bundleID {
                     self.reloadAll()
@@ -325,27 +289,36 @@ extension TabletSettings {
             settingsLogger.error("Refusing to save app overrides: last load couldn't parse existing data")
             return
         }
-        guard let data = try? JSONEncoder().encode(appOverrides) else { return }
-        ud.set(data, forKey: appOverridesKey)
+        let base = appOverrides.filter { baseOverrideIDs.contains($0.bundleID) }
+        if let data = try? JSONEncoder().encode(base) { ud.set(data, forKey: appOverridesKey) }
+        if let profile = activeProfile {
+            let own = appOverrides.filter { profileOverrideIDs.contains($0.bundleID) }
+            if let data = try? JSONEncoder().encode(own) { ud.set(data, forKey: profileKeyPrefix(profile) + "_appOverrides") }
+        }
     }
 
+    /// Loads the base's overrides and the active profile's, shown together.
     func loadAppOverrides() {
-        guard let data = ud.data(forKey: appOverridesKey) else {
-            appOverridesLoadFailed = false
-            appOverrides = []
-            return
+        func list(_ key: String) -> [AppOverride]? {
+            guard let data = ud.data(forKey: key) else { return [] }
+            return try? JSONDecoder().decode([AppOverride].self, from: data)
         }
-        guard var list = try? JSONDecoder().decode([AppOverride].self, from: data) else {
-            // Data exists but this build can't parse it — likely a newer
-            // version's format. Don't let a later save clobber it.
+        guard var base = list(appOverridesKey),
+              let own = activeProfile.map({ list(profileKeyPrefix($0) + "_appOverrides") }) ?? []
+        else {
             appOverridesLoadFailed = true
             settingsLogger.error("App override data exists but failed to decode; blocking overwrite")
             appOverrides = []
             return
         }
         appOverridesLoadFailed = false
-        // The retired Auto-Switch toggle saved into the selected override.
-        for i in list.indices { list[i].overriddenKeys.remove("autoSwitchEnabled") }
-        appOverrides = list
+        for i in base.indices { base[i].overriddenKeys.remove("autoSwitchEnabled") }
+        baseOverrideIDs = Set(base.map(\.bundleID))
+        profileOverrideIDs = Set(own.map(\.bundleID))
+        appOverrides = base + own.filter { !baseOverrideIDs.contains($0.bundleID) }
+        // Keep selections pointing at entries that still exist.
+        activeAppOverride = activeAppOverride.flatMap { a in appOverrides.first { $0.bundleID == a.bundleID } }
+        driverOverride = frontmostBundleID.flatMap { id in appOverrides.first { $0.bundleID == id } }
+        refreshHeldKeys()
     }
 }

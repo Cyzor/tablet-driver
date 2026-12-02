@@ -78,6 +78,23 @@ expect(kept.count == SettingsBackup.keepCount, "Pruned to \(SettingsBackup.keepC
 expect(kept.contains("mocktab-settings-0.9.5.plist"), "Newest backup survives: \(kept)")
 expect(!kept.contains("mocktab-settings-0.5.2.plist"), "Oldest backup is pruned")
 
+// Safety copies have their own count: they never push out a build copy,
+// and build copies never push them out. Each gets its own name.
+let buildsBefore = backups().filter { !$0.hasPrefix("mocktab-settings-before-") }
+var t = Date(timeIntervalSince1970: 1_800_000_000)
+for _ in 0..<(SettingsBackup.safetyKeepCount + 2) {
+    expect(SettingsBackup.backUpBefore("restore", domain: domain, defaults: defaults, directory: dir, now: t),
+           "A safety copy is written")
+    t += 1
+}
+let safety = backups().filter { $0.hasPrefix("mocktab-settings-before-") }
+expect(safety.count == SettingsBackup.safetyKeepCount, "Safety copies pruned to \(SettingsBackup.safetyKeepCount): \(safety)")
+expect(Set(backups().filter { !$0.hasPrefix("mocktab-settings-before-") }) == Set(buildsBefore),
+       "Safety copies leave the build copies alone")
+backUp("1.1")
+expect(backups().filter { $0.hasPrefix("mocktab-settings-before-") }.count == SettingsBackup.safetyKeepCount,
+       "A build copy leaves the safety copies alone")
+
 defaults.removePersistentDomain(forName: domain)
 try? FileManager.default.removeItem(at: dir)
 

@@ -2,11 +2,13 @@
 // SPDX-FileCopyrightText: 2026 MockTab contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Each pen owns its pen-feel values. The real `ToolSettings` resolves a
-// serial pen as app override → its own → active profile → device, and the
-// generic pen as app override → profile → device; edits land in the layer
-// that rule implies and say so. `TabletSettings` sets the layers in the
-// app; here they're set by hand, the way `configureToolLayers` does.
+// Each pen owns its pen-feel values. The real `ToolSettings` reads the
+// arrangement's chain: the profile's app override, the tablet's app
+// override, the profile, then the tablet, with a serial pen's own value
+// first within each. Edits land in the most specific layer of the
+// arrangement, inside the pen's own for a serial pen, and say where.
+// `TabletSettings` sets the arrangement in the app; here it's set by hand,
+// the way `configureToolLayers` does.
 
 import Foundation
 
@@ -15,11 +17,12 @@ let domain = ProcessInfo.processInfo.processName
 ud.removePersistentDomain(forName: domain)
 
 let device = "device-0x0358."
-let penA = device + "tool-0xA."
-let penB = device + "tool-0xB."
-let penC = device + "tool-0xC."
-let profile = device + "preset-P."
-let override = device + "appOverride-com.example.paint."
+let p = UUID()
+let app = "com.example.paint"
+let profile = Arrangement.profilePrefix(tablet: device, id: p)
+let override = Arrangement.overridePrefix(in: device, app: app)
+let profileOverride = Arrangement.overridePrefix(in: profile, app: app)
+func pen(_ id: String, in layer: String = device) -> String { Arrangement.penPrefix(in: layer, pen: id) }
 
 func store(_ curve: BezierCurve, at prefix: String) {
     ud.set(try! JSONEncoder().encode(curve), forKey: prefix + "pressureCurve")
@@ -29,111 +32,115 @@ func stored(at prefix: String) -> BezierCurve? {
 }
 
 MainActor.assumeIsolated {
-    @MainActor func serialPen(_ prefix: String) -> ToolSettings {
-        ToolSettings(prefix: prefix, fallbackPrefix: device, toolID: prefix)
+    @MainActor func serialPen(_ id: String) -> ToolSettings {
+        ToolSettings(prefix: pen(id), fallbackPrefix: device, toolID: id)
     }
     @MainActor func genericPen() -> ToolSettings { ToolSettings(prefix: device, toolID: "stylus") }
 
-    var overrideMarks: [String] = []
-    var profileMarks: [String] = []
-    @MainActor func layer(_ tool: ToolSettings, override op: String? = nil, profileKeys keys: Set<String>? = nil) {
-        tool.overridePrefix = op
-        tool.profilePrefix = keys == nil ? nil : profile
-        tool.profileKeys = keys ?? []
-        tool.onOverrideKeyWritten = { overrideMarks.append($0) }
-        tool.onProfileKeyWritten = { profileMarks.append($0) }
+    var writes: [String] = []
+    @MainActor func arrange(_ tool: ToolSettings, profile id: UUID? = nil, app: String? = nil) {
+        tool.arrangement = Arrangement(tablet: device, profile: id, app: app)
+        tool.onWritten = { key, layer in writes.append(layer + key) }
         tool.reload()
     }
 
     // 1. No profile, no override: each serial pen keeps its own curve, and
     //    a reload doesn't spread one pen's curve to the other.
-    store(.soft, at: penA)
-    store(.firm, at: penB)
-    let a = serialPen(penA), b = serialPen(penB)
-    layer(a); layer(b)
+    store(.soft, at: pen("0xA"))
+    store(.firm, at: pen("0xB"))
+    let a = serialPen("0xA"), b = serialPen("0xB")
+    arrange(a); arrange(b)
     expectEqual(a.pressureCurve, .soft, "pen A keeps its own curve")
     expectEqual(b.pressureCurve, .firm, "pen B keeps its own curve")
     a.reload(); b.reload()
     expectEqual(a.pressureCurve, .soft, "pen A after reload")
     expectEqual(b.pressureCurve, .firm, "pen B after reload")
 
-    // 2. A profile holding a curve: a pen's own value beats it; a pen with
-    //    none, and the generic pen, take the profile's.
-    store(.linear, at: profile)
-    let c = serialPen(penC), generic = genericPen()
+    // 2. A profile that stores nothing reads the tablet's values.
+    let c = serialPen("0xC"), generic = genericPen()
     store(.soft, at: device)
-    for t in [a, b, c, generic] { layer(t, profileKeys: ["pressureCurve"]) }
-    expectEqual(a.pressureCurve, .soft, "pen A's own beats the profile")
-    expectEqual(b.pressureCurve, .firm, "pen B's own beats the profile")
+    for t in [a, b, c, generic] { arrange(t, profile: p) }
+    expectEqual(a.pressureCurve, .soft, "empty profile: pen A's own")
+    expectEqual(b.pressureCurve, .firm, "empty profile: pen B's own")
+    expectEqual(c.pressureCurve, .soft, "empty profile: pen C takes the tablet's")
+
+    // 3. A profile's value for any pen beats what the tablet stores, a pen's
+    //    own included; the profile's value for one pen beats both.
+    store(.linear, at: profile)
+    store(.firm, at: pen("0xA", in: profile))
+    for t in [a, b, c, generic] { arrange(t, profile: p) }
+    expectEqual(a.pressureCurve, .firm, "profile's own for pen A comes first")
+    expectEqual(b.pressureCurve, .linear, "profile beats pen B's own on the tablet")
     expectEqual(c.pressureCurve, .linear, "pen with no own curve takes the profile's")
     expectEqual(generic.pressureCurve, .linear, "generic pen takes the profile's")
-    expectEqual(c.valueSource("pressureCurve"), .builtIn, "valueSource reads string keys only")
+    expectEqual(generic.valueSource("pressureCurve"), .builtIn, "valueSource reads string keys only")
 
-    // 3. A profile key that isn't marked is ignored: the device applies.
-    for t in [c, generic] { layer(t, profileKeys: []) }
-    expectEqual(c.pressureCurve, .soft, "unmarked profile curve ignored; device curve applies")
-    expectEqual(generic.pressureCurve, .soft, "generic pen: unmarked profile curve ignored")
-
-    // 4. Edits with the profile active land by rule.
-    for t in [a, generic] { layer(t, profileKeys: ["pressureCurve"]) }
-    profileMarks.removeAll()
-    a.pressureCurve = .firm
-    expectEqual(stored(at: penA), .firm, "serial pen edit goes to the pen")
-    expectEqual(stored(at: profile), .linear, "serial pen edit leaves the profile alone")
-    expect(profileMarks.isEmpty, "serial pen edit marks nothing in the profile")
-    generic.pressureCurve = .soft
-    expectEqual(stored(at: profile), .soft, "generic pen edit goes to the active profile")
-    expectEqual(profileMarks, ["pressureCurve"], "generic pen edit marks the profile key")
-    expectEqual(stored(at: device), .soft, "generic pen edit leaves the device alone")
-
-    // 5. No profile: the generic pen writes the device.
-    layer(generic)
+    // 4. Edits with the profile active stay in it: a serial pen's inside its
+    //    own layer there, the generic pen's in the profile itself.
+    writes.removeAll()
+    b.pressureCurve = .soft
+    expectEqual(stored(at: pen("0xB", in: profile)), .soft, "serial pen edit goes to its layer in the profile")
+    expectEqual(stored(at: pen("0xB")), .firm, "and leaves its tablet value alone")
     generic.pressureCurve = .firm
-    expectEqual(stored(at: device), .firm, "generic pen edit without a profile goes to the device")
+    expectEqual(stored(at: profile), .firm, "generic pen edit goes to the profile")
+    expectEqual(stored(at: device), .soft, "and leaves the tablet alone")
+    expectEqual(writes, [pen("0xB", in: profile) + "pressureCurve", profile + "pressureCurve"], "writes say where")
 
-    // 6. An app override beats everything, and edits go there, marked.
-    store(.linear, at: override)
-    for t in [a, b, generic] { layer(t, override: override, profileKeys: ["pressureCurve"]) }
-    expectEqual(a.pressureCurve, .linear, "override beats pen A's own")
-    expectEqual(b.pressureCurve, .linear, "override beats pen B's own")
-    overrideMarks.removeAll()
+    // 5. No profile: edits go to the tablet, a serial pen's to its own layer.
+    arrange(generic); arrange(c)
+    generic.pressureCurve = .linear
+    c.smoothingStrength = 0.2
+    expectEqual(stored(at: device), .linear, "generic pen edit without a profile goes to the tablet")
+    expectClose(ud.double(forKey: pen("0xC") + "smoothingStrength"), 0.2, 1e-9, "serial pen edit goes to its own")
+
+    // 6. An app override beats the profile and the tablet, and edits go to
+    //    the arrangement's override: the tablet's without a profile, the
+    //    profile's under one.
+    store(.soft, at: override)
+    for t in [a, b] { arrange(t, app: app) }
+    expectEqual(a.pressureCurve, .soft, "override beats pen A's own")
     b.smoothingStrength = 0.4
-    expectClose(ud.double(forKey: override + "smoothingStrength"), 0.4, 1e-9, "pen edit under an override goes to it")
-    expect(ud.object(forKey: penB + "smoothingStrength") == nil, "and not to the pen")
-    expectEqual(overrideMarks, ["smoothingStrength"], "and marks the override key")
+    expectClose(ud.double(forKey: pen("0xB", in: override) + "smoothingStrength"), 0.4, 1e-9,
+                "pen edit under an override goes to its layer there")
+    expect(ud.object(forKey: pen("0xB") + "smoothingStrength") == nil, "and not to the pen's own")
+    for t in [a, b] { arrange(t, profile: p, app: app) }
+    expectEqual(a.pressureCurve, .soft, "the tablet's override beats the profile")
+    b.smoothingStrength = 0.6
+    expectClose(ud.double(forKey: pen("0xB", in: profileOverride) + "smoothingStrength"), 0.6, 1e-9,
+                "under a profile, the edit goes to the profile's override")
+    expectClose(ud.double(forKey: pen("0xB", in: override) + "smoothingStrength"), 0.4, 1e-9,
+                "and leaves the tablet's override alone")
 
     // 7. Leaving the override: each pen's own value is back.
-    for t in [a, b] { layer(t) }
-    expectEqual(a.pressureCurve, .firm, "pen A's own after the override")
+    for t in [a, b] { arrange(t) }
+    expectEqual(a.pressureCurve, .soft, "pen A's own after the override")
     expectEqual(b.pressureCurve, .firm, "pen B's own after the override")
     expectClose(b.smoothingStrength, 0, 1e-9, "override smoothing doesn't stick to pen B")
 
     // 8. No layer holds a curve: back to linear, not the last one shown.
-    ud.removeObject(forKey: penC + "pressureCurve")
+    ud.removeObject(forKey: pen("0xC") + "pressureCurve")
     ud.removeObject(forKey: device + "pressureCurve")
-    c.pressureCurve = .soft  // shown before the switch
-    ud.removeObject(forKey: penC + "pressureCurve")
-    layer(c)
+    arrange(c)
     expectEqual(c.pressureCurve, .linear, "no stored curve resets to linear")
 
     // 9. Bindings use the same chain, and valueSource names the layer.
     ud.set("{\"kind\":\"rightClick\"}", forKey: profile + "penButton1Binding")
-    ud.set("{\"kind\":\"middleClick\"}", forKey: penA + "penButton1Binding")
-    layer(a, profileKeys: ["penButton1Binding"])
-    layer(c, profileKeys: ["penButton1Binding"])
-    layer(generic, profileKeys: ["penButton1Binding"])
-    expectEqual(a.valueSource("penButton1Binding"), .pen, "pen's own binding beats the profile")
+    ud.set("{\"kind\":\"middleClick\"}", forKey: pen("0xA") + "penButton1Binding")
+    arrange(a)
+    expectEqual(a.valueSource("penButton1Binding"), .pen, "pen's own binding")
+    for t in [a, c, generic] { arrange(t, profile: p) }
+    expectEqual(a.valueSource("penButton1Binding"), .profile, "the profile's binding beats the pen's own on the tablet")
     expectEqual(c.valueSource("penButton1Binding"), .profile, "pen with none reads the profile")
     expectEqual(generic.valueSource("penButton1Binding"), .profile, "generic pen reads the profile")
-    layer(a, override: override, profileKeys: ["penButton1Binding"])
+    arrange(a, profile: p, app: app)
     ud.set("{\"kind\":\"none\"}", forKey: override + "penButton1Binding")
     expectEqual(a.valueSource("penButton1Binding"), .appOverride, "override binding wins")
-    layer(generic)
+    arrange(generic)
     expectEqual(generic.valueSource("penButton1Binding"), .builtIn, "no layer: built-in")
 
-    // 10. Loading doesn't write: a reload with layers set leaves storage alone.
+    // 10. Loading doesn't write: a reload leaves storage alone.
     let before = ud.dictionaryRepresentation().filter { $0.key.hasPrefix(device) }.count
-    for t in [a, b, c, generic] { layer(t, override: override, profileKeys: ["pressureCurve"]) }
+    for t in [a, b, c, generic] { arrange(t, profile: p, app: app) }
     let after = ud.dictionaryRepresentation().filter { $0.key.hasPrefix(device) }.count
     expectEqual(after, before, "reloading writes nothing")
 }
