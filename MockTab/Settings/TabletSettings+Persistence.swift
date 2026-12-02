@@ -17,74 +17,74 @@ extension TabletSettings {
 
     /// Reloads every setting from UserDefaults using the current `devicePrefix`
     /// and `activeProfile`.  Falls back to bare unprefixed keys, then to
-    /// compile-time defaults.
+    /// the defaults in `SettingKey`.
     func reloadAll() {
         isLoading = true
-        activeAreaX      = Swift.max(0.0,  Swift.min(loadDouble("activeAreaX",      default: 0.0), 1.0))
-        activeAreaY      = Swift.max(0.0,  Swift.min(loadDouble("activeAreaY",      default: 0.0), 1.0))
-        activeAreaWidth  = Swift.max(0.01, Swift.min(loadDouble("activeAreaWidth",  default: 1.0), 1.0))
-        activeAreaHeight = Swift.max(0.01, Swift.min(loadDouble("activeAreaHeight", default: 1.0), 1.0))
-        proportionalMapping = loadBool("proportionalMapping", default: true)
-        parallaxOffsetX = Swift.max(-20, Swift.min(loadDouble("parallaxOffsetX", default: 0.0), 20))
-        parallaxOffsetY = Swift.max(-20, Swift.min(loadDouble("parallaxOffsetY", default: 0.0), 20))
-        calibrationJSON = loadString("calibrationJSON", default: "")
+        activeAreaX = loadDouble(.activeAreaX)
+        activeAreaY = loadDouble(.activeAreaY)
+        activeAreaWidth = loadDouble(.activeAreaWidth)
+        activeAreaHeight = loadDouble(.activeAreaHeight)
+        proportionalMapping = loadBool(.proportionalMapping)
+        parallaxOffsetX = loadDouble(.parallaxOffsetX)
+        parallaxOffsetY = loadDouble(.parallaxOffsetY)
+        calibrationJSON = loadString(.calibrationJSON)
         tabletOrientation =
-            TabletOrientation(rawValue: loadInt("tabletOrientation", default: 0)) ?? .landscape
-        targetDisplayIndex = loadInt("targetDisplayIndex", default: 0)
+            TabletOrientation(rawValue: loadInt(.tabletOrientation)) ?? .landscape
+        targetDisplayIndex = loadInt(.targetDisplayIndex)
         // A UUID from a lower layer names some other setting's display, so
         // an index without its own UUID falls back to list position.
         targetDisplayUUID = resolveLayer(for: "targetDisplayUUID") == resolveLayer(for: "targetDisplayIndex")
-            ? loadString("targetDisplayUUID", default: "") : ""
-        displayRegionX      = Swift.max(0.0,  Swift.min(loadDouble("displayRegionX",      default: 0.0), 1.0))
-        displayRegionY      = Swift.max(0.0,  Swift.min(loadDouble("displayRegionY",      default: 0.0), 1.0))
-        displayRegionWidth  = Swift.max(0.01, Swift.min(loadDouble("displayRegionWidth",  default: 1.0), 1.0))
-        displayRegionHeight = Swift.max(0.01, Swift.min(loadDouble("displayRegionHeight", default: 1.0), 1.0))
-        displayBrightness = loadInt("displayBrightness", default: -1)
-        displayContrast = loadInt("displayContrast", default: -1)
-        displayGamma = loadInt("displayGamma", default: -1)
-        displayColorMode = loadInt("displayColorMode", default: -1)
-        quickKeysOrientation = loadInt("quickKeysOrientation", default: -1)
-        quickKeysSleepMinutes = loadInt("quickKeysSleepMinutes", default: -1)
-        quickKeysOledBrightness = loadInt("quickKeysOledBrightness", default: -1)
-        wirelessSleepMinutes = loadInt("wirelessSleepMinutes", default: -1)
-        bezelLEDColor = loadString("bezelLEDColor", default: "")
-        toggleDisplayIDs = loadString("toggleDisplayIDs", default: "")
-        smoothingStrength = loadDouble("smoothingStrength", default: 0.0)
-        doubleClickDistance = loadDouble("doubleClickDistance", default: 10.0)
-        pen1Raw = loadString("penButton1Binding", default: "")
-        pen2Raw = loadString("penButton2Binding", default: "")
-        expressKeyRaw = loadString("expressKeyBindings", default: "")
-        bezelButtonRaw = loadString("bezelButtonBindings", default: "")
-        touchRingButtonRaw = loadString("touchRingButtonBinding", default: "")
-        touchRingButtonRaw2 = loadString("touchRingButtonBinding2", default: "")
+            ? loadString(.targetDisplayUUID) : ""
+        displayRegionX = loadDouble(.displayRegionX)
+        displayRegionY = loadDouble(.displayRegionY)
+        displayRegionWidth = loadDouble(.displayRegionWidth)
+        displayRegionHeight = loadDouble(.displayRegionHeight)
+        displayBrightness = loadInt(.displayBrightness)
+        displayContrast = loadInt(.displayContrast)
+        displayGamma = loadInt(.displayGamma)
+        displayColorMode = loadInt(.displayColorMode)
+        quickKeysOrientation = loadInt(.quickKeysOrientation)
+        quickKeysSleepMinutes = loadInt(.quickKeysSleepMinutes)
+        quickKeysOledBrightness = loadInt(.quickKeysOledBrightness)
+        wirelessSleepMinutes = loadInt(.wirelessSleepMinutes)
+        bezelLEDColor = loadString(.bezelLEDColor)
+        toggleDisplayIDs = loadString(.toggleDisplayIDs)
+        smoothingStrength = loadDouble(.smoothingStrength)
+        doubleClickDistance = loadDouble(.doubleClickDistance)
+        pen1Raw = loadString(.penButton1Binding)
+        pen2Raw = loadString(.penButton2Binding)
+        expressKeyRaw = loadString(.expressKeyBindings)
+        bezelButtonRaw = loadString(.bezelButtonBindings)
+        touchRingButtonRaw = loadString(.touchRingButtonBinding)
+        touchRingButtonRaw2 = loadString(.touchRingButtonBinding2)
         loadTouchRingSlots()
-        touchRingActiveSlotIndex = loadInt("touchRingActiveSlotIndex", default: 0)
-        touchRingActiveSlotIndex2 = loadInt("touchRingActiveSlotIndex2", default: 0)
+        touchRingActiveSlotIndex = loadInt(.touchRingActiveSlotIndex)
+        touchRingActiveSlotIndex2 = loadInt(.touchRingActiveSlotIndex2)
         loadRotaries(controlCount: rotaries.controls.count)
-        reverseRingDirection = loadBool("reverseRingDirection", default: false)
-        invertRotation = loadBool("invertRotation", default: false)
-        penDeadBand = Swift.max(-1, Swift.min(loadInt("penDeadBand", default: -1), 40))
-        relativeCursorMovement = loadBool("relativeCursorMovement", default: false)
-        tipUpAssistDelay = loadDouble("tipUpAssistDelay", default: 0.0)
-        dragThreshold = loadDouble("dragThreshold", default: TouchdownGuard.defaultRadius)
-        requireContact = RequireContactActions(rawValue: loadInt("requireContact", default: 0))
-        pressureSmoothingStrength = loadDouble("pressureSmoothingStrength", default: 0.0)
-        touchEnabled = loadBool("touchEnabled", default: false)
-        touchSensitivity = Swift.max(0.25, Swift.min(loadDouble("touchSensitivity", default: 1.25), 4.0))
-        tapToClick = loadBool("tapToClick", default: false)
-        twoFingerRightClick = loadBool("twoFingerRightClick", default: false)
-        threeFingerDrag = loadBool("threeFingerDrag", default: false)
-        touchOnsetDelayMs = Swift.max(0.0, Swift.min(loadDouble("touchOnsetDelayMs", default: 40.0), 500.0))
-        touchTapStabilizationPt = Swift.max(0.0, Swift.min(loadDouble("touchTapStabilizationPt", default: 1.5), 4.0))
-        twoFingerScroll = loadBool("twoFingerScroll", default: true)
-        reverseScrollDirection = loadBool("naturalScrolling", default: false)
-        twoFingerScrollMomentum = loadBool("twoFingerScrollMomentum", default: false)
-        pinchZoomEnabled = loadBool("pinchZoomEnabled", default: false)
-        rotateEnabled = loadBool("rotateEnabled", default: false)
-        touchAreaX      = Swift.max(0.0,  Swift.min(loadDouble("touchAreaX",      default: 0.0), 1.0))
-        touchAreaY      = Swift.max(0.0,  Swift.min(loadDouble("touchAreaY",      default: 0.0), 1.0))
-        touchAreaWidth  = Swift.max(0.01, Swift.min(loadDouble("touchAreaWidth",  default: 1.0), 1.0))
-        touchAreaHeight = Swift.max(0.01, Swift.min(loadDouble("touchAreaHeight", default: 1.0), 1.0))
+        reverseRingDirection = loadBool(.reverseRingDirection)
+        invertRotation = loadBool(.invertRotation)
+        penDeadBand = loadInt(.penDeadBand)
+        relativeCursorMovement = loadBool(.relativeCursorMovement)
+        tipUpAssistDelay = loadDouble(.tipUpAssistDelay)
+        dragThreshold = loadDouble(.dragThreshold)
+        requireContact = RequireContactActions(rawValue: loadInt(.requireContact))
+        pressureSmoothingStrength = loadDouble(.pressureSmoothingStrength)
+        touchEnabled = loadBool(.touchEnabled)
+        touchSensitivity = loadDouble(.touchSensitivity)
+        tapToClick = loadBool(.tapToClick)
+        twoFingerRightClick = loadBool(.twoFingerRightClick)
+        threeFingerDrag = loadBool(.threeFingerDrag)
+        touchOnsetDelayMs = loadDouble(.touchOnsetDelayMs)
+        touchTapStabilizationPt = loadDouble(.touchTapStabilizationPt)
+        twoFingerScroll = loadBool(.twoFingerScroll)
+        reverseScrollDirection = loadBool(.naturalScrolling)
+        twoFingerScrollMomentum = loadBool(.twoFingerScrollMomentum)
+        pinchZoomEnabled = loadBool(.pinchZoomEnabled)
+        rotateEnabled = loadBool(.rotateEnabled)
+        touchAreaX = loadDouble(.touchAreaX)
+        touchAreaY = loadDouble(.touchAreaY)
+        touchAreaWidth = loadDouble(.touchAreaWidth)
+        touchAreaHeight = loadDouble(.touchAreaHeight)
         loadPressureCurve()
         seedPanScrollReverse()
 
@@ -257,6 +257,12 @@ extension TabletSettings {
         guard let prefix = resolveLayer(for: key) else { return d }
         return ud.string(forKey: prefix + key) ?? d
     }
+
+    // The catalog's default and range for `key`; see `SettingKey`.
+    private func loadDouble(_ key: SettingKey) -> Double { key.clamped(loadDouble(key.name, default: key.defaultDouble)) }
+    private func loadInt(_ key: SettingKey) -> Int { key.clamped(loadInt(key.name, default: key.defaultInt)) }
+    private func loadBool(_ key: SettingKey) -> Bool { loadBool(key.name, default: key.defaultBool) }
+    private func loadString(_ key: SettingKey) -> String { loadString(key.name, default: key.defaultString) }
 
     // MARK: - Pressure curve persistence
 

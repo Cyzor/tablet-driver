@@ -318,21 +318,21 @@ final class ToolSettings: ObservableObject {
     /// Re-reads all values from UserDefaults (called after storage prefix changes).
     func reload() {
         isLoading = true
-        smoothingStrength = loadDouble("smoothingStrength", default: 0.0)
-        pressureSmoothingStrength = loadDouble("pressureSmoothingStrength", default: 0.0)
+        smoothingStrength = loadDouble(.smoothingStrength)
+        pressureSmoothingStrength = loadDouble(.pressureSmoothingStrength)
         pressureThreshold = loadDouble(
-            "pressureThreshold", default: Self.deviceDefaultPressureThreshold(prefix: prefix))
-        panScrollSpeed = loadDouble("panScrollSpeed", default: 1.0)
-        panScrollMomentum = loadBool("panScrollMomentum", default: false)
-        panScrollReverse = loadBool("panScrollReverse", default: false)
-        tipRaw = loadString("tipBinding", default: "")
-        eraserRaw = loadString("eraserBinding", default: "")
-        pen1Raw = loadString("penButton1Binding", default: "")
-        pen2Raw = loadString("penButton2Binding", default: "")
-        pen3Raw = loadString("penButton3Binding", default: "")
-        pen4Raw = loadString("penButton4Binding", default: "")
-        pen5Raw = loadString("penButton5Binding", default: "")
-        wheelRaw = loadString("wheelBinding", default: "")
+            SettingKey.pressureThreshold.name, default: Self.deviceDefaultPressureThreshold(prefix: prefix))
+        panScrollSpeed = loadDouble(.panScrollSpeed)
+        panScrollMomentum = loadBool(.panScrollMomentum)
+        panScrollReverse = loadBool(.panScrollReverse)
+        tipRaw = loadString(.tipBinding)
+        eraserRaw = loadString(.eraserBinding)
+        pen1Raw = loadString(.penButton1Binding)
+        pen2Raw = loadString(.penButton2Binding)
+        pen3Raw = loadString(.penButton3Binding)
+        pen4Raw = loadString(.penButton4Binding)
+        pen5Raw = loadString(.penButton5Binding)
+        wheelRaw = loadString(.wheelBinding)
         loadPressureCurve()
         isLoading = false
     }
@@ -412,6 +412,10 @@ final class ToolSettings: ObservableObject {
     private func loadString(_ key: String, default d: String) -> String {
         return freshString(key) ?? d
     }
+
+    private func loadDouble(_ key: SettingKey) -> Double { key.clamped(loadDouble(key.name, default: key.defaultDouble)) }
+    private func loadBool(_ key: SettingKey) -> Bool { loadBool(key.name, default: key.defaultBool) }
+    private func loadString(_ key: SettingKey) -> String { loadString(key.name, default: key.defaultString) }
 
     private func savePressureCurve() {
         guard !isLoading else { return }
