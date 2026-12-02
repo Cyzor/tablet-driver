@@ -8,13 +8,13 @@ import Foundation
 struct ImportPlan: Identifiable {
     let id = UUID()
 
-    /// A named profile found in the backup. Profiles always import as a fresh
-    /// profile (new UUID), so — unlike overrides/tool settings — there is no
-    /// identity collision to resolve; only the display name can collide, and
-    /// that's already handled by `TabletSettings.uniqueProfileName`.
+    /// A named profile found in an older file. Import matches it to a local
+    /// profile by name.
     struct ProfileEntry {
         let name: String
         let values: [String: Any]
+        /// Active when the backup was made.
+        var active = false
     }
 
     /// A per-app override found in the backup. Identified by `bundleID` —
@@ -31,6 +31,7 @@ struct ImportPlan: Identifiable {
     struct ToolEntry {
         let toolID: String
         let kind: String
+        var nickname: String? = nil
         let values: [String: Any]
     }
 
@@ -50,6 +51,7 @@ struct ImportPlan: Identifiable {
         let overrides: [OverrideEntry]
         /// Per-tool settings found in the backup for this tablet.
         let toolSettings: [ToolEntry]
+        var usbSerial: String? = nil
     }
 
     let sourceDate: String

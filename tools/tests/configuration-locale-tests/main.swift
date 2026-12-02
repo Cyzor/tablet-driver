@@ -1,8 +1,8 @@
 // Checks that ButtonBinding/TouchRingMode's machine-readable encodings
-// round-trip independent of the display label, since ConfigurationExporter/
+// round-trip independent of the display label, since the old exporter and
 // ConfigurationImporter previously relied on `displayLabel` (a localized string)
 // for import decoding — correct only when the app ran in English at both
-// export and import time. See ConfigurationExporter.swift / ConfigurationImporter.swift.
+// export and import time. See ConfigurationArchive.swift / ConfigurationImporter.swift.
 
 import AppKit
 import Carbon

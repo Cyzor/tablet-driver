@@ -9,6 +9,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 
 swift_test configuration-label-tests \
     "$ROOT/MockTab/Settings/Serialization/ConfigurationImporter.swift" \
+    "$ROOT/MockTab/Settings/Serialization/ConfigurationText.swift" \
     "$ROOT/MockTab/Settings/Serialization/ImportPlan.swift" \
     "$ROOT/MockTab/Settings/Model/ButtonBinding.swift" \
     "$ROOT/MockTab/Settings/Model/ControlSlot.swift" \

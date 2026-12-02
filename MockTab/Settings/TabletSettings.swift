@@ -1241,7 +1241,7 @@ extension UndoRecording {
     /// generalized so it also supports redo. Prefer this over calling
     /// `record` directly for a plain property swap; use `record` directly
     /// when the change touches more than one value (see e.g.
-    /// `importAppOverride`, `removeAppOverride`).
+    /// `removeAppOverride`).
     func recordToggle<T>(_ actionName: String, from oldValue: T, to newValue: T, apply: @escaping (T) -> Void) {
         record(actionName) { [weak self] in
             apply(oldValue)

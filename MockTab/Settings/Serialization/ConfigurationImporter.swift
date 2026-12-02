@@ -34,10 +34,14 @@ struct ConfigurationImporter {
     /// Parses JSON backup data into an ImportPlan.
     @MainActor
     static func parse(_ data: Data, registry: DeviceRegistry) throws -> ImportPlan {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ParseError.notJSON
-        }
-        let version = root["version"] as? Int
+        guard let root = ConfigurationText.object(from: data) else { throw ParseError.notJSON }
+        return try parse(root: root, registry: registry)
+    }
+
+    /// Parses an older file's top-level object, read by `ConfigurationText`.
+    @MainActor
+    static func parse(root: [String: Any], registry: DeviceRegistry) throws -> ImportPlan {
+        let version = ConfigurationText.number(root["version"]).map { Int($0) }
         guard version == 2 else { throw ParseError.wrongVersion(version) }
         let sourceDate = root["exportedAt"] as? String ?? ""
         guard let tabletsRaw = root["tablets"] as? [[String: Any]], !tabletsRaw.isEmpty else {
@@ -62,7 +66,8 @@ struct ConfigurationImporter {
                 for p in profilesRaw {
                     guard let name = p["name"] as? String else { continue }
                     let settingsDict = p["settings"] as? [String: Any] ?? [:]
-                    presets.append(ImportPlan.ProfileEntry(name: name, values: decodeStoredSettings(settingsDict)))
+                    presets.append(ImportPlan.ProfileEntry(name: name, values: decodeStoredSettings(settingsDict),
+                                                           active: p["active"] as? Bool ?? false))
                 }
             }
 
@@ -88,7 +93,7 @@ struct ConfigurationImporter {
                     let kind = t["kind"] as? String ?? toolID
                     let settingsDict = t["settings"] as? [String: Any] ?? [:]
                     toolEntries.append(ImportPlan.ToolEntry(
-                        toolID: toolID, kind: kind,
+                        toolID: toolID, kind: kind, nickname: t["nickname"] as? String,
                         values: decodeToolSettings(settingsDict)))
                 }
             }
@@ -103,6 +108,7 @@ struct ConfigurationImporter {
                 profiles: presets,
                 overrides: overrides,
                 toolSettings: toolEntries,
+                usbSerial: tabletDict["usbSerial"] as? String
             ))
         }
 
@@ -208,8 +214,8 @@ struct ConfigurationImporter {
         return decodeStoredSettings(renamed)
     }
 
-    /// Decodes a profile/app-override/tool "settings" dict — as produced by
-    /// `ConfigurationExporter.readUDValue` — into UserDefaults-ready key/value pairs.
+    /// Decodes a profile/app-override/tool "settings" dict — as written
+    /// by files before format 3 — into UserDefaults-ready key/value pairs.
     ///
     /// Unlike `decodeDeviceSettings` (which maps friendlier export-only key
     /// names like "orientation"/"penButton1" to their storage keys), this

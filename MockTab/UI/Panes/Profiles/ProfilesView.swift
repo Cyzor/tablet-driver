@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 
 // MARK: - ProfilesView
 
-/// Full profile management view: profile list, create/rename, auto-switch, summary, and backup/restore.
+/// Full profile management view: profile list, create/rename, auto-switch, summary, and export/import.
 struct ProfilesView: View {
     @ObservedObject var settings: TabletSettings
     @ObservedObject var tabletManager: TabletManager
@@ -33,8 +33,9 @@ struct ProfilesView: View {
     @State private var offlineSettings: [String: TabletSettings] = [:]
 
     // Import state
-    @State private var pendingImport: ImportPlan?
+    @State private var pendingImport: PreparedImport?
     @State private var importError: String?
+    @State private var importResult: String?
 
     var body: some View {
         let _ = BodyCounter.note("Profiles")
@@ -88,7 +89,7 @@ struct ProfilesView: View {
             Section {
                 exportSection
             } header: {
-                Text("Backup & Restore").appFont(.headline)
+                Text("Export & Import").appFont(.headline)
             }
         }
         .contentShape(Rectangle())
@@ -204,7 +205,7 @@ struct ProfilesView: View {
                 String(
                     localized:
                         "Export current configuration as a JSON file.",
-                    comment: "Description of the backup/export functionality")
+                    comment: "Description of the configuration export and import section")
             )
             .appFont(.settingsLabel)
             .foregroundStyle(.secondary)
@@ -212,13 +213,12 @@ struct ProfilesView: View {
 
             HStack(spacing: 12) {
                 BackupRestoreWell(
-                    generateJSON: {
-                        ConfigurationExporter(registry: registry, tabletManager: tabletManager).export()
-                    },
+                    generateJSON: { try? ConfigurationImport.export() },
                     onExport: saveExportToFile,
                     onImportData: handleImportData,
                     onImportPicker: openImportPanel,
                     onRejectMany: {
+                        importResult = nil
                         importError = String(localized: "Drag in one file at a time.",
                                              comment: "Shown when several files are dragged onto the export/import tile")
                     }
@@ -228,7 +228,7 @@ struct ProfilesView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(
                         String(
-                            localized: "Drag out to save. Drag in to restore.",
+                            localized: "Drag out to export. Drag in to import.",
                             comment: "Description of export/import drag-and-drop functionality")
                     )
                     .appFont(.settingsLabel)
@@ -239,35 +239,46 @@ struct ProfilesView: View {
                         Button("Export as JSON…") { saveExportToFile() }
                             .buttonStyle(.bordered)
                             .appControlSize(.small)
-                            .help("Save all profiles and settings to a JSON backup file")
+                            .help("Save all profiles and settings to a JSON file")
 
                         Button("Import from File…") { openImportPanel() }
                             .buttonStyle(.bordered)
                             .appControlSize(.small)
-                            .help("Restore settings from a previously saved JSON backup")
+                            .help("Load settings from a saved JSON file")
                     }
 
                     // Space held even when empty, so an error doesn't move the
                     // buttons.
-                    Text(importError ?? " ")
+                    Text(importError ?? importResult ?? " ")
                         .appFont(.settingsBadge)
-                        .foregroundStyle(.red)
-                        .accessibilityHidden(importError == nil)
+                        .foregroundStyle(importError != nil ? Color.red : Color.secondary)
+                        .accessibilityHidden(importError == nil && importResult == nil)
                 }
             }
         }
-        .sheet(item: $pendingImport) { plan in
-            ImportPreviewSheet(
-                plan: plan,
-                registry: registry,
-                tabletManager: tabletManager,
-                currentPaneSettings: settings,
-                currentPaneProductID: productID,
-                offlineSettings: offlineSettings
-            ) {
+        .sheet(item: $pendingImport) { prepared in
+            ImportSheet(prepared: prepared) {
                 pendingImport = nil
+            } onImport: { chosen in
+                pendingImport = nil
+                do {
+                    importResult = try ConfigurationImport.apply(chosen, manager: tabletManager) { name, action in
+                        settings.record(name, undo: action)
+                    }
+                } catch {
+                    importError = error.localizedDescription
+                }
+                announce(importError ?? importResult)
             }
         }
+    }
+
+    /// Speaks the result line, which appears after the sheet closes and
+    /// focus has moved on.
+    private func announce(_ line: String?) {
+        guard let line, !line.isEmpty, let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        NSAccessibility.post(element: window, notification: .announcementRequested,
+                             userInfo: [.announcement: line, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     private struct BackupRestoreWell: View {
@@ -313,7 +324,7 @@ struct ProfilesView: View {
                     .padding(10)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Backup file")
+                .accessibilityLabel("Configuration file")
                 .contentShape(backupTileShape)
                 .onHover { hovering in
                     isHovering = hovering
@@ -323,7 +334,7 @@ struct ProfilesView: View {
                 // A file promise, since Finder on macOS 13 makes nothing from
                 // a data-only SwiftUI drag.
                 .overlay(BackupFileDragSource(
-                    fileName: ConfigurationExporter.suggestedFileBaseName + ".json",
+                    fileName: ConfigurationImport.suggestedFileBaseName + ".json",
                     makeData: generateJSON))
                 .contextMenu {
                     Button {
@@ -347,7 +358,7 @@ struct ProfilesView: View {
                 }
                 .help(
                     String(
-                        localized: "Drag out to export a backup, drag in a JSON file to import, or Control-click for actions.",
+                        localized: "Drag out to export, drag in a JSON file to import, or Control-click for actions.",
                         comment: "Help text for backup/restore tile")
                 )
             }
@@ -355,29 +366,29 @@ struct ProfilesView: View {
     }
 
     private func saveExportToFile() {
-        let exporter = ConfigurationExporter(registry: registry, tabletManager: tabletManager)
-        guard let data = exporter.export() else { return }
-        BackupFilePanel.save(data)
+        importResult = nil
+        importError = nil
+        do {
+            ConfigurationFilePanel.save(try ConfigurationImport.export())
+        } catch {
+            importError = error.localizedDescription
+        }
     }
 
     // MARK: - Import
 
     private func handleImportData(_ data: Data) {
         importError = nil
+        importResult = nil
         do {
-            let plan = try ConfigurationImporter.parse(data, registry: registry)
-            pendingImport = plan
-        } catch let e as ConfigurationImporter.ParseError {
-            importError = e.localizedDescription
+            pendingImport = try ConfigurationImport.prepare(data, registry: registry, manager: tabletManager)
         } catch {
-            importError = String(
-                localized: "Could not read file.",
-                comment: "Error message when import file cannot be read")
+            importError = error.localizedDescription
         }
     }
 
     private func openImportPanel() {
-        BackupFilePanel.open { handleImportData($0) }
+        ConfigurationFilePanel.open { handleImportData($0) }
     }
 
     // MARK: - Actions

@@ -758,6 +758,12 @@ final class DeviceRegistry: ObservableObject {
 
     private let tabletsKey = "_knownTablets"
 
+    /// Reads the known-tablet list again after an import wrote it.
+    func reloadKnownTablets() {
+        loadTablets()
+        if let key = knownToolsKey { loadTools(for: key) }
+    }
+
     private func loadTablets() {
         guard let data = ud.data(forKey: tabletsKey),
             let list = try? JSONDecoder().decode([KnownTablet].self, from: data)

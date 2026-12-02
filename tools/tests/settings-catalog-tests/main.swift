@@ -100,6 +100,7 @@ let identifier = try! NSRegularExpression(pattern: #"^[A-Za-z_][A-Za-z0-9_]*$"#)
 let notSettings: [String: String] = [
     "glide": "a Core Animation key",
     "com.apple.swipescrolldirection": "read from the global domain",
+    "overriddenKeys": "a field of a profile or app override list entry",
 ]
 
 let catalogFile = "\(root)/MockTab/Settings/SettingKey.swift"

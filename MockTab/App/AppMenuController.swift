@@ -767,7 +767,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func menuImportConfiguration() {
         SettingsWindowManager.shared.showTab(.profiles)
-        BackupFilePanel.open { data in
+        ConfigurationFilePanel.open { data in
             NotificationCenter.default.post(
                 name: .mockTabImportData, object: nil, userInfo: ["data": data])
         }
@@ -775,11 +775,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func menuExportConfiguration() {
         SettingsWindowManager.shared.showTab(.profiles)
-        let exporter = ConfigurationExporter(
-            registry: DeviceRegistry.shared,
-            tabletManager: TabletManager.shared)
-        guard let data = exporter.export() else { return }
-        BackupFilePanel.save(data)
+        ConfigurationFilePanel.export()
     }
 
     @objc private func menuRevealSettingsFile() {

@@ -21,7 +21,7 @@ KIT="$(sh "$DIR/../tests/build-tabletkit.sh")"
 with_sources() {
     "$@" \
         "$DIR/WacomPrefs.swift" "$DIR/WacomCodes.swift" "$DIR/KeyboardLayout.swift" "$DIR/Encoder.swift" "$DIR/Writer.swift" "$DIR/Apply.swift" \
-        "$S/Serialization/ConfigurationImporter.swift" "$S/Serialization/ImportPlan.swift" \
+        "$S/Serialization/ConfigurationImporter.swift" "$S/Serialization/ConfigurationText.swift" "$S/Serialization/ImportPlan.swift" \
         "$S/Serialization/UnknownFieldsCodec.swift" "$S/Model/ButtonBinding.swift" \
         "$S/Model/ControlSlot.swift" "$S/Model/RotaryConfig.swift" "$S/Model/BezierCurve.swift" \
         "$DIR/../tests/configuration-display-region-tests/StubTypes.swift" \
