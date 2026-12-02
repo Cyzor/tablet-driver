@@ -216,7 +216,11 @@ struct ProfilesView: View {
                     },
                     onExport: saveExportToFile,
                     onImportData: handleImportData,
-                    onImportPicker: openImportPanel
+                    onImportPicker: openImportPanel,
+                    onRejectMany: {
+                        importError = String(localized: "Drag in one file at a time.",
+                                             comment: "Shown when several files are dragged onto the export/import tile")
+                    }
                 )
                 .frame(width: 80, height: 80)
 
@@ -270,6 +274,7 @@ struct ProfilesView: View {
         let onExport: () -> Void
         let onImportData: (Data) -> Void
         let onImportPicker: () -> Void
+        let onRejectMany: () -> Void
 
         @State private var isDropTargeted = false
         @State private var isHovering = false
@@ -312,14 +317,8 @@ struct ProfilesView: View {
                 .onHover { hovering in
                     isHovering = hovering
                 }
-                .onDrop(of: [.json], isTargeted: $isDropTargeted) { providers in
-                    guard let provider = providers.first else { return false }
-                    provider.loadDataRepresentation(forTypeIdentifier: UTType.json.identifier) { data, _ in
-                        guard let data else { return }
-                        DispatchQueue.main.async { onImportData(data) }
-                    }
-                    return true
-                }
+                .onDrop(of: [.json], delegate: SingleBackupDrop(
+                    isTargeted: $isDropTargeted, onRejectMany: onRejectMany, onData: onImportData))
                 // A file promise, since Finder on macOS 13 makes nothing from
                 // a data-only SwiftUI drag.
                 .overlay(BackupFileDragSource(
@@ -1088,5 +1087,46 @@ private struct BackupFileDragSource: NSViewRepresentable {
         override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
             type == Self.json ? data : super.pasteboardPropertyList(forType: type)
         }
+    }
+}
+
+/// Accepts a single backup file. With several, the tile doesn't light up,
+/// the files return to where they came from, and a line says why, rather
+/// than one of them being picked silently.
+private struct SingleBackupDrop: DropDelegate {
+    @Binding var isTargeted: Bool
+    let onRejectMany: () -> Void
+    let onData: (Data) -> Void
+
+    /// Counted from the drag pasteboard, since asking for item providers
+    /// mid-drag reads our own file promise, and macOS 27 cancels the drag.
+    private var itemCount: Int { NSPasteboard(name: .drag).pasteboardItems?.count ?? 0 }
+
+    /// Several files still pass here, since SwiftUI skips `dropEntered` for
+    /// a refused drag and the line would never show; `dropUpdated` refuses them.
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.json])
+    }
+
+    func dropEntered(info: DropInfo) {
+        isTargeted = itemCount == 1
+        if itemCount > 1 { onRejectMany() }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: itemCount == 1 ? .copy : .forbidden)
+    }
+
+    func dropExited(info: DropInfo) { isTargeted = false }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isTargeted = false
+        let providers = info.itemProviders(for: [.json])
+        guard providers.count == 1, let provider = providers.first else { return false }
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.json.identifier) { data, _ in
+            guard let data else { return }
+            DispatchQueue.main.async { onData(data) }
+        }
+        return true
     }
 }

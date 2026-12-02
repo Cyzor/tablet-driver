@@ -11538,6 +11538,41 @@
         }
       }
     },
+    "Drag in one file at a time." : {
+      "comment" : "Shown when several files are dragged onto the export/import tile",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeweils nur eine Datei hineinziehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra un solo archivo a la vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser un seul fichier à la fois."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina un solo file alla volta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは1つずつドラッグしてください。"
+          }
+        }
+      }
+    },
     "Drag one finger, then pinch with two" : {
       "comment" : "Device data collection instruction: capacitive finger touch (only meaningful on touch-capable tablets)",
       "localizations" : {
