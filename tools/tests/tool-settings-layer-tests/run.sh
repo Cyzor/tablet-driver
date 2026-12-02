@@ -10,6 +10,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 swift_test tool-settings-layer-tests --kit \
     "$ROOT/MockTab/Settings/ToolSettings.swift" \
     "$ROOT/MockTab/Settings/SettingKey.swift" \
+    "$ROOT/MockTab/Settings/SettingsStore.swift" \
     "$ROOT/MockTab/Settings/Model/BezierCurve.swift" \
     "$ROOT/MockTab/Settings/Model/ButtonBinding.swift" \
     "$ROOT/MockTab/Settings/Serialization/UnknownFieldsCodec.swift" \

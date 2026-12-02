@@ -265,32 +265,30 @@ final class ToolSettings: ObservableObject {
     /// A serial pen: its own prefix sits above the device's.
     private var isSerialPen: Bool { fallbackPrefix != nil }
 
+    /// The store's view of this pen's layers.
+    private var penContext: PenContext {
+        PenContext(own: prefix, base: fallbackPrefix, override: overridePrefix,
+                   profile: profilePrefix.map { SettingsLayer(prefix: $0, keys: profileKeys) })
+    }
+
     /// Where `key` reads from, highest first.
     private func readPrefixes(_ key: String) -> [String] {
-        var layers: [String] = []
-        if let overridePrefix { layers.append(overridePrefix) }
-        if isSerialPen { layers.append(prefix) }
-        if let profilePrefix, profileKeys.contains(key) { layers.append(profilePrefix) }
-        layers.append(fallbackPrefix ?? prefix)
-        return layers
+        store.penLayers(for: key, in: penContext)
     }
 
     /// Writes `value` where an edit of `key` belongs, and marks it there.
     private func write(_ value: Any, forKey key: String) {
-        if let overridePrefix {
-            ud.set(value, forKey: overridePrefix + key)
-            onOverrideKeyWritten?(key)
-        } else if !isSerialPen, let profilePrefix {
-            ud.set(value, forKey: profilePrefix + key)
-            onProfileKeyWritten?(key)
-        } else {
-            ud.set(value, forKey: prefix + key)
+        switch store.set(value, forKey: key, in: store.penWriteTarget(in: penContext)) {
+        case .override: onOverrideKeyWritten?(key)
+        case .profile: onProfileKeyWritten?(key)
+        case .base: break
         }
     }
 
     // MARK: - Init
 
     private let ud = UserDefaults.standard
+    private let store = SettingsStore.standard
     var isLoading = false
 
     /// Set when the last load of `pressureCurve` found data but couldn't parse
@@ -428,10 +426,7 @@ final class ToolSettings: ObservableObject {
     }
 
     private func loadPressureCurve() {
-        let data =
-            readPrefixes("pressureCurve").lazy.compactMap { self.ud.data(forKey: $0 + "pressureCurve") }.first
-            ?? ud.data(forKey: "pressureCurve")  // legacy unprefixed key
-        guard let data else {
+        guard let data = store.penCurveData(in: penContext) else {
             pressureCurveLoadFailed = false
             pressureCurve = .linear
             return

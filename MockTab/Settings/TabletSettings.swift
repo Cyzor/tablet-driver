@@ -87,6 +87,8 @@ final class TabletSettings: ObservableObject {
     var undoManager: UndoManager? = UndoManager()
 
     let ud = UserDefaults.standard
+    /// Decides which layer a setting reads from and where an edit goes.
+    let store = SettingsStore.standard
 
     // MARK: - Per-tool settings
 
