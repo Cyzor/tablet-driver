@@ -920,7 +920,7 @@ final class TabletManager: ObservableObject {
             HIDThread.shared.perform {
                 injector.activeToolSettings = toolSets
             }
-            context.activeToolID = toolID
+            if context.activeToolID != toolID { context.activeToolID = toolID }
             } // end Task @MainActor
         }
 
