@@ -19,7 +19,6 @@ struct TabletControlMapTests {
     private static let knownCountMismatches: Set<Int> = [
         0x03F5,  // PTK-470: registry says 5 keys, libwacom 4 and a dial toggle
         0x00C5,  // Cintiq 20WSX: registry says 10 keys, libwacom 14
-        0x0325,  // Companion 2: registry says 4 keys, libwacom 11
     ]
 
     /// The rows the Buttons pane shows for a model's keys, rings, and dials,
