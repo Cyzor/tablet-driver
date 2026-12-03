@@ -322,6 +322,21 @@ do {
         storedSettingCount: 3)
     result.appEnvironment = CaptureAppEnvironment(
         accessibilityGranted: true, inputMonitoringGranted: false, installLocation: "translocated")
+    // Profile, override, and import fields survive the file, and a file
+    // without them still reads.
+    var counted = result.settingsIdentity!
+    counted.profileCount = 2
+    counted.profileActive = true
+    counted.baseOverrideCount = 3
+    counted.profileOverrideCounts = [0, 1]
+    counted.lastImport = CaptureLastImport(date: Date(timeIntervalSince1970: 1_800_000_000), format: "older")
+    let read = try! JSONDecoder().decode(CaptureSettingsIdentity.self, from: JSONEncoder().encode(counted))
+    expect(read.profileCount == 2 && read.profileActive == true && read.baseOverrideCount == 3
+        && read.profileOverrideCounts == [0, 1] && read.lastImport?.format == "older"
+        && read.lastImport?.date == Date(timeIntervalSince1970: 1_800_000_000), "profile and import fields round-trip")
+    let bare = try! JSONDecoder().decode(CaptureSettingsIdentity.self, from: Data(
+        #"{"sharedNamespace":true,"knownUnitsOfModel":1,"storedSettingCount":4}"#.utf8))
+    expect(bare.profileCount == nil && bare.lastImport == nil, "a version 36 identity still reads")
     let kinds = Set(captureFindings(for: result).map(\.kind))
     for kind in [
         "touchReportsNoContactSize", "touchScreenNotMatched", "multipleUnitsOfModel",

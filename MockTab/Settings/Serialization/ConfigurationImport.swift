@@ -175,8 +175,11 @@ enum ConfigurationImport {
         let rows = prepared.rows.filter(\.selected)
         guard !rows.isEmpty else { return "" }
         let current = settings
-        let w = ConfigurationArchive.writes(prepared.file, rows: prepared.rows, domain: current,
+        var w = ConfigurationArchive.writes(prepared.file, rows: prepared.rows, domain: current,
                                             dateLabel: prepared.dateLabel)
+        // For captures; written with the import, so Undo takes it back too.
+        let stamp: [String: Any] = ["date": Date(), "format": prepared.older ? "older" : "current"]
+        for row in rows { w.sets[row.prefix + lastImportKey] = stamp }
         guard SettingsBackup.backUpBefore("import", domain: domain) else {
             throw Failure(errorDescription: String(
                 localized: "Nothing was imported: MockTab couldn't first save a copy of the current settings. Check that your disk has free space, then try again.",
@@ -202,6 +205,9 @@ enum ConfigurationImport {
         }
         return line
     }
+
+    /// Per tablet: when it last took settings from a file, and the file's format.
+    static let lastImportKey = "_lastImport"
 
     static var actionName: String {
         String(localized: "Import Configuration", comment: "Undo action name for importing a configuration file")

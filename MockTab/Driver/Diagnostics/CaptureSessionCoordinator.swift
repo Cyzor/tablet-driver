@@ -356,14 +356,27 @@ final class CaptureSessionCoordinator: ObservableObject {
         let prefix = context.settings.devicePrefix
         let key = registry.normalizedKey(context.instanceKey)
         let row = registry.knownTablets.first { $0.instanceKey == key }
+        let s = context.settings
+        let ud = UserDefaults.standard
+        func overrideCount(_ listPrefix: String) -> Int {
+            ud.data(forKey: listPrefix + "_appOverrides")
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [Any] }?.count ?? 0
+        }
+        let stamp = ud.dictionary(forKey: prefix + ConfigurationImport.lastImportKey)
         return CaptureSettingsIdentity(
             usbSerialReported: row.map { !($0.usbSerial ?? "").isEmpty },
             sharedNamespace: !prefix.contains("#"),
             knownUnitsOfModel: registry.knownTablets.filter { $0.productID == context.productID }.count,
-            storedSettingCount: UserDefaults.standard.dictionaryRepresentation().keys
-                .filter { $0.hasPrefix(prefix) }.count,
+            storedSettingCount: ud.dictionaryRepresentation().keys.filter { $0.hasPrefix(prefix) }.count,
             windowProductID: context.productID == productID || productID == 0
-                ? nil : String(format: "0x%04X", productID))
+                ? nil : String(format: "0x%04X", productID),
+            profileCount: s.profiles.count,
+            profileActive: s.activeProfile != nil,
+            baseOverrideCount: overrideCount(prefix),
+            profileOverrideCounts: s.profiles.map { overrideCount(s.profileKeyPrefix($0)) },
+            lastImport: (stamp?["date"] as? Date).map {
+                CaptureLastImport(date: $0, format: stamp?["format"] as? String ?? "current")
+            })
     }
 
     private func appEnvironmentSnapshot() -> CaptureAppEnvironment {

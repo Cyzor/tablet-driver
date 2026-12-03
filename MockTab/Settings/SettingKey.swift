@@ -277,6 +277,7 @@ extension SettingKey {
         SettingKey("_knownTools", .registry, .data),
         SettingKey("_lastToolID", .registry, .string),
         SettingKey("_lastToolCode", .registry, .int),
+        SettingKey("_lastImport", .registry, .dictionary),
         // App-wide.
         SettingKey("_knownTablets", .registry, .data),
         SettingKey("_instanceClaims", .registry, .data),

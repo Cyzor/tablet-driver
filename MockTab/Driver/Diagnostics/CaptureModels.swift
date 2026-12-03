@@ -126,7 +126,8 @@ struct CaptureResult: Codable {
     ///   whether the window moved).
     /// - 36: `appSettings` pressure curve and smoothing come from the pen
     ///   named in `penBindingsTool`, not the tablet-wide values.
-    var captureVersion: Int = 36
+    /// - 37: `settingsIdentity` profile and override counts, and `lastImport`.
+    var captureVersion: Int = 37
     /// App marketing version and build-date stamp (`MockTabBuildDate` from the
     /// bundle) of the binary that recorded this capture. Nil only if the keys
     /// are somehow absent.
@@ -690,6 +691,22 @@ struct CaptureSettingsIdentity: Codable {
     /// The model of the window that collected this, when it isn't the
     /// recorded tablet. Edits made in that window never reach this tablet.
     var windowProductID: String?
+    /// Profiles saved for this tablet, and whether one is active.
+    var profileCount: Int?
+    var profileActive: Bool?
+    /// App overrides the tablet's own settings hold, and each profile's, in
+    /// profile list order.
+    var baseOverrideCount: Int?
+    var profileOverrideCounts: [Int]?
+    /// The last configuration file this tablet took settings from.
+    var lastImport: CaptureLastImport?
+}
+
+/// When a configuration import last wrote this tablet's settings.
+struct CaptureLastImport: Codable {
+    let date: Date
+    /// "current", or "older" for a file written before format 3.
+    let format: String
 }
 
 /// One remembered tablet, by model only: nicknames are user text and
