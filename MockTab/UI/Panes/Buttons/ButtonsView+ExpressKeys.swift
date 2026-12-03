@@ -130,7 +130,7 @@ extension ButtonsView {
     func remoteKeyRow(_ index: Int, lb: LiveButtonState) -> some View {
         let label = Self.remoteKeyLabel(slot: index)
         if index < 16 {
-            expressKeyRow(index: index, label: label, lb: lb)
+            expressKeyRow(index: index, label: label, undoName: label, lb: lb)
         } else {
             bezelButtonRow(index: 0, label: label, lb: lb)
         }
@@ -460,15 +460,16 @@ extension ButtonsView {
     // MARK: - Express key row helper
 
     /// `index` is the key's place, numbered as in Landscape; the row edits
-    /// whichever key sits there now.
+    /// whichever key sits there now. `undoName` defaults to "Express Key N",
+    /// since some layouts repeat a label on each side.
     @ViewBuilder
-    func expressKeyRow(index: Int, label: String, lb: LiveButtonState) -> some View {
+    func expressKeyRow(index: Int, label: String, undoName: String? = nil, lb: LiveButtonState) -> some View {
         let key = placed(.expressKey(index)).index
         buttonRow(
             label,
             isActive: lb.expressKeys[key],
             binding: settings.recordingBinding(
-                String(localized: "Express Key \(index + 1)", comment: "Undo action name: express key binding in the Buttons pane"),
+                undoName ?? String(localized: "Express Key \(index + 1)", comment: "Undo action name: express key binding in the Buttons pane"),
                 get: { settings.expressKeyBindings[key] },
                 set: { newValue in
                     var updated = settings.expressKeyBindings

@@ -240,4 +240,44 @@ struct TabletFigureControlsTests {
             }
         }
     }
+
+    /// The Buttons pane reads each row's key through the turned figure, then
+    /// indexes 16 key slots and `ControlTarget.bezelSlotCount` bezel slots.
+    /// A control past those would crash the pane, as the 22HD's once did.
+    @Test("Turned controls stay inside the pane's slots")
+    func turnedControlsInBounds() {
+        func inBounds(_ t: ControlTarget) -> Bool {
+            switch t {
+            case let .expressKey(i): return (0..<16).contains(i)
+            case let .bezel(i): return (0..<ControlTarget.bezelSlotCount).contains(i)
+            default: return true
+            }
+        }
+        for f in Self.figures {
+            for control in f.map.targets {
+                #expect(inBounds(control), "\(f.name): \(control)")
+            }
+            for orientation in TabletOrientation.allCases {
+                for (seen, place) in f.figure.landscapeEquivalents(turnedTo: orientation) ?? [:] {
+                    #expect(inBounds(seen) && inBounds(place), "\(f.name) \(orientation): \(place) → \(seen)")
+                }
+            }
+        }
+    }
+
+    /// Bezel rows start after a 22HD-style strip's toggles (bezel slots 0
+    /// and 1), following `TabletSpec.firstBezelButtonSlot`, and must end
+    /// inside the bezel slots.
+    @Test("Every model's bezel rows fit the bezel slots")
+    func bezelRowsInBounds() {
+        let vendor = VendorDeviceRegistry.knownDevices.compactMap {
+            VendorDeviceRegistry.drivableSpec(forVendorID: $0.vendorID, productID: $0.productID)
+        }
+        #expect(!vendor.isEmpty)
+        for spec in WacomDeviceRegistry.knownDevices + vendor {
+            let stripToggles = spec.format == .cintiqV1 && spec.hasTouchStrips && spec.buttonCount > 16
+            let first = stripToggles ? 2 : 0
+            #expect(first + spec.bezelButtonCount <= ControlTarget.bezelSlotCount, "\(spec.name)")
+        }
+    }
 }
