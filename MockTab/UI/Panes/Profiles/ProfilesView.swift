@@ -28,10 +28,6 @@ struct ProfilesView: View {
     // Summary + export state
     @State private var summaryExpanded = false
 
-    /// TabletSettings for tablets that aren't currently connected.
-    /// Populated lazily in onAppear so we don't rebuild on every render.
-    @State private var offlineSettings: [String: TabletSettings] = [:]
-
     // Import state
     @State private var pendingImport: PreparedImport?
     @State private var importError: String?
@@ -81,7 +77,6 @@ struct ProfilesView: View {
                 ConfigurationSummaryView(
                     tablets: registry.knownTablets,
                     tabletManager: tabletManager,
-                    offlineSettings: offlineSettings,
                     toolsForDevice: { registry.tools(for: $0.instanceKey) },
                     isExpanded: $summaryExpanded
                 )
@@ -98,24 +93,10 @@ struct ProfilesView: View {
             // rename in progress (an empty name reverts to the old one).
             if editingProfile != nil { commitRename() }
         }
-        .onAppear { populateOfflineSettings() }
-        .onChange(of: registry.knownTablets.count) { _ in populateOfflineSettings() }
         .onReceive(NotificationCenter.default.publisher(for: .mockTabImportData)) { note in
             guard let data = note.userInfo?["data"] as? Data else { return }
             handleImportData(data)
         }
-    }
-
-    // MARK: - Offline Settings
-
-    private func populateOfflineSettings() {
-        var result: [String: TabletSettings] = [:]
-        for tablet in registry.knownTablets {
-            if tabletManager.context(for: tablet) == nil {
-                result[tablet.id] = TabletSettings(instanceKey: tablet.instanceKey)
-            }
-        }
-        offlineSettings = result
     }
 
     // MARK: - Active Banner
@@ -636,12 +617,13 @@ private struct ProfileListView: View {
 
 // MARK: - ConfigurationSummaryView
 
-/// Isolated device summary: re-evaluates only when the tablet list or offline settings change,
-/// not on every ProfilesView state change.
+/// Isolated device summary. Cards exist only while it's expanded.
 private struct ConfigurationSummaryView: View {
     let tablets: [DeviceRegistry.KnownTablet]
     let tabletManager: TabletManager
-    let offlineSettings: [String: TabletSettings]
+    /// Settings of tablets that aren't connected, read when a card first
+    /// needs them: about 8 ms per tablet, too much to spend on every visit.
+    @State private var offlineSettings = OfflineSettings()
     let toolsForDevice: (DeviceRegistry.KnownTablet) -> [DeviceRegistry.KnownTool]
     @Binding var isExpanded: Bool
     /// Screenshot aid, as in the Devices pane: Option-Shift-click a card.
@@ -667,9 +649,7 @@ private struct ConfigurationSummaryView: View {
     @ViewBuilder
     private func tabletSummaryCard(_ tablet: DeviceRegistry.KnownTablet) -> some View {
         let ts: TabletSettings =
-            tabletManager.context(for: tablet)?.settings
-            ?? offlineSettings[tablet.id]
-            ?? TabletSettings(instanceKey: tablet.instanceKey)
+            tabletManager.context(for: tablet)?.settings ?? offlineSettings.settings(for: tablet)
         let nonDefault = deviceNonDefaultLines(ts)
 
         VStack(alignment: .leading, spacing: 6) {
@@ -1147,5 +1127,18 @@ private struct SingleBackupDrop: DropDelegate {
             DispatchQueue.main.async { onData(data) }
         }
         return true
+    }
+}
+
+/// Loads each offline tablet's settings once, when first asked. A class, so
+/// filling it during a render changes no view state.
+@MainActor private final class OfflineSettings {
+    private var byID: [String: TabletSettings] = [:]
+
+    func settings(for tablet: DeviceRegistry.KnownTablet) -> TabletSettings {
+        if let s = byID[tablet.id] { return s }
+        let s = TabletSettings(instanceKey: tablet.instanceKey)
+        byID[tablet.id] = s
+        return s
     }
 }
