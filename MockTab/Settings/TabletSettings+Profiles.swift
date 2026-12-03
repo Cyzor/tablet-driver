@@ -84,11 +84,8 @@ extension TabletSettings {
     func deleteProfile(_ profile: Profile) {
         for key in storedValues(withPrefix: profileKeyPrefix(profile)).keys { ud.removeObject(forKey: key) }
         profiles.removeAll { $0.id == profile.id }
-        if activeProfile?.id == profile.id {
-            activate(nil)
-        } else {
-            saveProfileList()
-        }
+        saveProfileList()
+        if activeProfile?.id == profile.id { activate(nil) }
     }
 
     /// Deletes `profile` with full undo/redo support. `deleteProfile` itself
