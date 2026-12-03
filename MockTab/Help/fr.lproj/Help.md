@@ -215,19 +215,19 @@ Si un autre pilote de tablette (comme le pilote officiel de Wacom) est ouvert en
 
 ## Profils
 
-Un profil est un instantané des réglages de la tablette : zone active, courbe de pression, affectations des boutons et correspondance d’écran. Changer de profil applique immédiatement tous ces réglages.
+Un profil a ses propres versions des réglages de la tablette : zone active, courbe de pression, affectations des boutons et correspondance d’écran. Un nouveau profil suit les réglages de la tablette et ne conserve que ce que vous modifiez pendant qu’il est actif. Changer de profil applique immédiatement ses réglages.
 
 ## Créer et renommer
 
-Cliquez sur **Créer un profil** pour capturer les réglages actuels. Double-cliquez sur le nom d’un profil pour le renommer, ou cliquez sur un profil avec le bouton droit pour d’autres options. Maintenez **⌥** en ouvrant ce menu pour supprimer tous les profils de cette tablette ; **⌘Z** les rétablit.
+Cliquez sur **Créer un profil** pour commencer un nouveau profil. Double-cliquez sur le nom d’un profil pour le renommer, ou cliquez sur un profil avec le bouton droit pour d’autres options. Maintenez **⌥** en ouvrant ce menu pour supprimer tous les profils de cette tablette ; **⌘Z** les rétablit.
 
 ## Exceptions par app dans les profils
 
 Les profils conservent leurs propres exceptions par app. Changer de profil fait aussi passer aux exceptions associées au profil actif.
 
-## Sauvegarde et importation
+## Exportation et importation
 
-Faites glisser la vignette JSON vers le Finder pour enregistrer tous les réglages, y compris les numéros de série et les noms d’apps. Faites glisser un fichier sur la vignette pour l’importer et choisir les tablettes à reprendre. Le menu Profils fait de même. ⌥-cliquez sur la case d’une tablette pour tout cocher ou tout décocher.
+Faites glisser la vignette JSON vers le Finder pour exporter une configuration : les réglages, profils, exceptions par app et stylets de chaque tablette, y compris les numéros de série et les noms d’apps. Faites glisser un fichier sur la vignette pour l’importer et choisir les tablettes à reprendre ; **⌘Z** annule l’importation. Le menu Profils fait de même. ⌥-cliquez sur la case d’une tablette pour tout cocher ou tout décocher.
 
 [scratchpad]
 

@@ -215,19 +215,19 @@ Wenn gleichzeitig ein anderer Grafiktablett-Treiber läuft, etwa der offizielle 
 
 ## Profile
 
-Ein Profil ist eine Momentaufnahme der Grafiktablett-Einstellungen: aktiver Bereich, Druckkurve, Tastenbelegungen und Display-Zuordnung. Beim Wechseln eines Profils werden all diese Einstellungen sofort angewendet.
+Ein Profil hat eigene Fassungen der Grafiktablett-Einstellungen: aktiver Bereich, Druckkurve, Tastenbelegungen und Display-Zuordnung. Ein neues Profil folgt den Einstellungen des Grafiktabletts und speichert nur, was du änderst, während es aktiv ist. Beim Wechseln eines Profils werden seine Einstellungen sofort angewendet.
 
 ## Erstellen und Umbenennen
 
-Klicke auf **Profil erstellen**, um die aktuellen Einstellungen als neues Profil zu speichern. Mit einem Doppelklick auf einen Profilnamen kannst du ihn umbenennen, mit einem Rechtsklick auf ein Profil findest du weitere Optionen. Hältst du beim Öffnen dieses Menüs **⌥** gedrückt, kannst du alle Profile dieses Grafiktabletts löschen; **⌘Z** stellt sie wieder her.
+Klicke auf **Profil erstellen**, um ein neues Profil anzulegen. Mit einem Doppelklick auf einen Profilnamen kannst du ihn umbenennen, mit einem Rechtsklick auf ein Profil findest du weitere Optionen. Hältst du beim Öffnen dieses Menüs **⌥** gedrückt, kannst du alle Profile dieses Grafiktabletts löschen; **⌘Z** stellt sie wieder her.
 
 ## App-Ausnahmen in Profilen
 
 Profile speichern ihre eigenen App-Ausnahmen. Wenn du das Profil wechselst, wechseln auch die Ausnahmen, die zum aktiven Profil gehören.
 
-## Sichern und Importieren
+## Export und Import
 
-Ziehe die JSON-Kachel in den Finder, um alle Einstellungen zu sichern, auch Seriennummern und App-Namen. Ziehe eine Datei auf die Kachel, um sie zu importieren, und wähle die Grafiktabletts aus, die übernommen werden. Das Menü „Profile“ bietet dasselbe. Mit ⌥-Klick auf das Kästchen eines Grafiktabletts setzt oder entfernst du alle Häkchen.
+Ziehe die JSON-Kachel in den Finder, um eine Konfiguration zu exportieren: die Einstellungen, Profile, App-Ausnahmen und Stifte aller Grafiktabletts, auch Seriennummern und App-Namen. Ziehe eine Datei auf die Kachel, um sie zu importieren, und wähle die Grafiktabletts aus, die übernommen werden; **⌘Z** macht den Import rückgängig. Das Menü „Profile“ bietet dasselbe. Mit ⌥-Klick auf das Kästchen eines Grafiktabletts setzt oder entfernst du alle Häkchen.
 
 [scratchpad]
 

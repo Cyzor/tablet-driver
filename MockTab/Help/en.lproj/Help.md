@@ -215,19 +215,19 @@ If another tablet driver (such as the official Wacom driver) runs at the same ti
 
 ## Profiles
 
-A profile is a snapshot of tablet settings: active area, pressure curve, button assignments, and display mapping. Switching profiles applies all of these settings immediately.
+A profile keeps its own versions of tablet settings: active area, pressure curve, button assignments, and display mapping. A new profile follows the tablet's own settings and stores only what you change while it's active. Switching profiles applies its settings immediately.
 
 ## Creating and Renaming
 
-Click **Create Profile** to capture the current settings. Double-click a profile name to rename it, or right-click a profile for more choices. Hold **⌥** while you open that menu to delete every profile for this tablet; **⌘Z** brings them back.
+Click **Create Profile** to start a new profile. Double-click a profile name to rename it, or right-click a profile for more choices. Hold **⌥** while you open that menu to delete every profile for this tablet; **⌘Z** brings them back.
 
 ## Per-App Overrides in Profiles
 
 Profiles store their own per-app overrides. Switching profiles also switches to the overrides associated with the active profile.
 
-## Backup and Import
+## Export and Import
 
-Drag the JSON tile to the Finder to save all settings, including serial numbers and app names. Drag a file onto the tile to import it and choose which tablets to bring in. The Profiles menu does the same. ⌥-click a tablet's checkbox to check or uncheck them all.
+Drag the JSON tile to the Finder to export a configuration: every tablet's settings, profiles, per-app overrides, and pens, including serial numbers and app names. Drag a file onto the tile to import it and choose which tablets to bring in; **⌘Z** undoes the import. The Profiles menu does the same. ⌥-click a tablet's checkbox to check or uncheck them all.
 
 [scratchpad]
 

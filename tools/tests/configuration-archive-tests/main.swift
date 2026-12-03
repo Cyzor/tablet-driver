@@ -4,7 +4,7 @@
 
 // Checks ConfigurationArchive: a configuration file exported, then imported
 // after the settings change, brings back every setting it holds, and a
-// second import changes nothing. Also checks matching, unknown and damaged
+// second import changes nothing. Also checks matching, unknown, and damaged
 // values, calibration per display, product ID folding, and files from older
 // builds. Exported domains passed as arguments get the same round trips.
 

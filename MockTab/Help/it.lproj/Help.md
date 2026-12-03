@@ -215,19 +215,19 @@ Se un altro driver per tavolette (come il driver ufficiale Wacom) è in esecuzio
 
 ## Profili
 
-Un profilo è un’istantanea delle impostazioni della tavoletta: area attiva, curva di pressione, assegnazioni dei pulsanti e mappatura dello schermo. Cambiando profilo, tutte queste impostazioni si applicano subito.
+Un profilo ha le proprie versioni delle impostazioni della tavoletta: area attiva, curva di pressione, assegnazioni dei pulsanti e mappatura dello schermo. Un profilo nuovo segue le impostazioni della tavoletta e conserva solo ciò che modifichi mentre è attivo. Cambiando profilo, le sue impostazioni si applicano subito.
 
 ## Creare e rinominare
 
-Fai clic su **Crea profilo** per catturare le impostazioni attuali. Fai doppio clic sul nome di un profilo per rinominarlo, o clic destro su un profilo per altre opzioni. Tieni premuto **⌥** mentre apri quel menu per eliminare tutti i profili di questa tavoletta; **⌘Z** li ripristina.
+Fai clic su **Crea profilo** per iniziare un profilo nuovo. Fai doppio clic sul nome di un profilo per rinominarlo, o clic destro su un profilo per altre opzioni. Tieni premuto **⌥** mentre apri quel menu per eliminare tutti i profili di questa tavoletta; **⌘Z** li ripristina.
 
 ## Eccezioni per app nei profili
 
 I profili conservano le proprie eccezioni per app. Cambiando profilo si passa anche alle eccezioni associate al profilo attivo.
 
-## Backup e importazione
+## Esporta e importa
 
-Trascina il riquadro JSON nel Finder per salvare tutte le impostazioni, compresi numeri di serie e nomi delle app. Trascina un file sul riquadro per importarlo e scegliere quali tavolette riprendere. Il menu Profili fa lo stesso. Fai ⌥-clic sulla casella di una tavoletta per selezionarle o deselezionarle tutte.
+Trascina il riquadro JSON nel Finder per esportare una configurazione: impostazioni, profili, eccezioni per app e penne di ogni tavoletta, compresi numeri di serie e nomi delle app. Trascina un file sul riquadro per importarlo e scegliere quali tavolette riprendere; **⌘Z** annulla l’importazione. Il menu Profili fa lo stesso. Fai ⌥-clic sulla casella di una tavoletta per selezionarle o deselezionarle tutte.
 
 [scratchpad]
 

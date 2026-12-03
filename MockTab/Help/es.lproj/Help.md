@@ -215,19 +215,19 @@ Si otro controlador de tabletas, como el controlador oficial de Wacom, se ejecut
 
 ## Perfiles
 
-Un perfil es una instantánea de la configuración de la tableta: área activa, curva de presión, asignaciones de botones y asignación de pantalla. Al cambiar de perfil, todos esos ajustes se aplican de inmediato.
+Un perfil tiene sus propias versiones de la configuración de la tableta: área activa, curva de presión, asignaciones de botones y asignación de pantalla. Un perfil nuevo sigue los ajustes de la tableta y solo guarda lo que cambies mientras está activo. Al cambiar de perfil, sus ajustes se aplican de inmediato.
 
 ## Crear y renombrar
 
-Haz clic en **Crear perfil** para guardar la configuración actual como un perfil nuevo. Haz doble clic en el nombre de un perfil para cambiarlo, o clic derecho en un perfil para ver más opciones. Mantén **⌥** al abrir ese menú para eliminar todos los perfiles de esta tableta; **⌘Z** los recupera.
+Haz clic en **Crear perfil** para empezar un perfil nuevo. Haz doble clic en el nombre de un perfil para cambiarlo, o clic derecho en un perfil para ver más opciones. Mantén **⌥** al abrir ese menú para eliminar todos los perfiles de esta tableta; **⌘Z** los recupera.
 
 ## Excepciones de app en los perfiles
 
 Cada perfil guarda sus propias excepciones de app. Al cambiar de perfil, también cambian las excepciones asociadas al perfil activo.
 
-## Copia de seguridad e importación
+## Exportar e importar
 
-Arrastra el recuadro JSON al Finder para guardar todos los ajustes, incluidos números de serie y nombres de apps. Arrastra un archivo al recuadro para importarlo y elige qué tabletas incorporar. El menú Perfiles hace lo mismo. Haz ⌥-clic en la casilla de una tableta para marcarlas o desmarcarlas todas.
+Arrastra el recuadro JSON al Finder para exportar una configuración: los ajustes, perfiles, excepciones de app y lápices de todas las tabletas, incluidos números de serie y nombres de apps. Arrastra un archivo al recuadro para importarlo y elige qué tabletas incorporar; **⌘Z** deshace la importación. El menú Perfiles hace lo mismo. Haz ⌥-clic en la casilla de una tableta para marcarlas o desmarcarlas todas.
 
 [scratchpad]
 
