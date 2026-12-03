@@ -398,40 +398,35 @@ struct PenFeelView: View {
     }
 
     private var doubleClickBinding: Binding<Double> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Double-Click Distance"),
             get: { settings.doubleClickDistance },
             set: { settings.doubleClickDistance = $0 })
     }
 
     private var invertRotationBinding: Binding<Bool> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Invert Rotation", comment: "Undo action name: pen barrel-rotation direction in the Pen Feel pane"),
             get: { settings.invertRotation },
             set: { settings.invertRotation = $0 })
     }
 
     private var relativeCursorMovementBinding: Binding<Bool> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Relative Cursor Movement"),
             get: { settings.relativeCursorMovement },
             set: { settings.relativeCursorMovement = $0 })
     }
 
     private var tipUpAssistBinding: Binding<Double> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Tip-up Assist"),
             get: { settings.tipUpAssistDelay },
             set: { settings.tipUpAssistDelay = $0 })
     }
 
     private func requireContactBinding(_ action: RequireContactActions) -> Binding<Bool> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Require Contact", comment: "Setting label and undo action name: which side-button actions engage only while the pen touches the surface, in the Pen Feel pane"),
             get: { settings.requireContact.contains(action) },
             set: { on in
@@ -440,8 +435,7 @@ struct PenFeelView: View {
     }
 
     private var dragThresholdBinding: Binding<Double> {
-        let tool = self.tool  // undo targets this pen
-        return settings.recordingBinding(
+        settings.recordingBinding(
             String(localized: "Drag Threshold"),
             get: { settings.dragThreshold },
             set: { settings.dragThreshold = $0 })
