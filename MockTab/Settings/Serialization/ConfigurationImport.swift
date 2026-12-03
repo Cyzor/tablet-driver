@@ -13,9 +13,11 @@ struct PreparedImport: Identifiable {
     var rows: [ConfigurationArchive.Row]
     /// The file's date in the user's medium format, added to a recreated profile's name.
     let dateLabel: String
-    /// The file's date in the user's long format, for the sheet.
-    let dateText: String
-    /// Prefixes of the tablets connected now, so a row can say when one isn't.
+    /// When the file was saved, in the user's long format with the time,
+    /// for the sheet. Nil when the file doesn't say.
+    let dateText: String?
+    /// Prefixes of the tablets connected now, so the result line can say
+    /// when a checked one isn't.
     let connected: Set<String>
 
     var older: Bool { file.partial }
@@ -99,7 +101,7 @@ enum ConfigurationImport {
             file: file,
             rows: ConfigurationArchive.plan(file, domain: settings, canonical: canonicalProductID),
             dateLabel: dateFormatter(.medium).string(from: date),
-            dateText: dateFormatter(.long).string(from: date),
+            dateText: file.created.map { dateFormatter(.long, time: .short).string(from: $0) },
             connected: connected)
     }
 
@@ -115,11 +117,11 @@ enum ConfigurationImport {
     }
 
     /// The user's own date format from Language & Region, with the year.
-    static func dateFormatter(_ style: DateFormatter.Style) -> DateFormatter {
+    static func dateFormatter(_ style: DateFormatter.Style, time: DateFormatter.Style = .none) -> DateFormatter {
         let f = DateFormatter()
         f.locale = .autoupdatingCurrent
         f.dateStyle = style
-        f.timeStyle = .none
+        f.timeStyle = time
         return f
     }
 
@@ -190,9 +192,9 @@ enum ConfigurationImport {
         registerToggle(to: before, from: after, keys: keys, manager: manager, register: register)
 
         var line = prepared.older
-            ? String(localized: "Imported the settings this older file holds. Edit > Undo reverts it.",
+            ? String(localized: "Imported the settings this older file holds.",
                      comment: "Result line after importing a configuration file written before format 3")
-            : String(localized: "Imported. Edit > Undo reverts it.",
+            : String(localized: "Imported.",
                      comment: "Result line after importing a configuration file")
         if rows.contains(where: { !prepared.connected.contains($0.prefix) }) {
             line += " " + String(localized: "A tablet that isn't connected gets its settings when it connects.",
@@ -246,17 +248,29 @@ enum ConfigurationImport {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
-    /// A row's note, only where something differs from the plain case.
-    static func note(_ row: ConfigurationArchive.Row, connected: Set<String>) -> String? {
-        if row.match == .model {
-            let local = row.local.map { $0.nickname.isEmpty ? $0.model : $0.nickname } ?? row.tablet.model
-            return String(localized: "Onto \(local)",
-                          comment: "Import sheet row note: the settings go to this other tablet of the same model")
+    /// What importing a row does, in one line.
+    static func outcome(_ row: ConfigurationArchive.Row, older: Bool) -> String {
+        switch row.match {
+        case .serial, .token:
+            return older
+                ? String(localized: "Updates this tablet's existing settings",
+                         comment: "Import sheet row: an older file updates part of this tablet's settings")
+                : String(localized: "Replaces this tablet's existing settings",
+                         comment: "Import sheet row: the file's settings replace this tablet's")
+        case .model:
+            let local = [row.local?.nickname, row.local?.model, row.tablet.model]
+                .compactMap { $0 }.first { !$0.isEmpty } ?? row.tablet.label
+            return older
+                ? String(localized: "Updates the existing settings of \(local)",
+                         comment: "Import sheet row: an older file updates part of the settings of this other tablet of the same model")
+                : String(localized: "Replaces the existing settings of \(local)",
+                         comment: "Import sheet row: the file's settings replace those of this other tablet of the same model")
+        case .none:
+            return String(localized: "New to this Mac; settings apply when it connects",
+                          comment: "Import sheet row: the tablet isn't on this Mac yet; its settings are saved and take effect when it's first connected")
         }
-        guard !connected.contains(row.prefix) else { return nil }
-        return String(localized: "Not connected",
-                      comment: "Import sheet row note: the tablet isn't connected now and gets the settings when it connects")
     }
+
 }
 
 /// The save and open panels for configuration files, shared by the

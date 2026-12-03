@@ -547,37 +547,107 @@
         }
       }
     },
-    "Checked tablets get the settings saved in this file. Edit > Undo reverts the import." : {
-      "comment" : "Import sheet note for a current configuration file",
+    "New to this Mac; settings apply when it connects" : {
+      "comment" : "Import sheet row: the tablet isn't on this Mac yet; its settings are saved and take effect when it's first connected",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ausgewählte Grafiktabletts erhalten die Einstellungen aus dieser Datei. Bearbeiten > Rückgängig macht den Import rückgängig."
+            "value" : "Neu auf diesem Mac; die Einstellungen gelten, sobald es verbunden ist"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las tabletas marcadas reciben los ajustes guardados en este archivo. Edición > Deshacer revierte la importación."
+            "value" : "Nueva en este Mac; los ajustes se aplican al conectarla"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les tablettes cochées reçoivent les réglages enregistrés dans ce fichier. Édition > Annuler annule l’importation."
+            "value" : "Nouvelle sur ce Mac ; les réglages s’appliquent à sa connexion"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tavolette selezionate ricevono le impostazioni salvate in questo file. Modifica > Annulla annulla l’importazione."
+            "value" : "Nuova su questo Mac; le impostazioni si applicano quando viene collegata"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チェックしたタブレットに、このファイルの設定が適用されます。「編集」>「元に戻す」で読み込みを取り消せます。"
+            "value" : "このMacでは初めてです。接続すると設定が適用されます"
+          }
+        }
+      }
+    },
+    "Import %lld" : {
+      "comment" : "Import sheet button; the argument is how many checked tablets get the file's settings",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld importieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台をインポート"
+          }
+        }
+      }
+    },
+    "Option-click to check or uncheck every tablet" : {
+      "comment" : "Import sheet: help tag on a tablet's checkbox",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit gedrückter Option-Taste klicken, um alle Grafiktabletts an- oder abzuwählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic con Opción para marcar o desmarcar todas las tabletas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option-clic pour cocher ou décocher toutes les tablettes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opzione-clic per selezionare o deselezionare tutte le tavolette"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option キーを押しながらクリックすると、すべてのタブレットを選択または選択解除します"
           }
         }
       }
@@ -612,7 +682,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "読み込む MockTab 設定ファイルを選択してください"
+            "value" : "インポートする MockTab 設定ファイルを選択してください"
           }
         }
       }
@@ -752,7 +822,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外へドラッグで書き出し、中へドラッグで読み込み。"
+            "value" : "外へドラッグでエクスポート、中へドラッグでインポート。"
           }
         }
       }
@@ -12729,7 +12799,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "書き出しと読み込み"
+            "value" : "エクスポートとインポート"
           }
         }
       }
@@ -15113,7 +15183,7 @@
       }
     },
     "Import Configuration" : {
-      "comment" : "Undo action name for importing a configuration file",
+      "comment" : "Import sheet title, and Undo action name for importing a configuration file",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
@@ -15150,41 +15220,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定をインポート"
-          }
-        }
-      }
-    },
-    "Import configuration from %@?" : {
-      "comment" : "Import sheet title; the argument is the date the file was saved",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfiguration vom %@ importieren?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Importar la configuración del %@?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importer la configuration du %@ ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importare la configurazione del %@?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の設定を読み込みますか？"
           }
         }
       }
@@ -15265,72 +15300,72 @@
         }
       }
     },
-    "Imported the settings this older file holds. Edit > Undo reverts it." : {
+    "Imported the settings this older file holds." : {
       "comment" : "Result line after importing a configuration file written before format 3",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Einstellungen dieser älteren Datei wurden importiert. Bearbeiten > Rückgängig macht es rückgängig."
+            "value" : "Die Einstellungen dieser älteren Datei wurden importiert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se importaron los ajustes de este archivo antiguo. Edición > Deshacer lo revierte."
+            "value" : "Se importaron los ajustes de este archivo antiguo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglages de cet ancien fichier importés. Édition > Annuler annule l’opération."
+            "value" : "Réglages de cet ancien fichier importés."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostazioni di questo file meno recente importate. Modifica > Annulla le ripristina."
+            "value" : "Impostazioni di questo file meno recente importate."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この古いファイルの設定を読み込みました。「編集」>「元に戻す」で取り消せます。"
+            "value" : "この古いファイルの設定をインポートしました。"
           }
         }
       }
     },
-    "Imported. Edit > Undo reverts it." : {
+    "Imported." : {
       "comment" : "Result line after importing a configuration file",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importiert. Bearbeiten > Rückgängig macht es rückgängig."
+            "value" : "Importiert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importado. Edición > Deshacer lo revierte."
+            "value" : "Importado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importé. Édition > Annuler annule l’opération."
+            "value" : "Importé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importato. Modifica > Annulla lo ripristina."
+            "value" : "Importato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "読み込みました。「編集」>「元に戻す」で取り消せます。"
+            "value" : "インポートしました。"
           }
         }
       }
@@ -20936,7 +20971,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も読み込まれませんでした：MockTab が先に現在の設定のコピーを保存できませんでした。ディスクの空き容量を確認してから、もう一度お試しください。"
+            "value" : "何もインポートされませんでした：MockTab が先に現在の設定のコピーを保存できませんでした。ディスクの空き容量を確認してから、もう一度お試しください。"
           }
         }
       }
@@ -21194,41 +21229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MockTab の実行中に週 1 回。"
-          }
-        }
-      }
-    },
-    "Onto %@" : {
-      "comment" : "Import sheet row note: the settings go to this other tablet of the same model",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vers %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ へ"
           }
         }
       }
@@ -23718,37 +23718,37 @@
         }
       }
     },
-    "Profiles and app overrides added since the file was saved stay." : {
+    "Profiles and app overrides added since the file was saved stay. You can undo the import." : {
       "comment" : "Help for the import sheet's Import button",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profile und App-Ausnahmen, die seit dem Speichern der Datei hinzugekommen sind, bleiben erhalten."
+            "value" : "Profile und App-Ausnahmen, die seit dem Speichern der Datei hinzugekommen sind, bleiben erhalten. Der Import lässt sich widerrufen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los perfiles y las excepciones de app añadidos después de guardar el archivo se conservan."
+            "value" : "Los perfiles y las excepciones de app añadidos después de guardar el archivo se conservan. Puedes deshacer la importación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les profils et exceptions d’app ajoutés depuis l’enregistrement du fichier sont conservés."
+            "value" : "Les profils et exceptions d’app ajoutés depuis l’enregistrement du fichier sont conservés. Vous pouvez annuler l’importation."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I profili e le eccezioni per app aggiunti dopo il salvataggio del file restano."
+            "value" : "I profili e le eccezioni per app aggiunti dopo il salvataggio del file restano. Puoi annullare l’importazione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ファイルの保存後に追加したプロファイルとアプリ別設定はそのまま残ります。"
+            "value" : "ファイルの保存後に追加したプロファイルとアプリ別設定はそのまま残ります。インポートは取り消せます。"
           }
         }
       }
@@ -25450,6 +25450,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アプリ別設定を並べ替え"
+          }
+        }
+      }
+    },
+    "Replaces this tablet's existing settings" : {
+      "comment" : "Import sheet row: the file's settings replace this tablet's",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt die vorhandenen Einstellungen dieses Grafiktabletts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustituye los ajustes actuales de esta tableta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplace les réglages actuels de cette tablette"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisce le impostazioni attuali di questa tavoletta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このタブレットの現在の設定を置き換えます"
+          }
+        }
+      }
+    },
+    "Replaces the existing settings of %@" : {
+      "comment" : "Import sheet row: the file's settings replace those of this other tablet of the same model",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt die vorhandenen Einstellungen von %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustituye los ajustes actuales de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplace les réglages actuels de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisce le impostazioni attuali di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の現在の設定を置き換えます"
           }
         }
       }
@@ -27709,6 +27779,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プロファイルを保存"
+          }
+        }
+      }
+    },
+    "Saved %@" : {
+      "comment" : "Import sheet subtitle; the argument is the date and time the file was saved",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert am %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré le %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato il %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存日時：%@"
           }
         }
       }
@@ -31663,7 +31768,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このファイルは新しい MockTab（%@）で作成されています。読み込むには MockTab をアップデートしてください。"
+            "value" : "このファイルは新しい MockTab（%@）で作成されています。インポートするには MockTab をアップデートしてください。"
           }
         }
       }
@@ -31779,37 +31884,37 @@
         }
       }
     },
-    "This older file holds only some settings; the rest stay as they are. Edit > Undo reverts the import." : {
-      "comment" : "Import sheet note for a file written before format 3",
+    "This older file holds only some settings." : {
+      "comment" : "Import sheet note for a file written before format 3; the rest stay as they are",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese ältere Datei enthält nur einen Teil der Einstellungen; der Rest bleibt unverändert. Bearbeiten > Rückgängig macht den Import rückgängig."
+            "value" : "Diese ältere Datei enthält nur einen Teil der Einstellungen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este archivo antiguo solo contiene algunos ajustes; el resto se mantiene. Edición > Deshacer revierte la importación."
+            "value" : "Este archivo antiguo solo contiene algunos ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet ancien fichier ne contient qu’une partie des réglages ; les autres restent inchangés. Édition > Annuler annule l’importation."
+            "value" : "Cet ancien fichier ne contient qu’une partie des réglages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo file meno recente contiene solo alcune impostazioni; le altre restano invariate. Modifica > Annulla annulla l’importazione."
+            "value" : "Questo file meno recente contiene solo alcune impostazioni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この古いファイルには一部の設定しか含まれていません。ほかの設定はそのまま残ります。「編集」>「元に戻す」で読み込みを取り消せます。"
+            "value" : "この古いファイルには一部の設定しか含まれていません。"
           }
         }
       }
@@ -33304,6 +33409,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アップデート"
+          }
+        }
+      }
+    },
+    "Updates the existing settings of %@" : {
+      "comment" : "Import sheet row: an older file updates part of the settings of this other tablet of the same model",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiert die vorhandenen Einstellungen von %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza los ajustes actuales de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met à jour les réglages actuels de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna le impostazioni attuali di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の現在の設定を更新します"
+          }
+        }
+      }
+    },
+    "Updates this tablet's existing settings" : {
+      "comment" : "Import sheet row: an older file updates part of this tablet's settings",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiert die vorhandenen Einstellungen dieses Grafiktabletts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza los ajustes actuales de esta tableta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met à jour les réglages actuels de cette tablette"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna le impostazioni attuali di questa tavoletta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このタブレットの現在の設定を更新します"
           }
         }
       }

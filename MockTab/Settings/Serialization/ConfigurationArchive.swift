@@ -84,6 +84,9 @@ enum ConfigurationArchive {
         var serial: String?
         var nickname: String
         var model: String
+        /// In the known-tablet list. A tablet that isn't holds only leftover
+        /// settings, with nothing to tell one unit from another.
+        var listed = true
     }
 
     /// One tablet of the file, the local tablet it goes to, and whether it's checked.
@@ -184,7 +187,7 @@ enum ConfigurationArchive {
             result[p] = LocalTablet(
                 prefix: p, productID: parsed.pid, instance: parsed.instance,
                 token: parsed.instance ?? claimMap[String(parsed.pid, radix: 16, uppercase: true)],
-                serial: nil, nickname: "", model: "")
+                serial: nil, nickname: "", model: "", listed: false)
         }
         return result.values.sorted { $0.prefix < $1.prefix }
     }
@@ -539,13 +542,16 @@ enum ConfigurationArchive {
             } else if let tok = t.token, let l = same.first(where: { $0.token == tok }) {
                 (match, local) = (.token, l)
             } else if let l = same.first(where: { $0.instance == nil }) ?? same.first {
-                (match, local) = (.model, l)
+                // Leftover settings with no listed unit aren't another tablet:
+                // the file's takes their place, checked.
+                (match, local) = (l.listed ? .model : .none, l)
             }
             var prefix = local?.prefix ?? prefix(productID: t.productID, instance: nil)
             var newRow: String?
             if local == nil {
                 let legacyTaken = used.contains(prefix) || locals.contains { $0.prefix == prefix }
-                if legacyTaken, let tok = t.token {
+                // A unit without a token, as in a hand-made file, goes by its serial.
+                if legacyTaken, let tok = t.token ?? t.serial.flatMap({ $0.isEmpty ? nil : $0 }) {
                     prefix = Self.prefix(productID: t.productID, instance: tok)
                     newRow = tok
                 } else {

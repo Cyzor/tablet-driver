@@ -202,6 +202,16 @@ do {
     expect(r2[0].match == .model && !r2[0].selected && r2[0].local?.nickname == "Other 22HD",
            "another unit: model match names the tablet here, unchecked")
 
+    var leftover = tabletDomain()
+    leftover.removeValue(forKey: "_knownTablets")
+    leftover.removeValue(forKey: "_instanceClaims")
+    let r4 = A.plan(file, domain: leftover)
+    expect(r4[0].match == .none && r4[0].selected && r4[0].prefix == "device-0xFA.",
+           "leftover settings with no listed tablet: the file's tablet takes their place, checked")
+    apply(A.writes(file, rows: r4, domain: leftover, dateLabel: "x"), to: &leftover)
+    expect(A.jsonList(leftover["_knownTablets"]).first?["nickname"] as? String == "Desk 22HD",
+           "leftover settings: the tablet is listed with its nickname")
+
     let r3 = A.plan(file, domain: tabletDomain())
     expect(r3[0].match == .serial && r3[0].selected, "same unit: serial match, checked")
 
@@ -211,6 +221,26 @@ do {
     let profileNames = A.jsonList(clash["device-0xFA._presets"]).compactMap { $0["name"] as? String }.sorted()
     expectEqual(profileNames, ["Kid", "Kid (Dec 2)"], "a recreated profile of the same name: the file's copy gets the date")
 } catch { expect(false, "matching: \(error)") }
+
+// MARK: - Many tablets
+
+do {
+    // Four units of one model, no tokens: each gets its own place.
+    var tablets: [[String: Any]] = []
+    for i in 0..<4 {
+        tablets.append(["identity": ["productID": "0xFA", "model": "Cintiq 22HD", "nickname": "Unit \(i)", "serial": "U\(i)"],
+                        "settings": ["dragThreshold": i]])
+    }
+    let env: [String: Any] = ["format": "mocktab-configuration", "version": 3, "tablets": tablets]
+    let file = try A.read(JSONSerialization.data(withJSONObject: env))
+    var d: [String: Any] = [:]
+    let rows = A.plan(file, domain: d)
+    expectEqual(Set(rows.map(\.prefix)).count, 4, "four units of one model get four places")
+    importAll(file, into: &d)
+    expectEqual(A.localTablets(d).count, 4, "four units listed after import")
+    let byName = Dictionary(uniqueKeysWithValues: A.localTablets(d).map { ($0.nickname, ($0.prefix, d[$0.prefix + "dragThreshold"] as? Int)) })
+    expectEqual(byName.mapValues { $0.1 ?? -1 }, ["Unit 0": 0, "Unit 1": 1, "Unit 2": 2, "Unit 3": 3], "each unit keeps its own settings")
+} catch { expect(false, "many tablets: \(error)") }
 
 // MARK: - Known pens
 
