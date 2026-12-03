@@ -416,7 +416,8 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
         guard isApple(pid) else { return "another app" }
         if let name = NSRunningApplication(processIdentifier: pid)?.localizedName { return name }
         var buffer = [CChar](repeating: 0, count: 256)
-        return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : "a macOS process"
+        guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return "a macOS process" }
+        return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 
     // Immutable once made; Security objects are thread-safe.

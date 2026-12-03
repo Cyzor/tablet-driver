@@ -178,7 +178,8 @@ final class UpdateController: ObservableObject {
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         // The path check rules out a reused process ID.
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
-        return String(cString: path) == helperURL.resolvingSymlinksInPath().path
+        let running = String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+        return running == helperURL.resolvingSymlinksInPath().path
     }
 
     func start() {
