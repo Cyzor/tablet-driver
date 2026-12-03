@@ -170,14 +170,13 @@ func check(_ before: [String: Any], label: String) {
                 for a in [nil] + Array(t.overrides.indices).map(Optional.some) {
                     for n in pens {
                         let old = oldRead(setting.name, t, before, profile: p, app: a, pen: n)
-                        guard old != nil else { continue }
                         let new = newRead(setting.name, t, after, profile: p.map { t.profiles[$0].id },
                                           app: a.map { t.overrides[$0].id }, pen: n)
                         compared += 1
                         if !equal(old, new) {
                             differ += 1
                             if differ <= 5 {
-                                expect(false, "\(label): \(prefix)\(setting.name) profile \(p.map { t.profiles[$0].id } ?? "-") app \(a.map { t.overrides[$0].id } ?? "-") pen \(n ?? "-"): \(old!) became \(String(describing: new))")
+                                expect(false, "\(label): \(prefix)\(setting.name) profile \(p.map { t.profiles[$0].id } ?? "-") app \(a.map { t.overrides[$0].id } ?? "-") pen \(n ?? "-"): \(String(describing: old)) became \(String(describing: new))")
                             }
                         }
                     }
@@ -223,8 +222,9 @@ func generated() -> [String: Any] {
     let pens = (0..<Int(rng.next() % 3)).map { String(format: "0x%08X", $0 + 0x1000) }
     func keys() -> [String] { settingNames.filter { _ in rng.chance(0.3) } }
     func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o) }
-    d[tablet + "_presets"] = json(profileIDs.map { ["id": $0, "name": "P", "overriddenKeys": keys()] })
-    d[tablet + "_appOverrides"] = json(apps.map { ["bundleID": $0, "appName": "A", "overriddenKeys": keys()] })
+    let profileKeys = profileIDs.map { _ in keys() }, appKeys = apps.map { _ in keys() }
+    d[tablet + "_presets"] = json(zip(profileIDs, profileKeys).map { ["id": $0, "name": "P", "overriddenKeys": $1] })
+    d[tablet + "_appOverrides"] = json(zip(apps, appKeys).map { ["bundleID": $0, "appName": "A", "overriddenKeys": $1] })
     d[tablet + "_knownTools"] = json((pens + ["stylus"]).map { ["id": $0, "nickname": "", "kind": "Pen"] })
     if let active = profileIDs.first, rng.chance(0.6) { d[tablet + "_activeProfile"] = active }
     var layers = [tablet] + profileIDs.map { "\(tablet)preset-\($0)." } + apps.map { "\(tablet)appOverride-\($0)." }
@@ -232,8 +232,21 @@ func generated() -> [String: Any] {
     layers.append("\(tablet)preset-\(UUID().uuidString).")  // a deleted profile's leftovers
     for layer in layers {
         for name in settingNames where rng.chance(0.25) { d[layer + name] = value(for: name) }
+        // A display's UUID was only ever saved beside its index.
+        if d[layer + "targetDisplayUUID"] != nil && d[layer + "targetDisplayIndex"] == nil {
+            d[layer + "targetDisplayIndex"] = value(for: "targetDisplayIndex")
+        }
     }
     for name in settingNames where rng.chance(0.03) { d[name] = value(for: name) }  // bare keys
+    // Listing a ring or rotary layout always came with its value; reading
+    // those, the old rules stop at the listing layer even when it's empty.
+    let listed = Array(zip(profileIDs.map { "\(tablet)preset-\($0)." }, profileKeys))
+        + Array(zip(apps.map { "\(tablet)appOverride-\($0)." }, appKeys))
+    for (layer, names) in listed {
+        for name in ["touchRingSlotsJSON", "rotariesJSON"] where names.contains(name) && d[layer + name] == nil {
+            d[layer + name] = value(for: name)
+        }
+    }
     return d
 }
 
