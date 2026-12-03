@@ -439,8 +439,9 @@ extension ButtonsView {
         buttonRow(
             label,
             isActive: lb.bezelButtons[button],
+            // Named like the row; slots can start past 0, as on the 22HD.
             binding: settings.recordingBinding(
-                String(localized: "Bezel Button \(index + 1)"),
+                label,
                 get: { settings.bezelButtonBindings[button] },
                 set: { newValue in
                     var updated = settings.bezelButtonBindings
