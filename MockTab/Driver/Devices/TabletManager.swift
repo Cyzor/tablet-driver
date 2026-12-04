@@ -792,6 +792,7 @@ final class TabletManager: ObservableObject {
     ) -> SessionDriver.Callbacks {
         // Only handed back to main.
         nonisolated(unsafe) let device = device
+        let handlers = TabletCallbacks(contextHandle: contextHandle)
 
         // ── Tool-enter closure ──────────────────────────────────────────────
         // Called on HIDThread — hop to main before touching @Published properties.
@@ -1119,23 +1120,8 @@ final class TabletManager: ObservableObject {
             } // end Task @MainActor
         }
 
-        // Called on HIDThread when a wireless kit's tablet links or sleeps.
-        let onWirelessLink: @Sendable (Bool) -> Void = { [contextHandle] linked in
-            ThreadContract.expectPenThread()
-            let context = contextHandle.context
-            Task { @MainActor [weak context] in context?.wirelessLinked = linked }
-        }
-
-        // ── USB HID mouse button closure (KC-100 cordless mouse) ────────────────
-        // Called when a 4-byte Report ID 0x01 arrives from the mouse interface
-        // (usagePage=0x01, seized).  Routes directly to the injector so buttons
-        // fire at the current screen cursor position without a position remap.
-        // Called on HIDThread; injectMouseButtons runs inline.
-        let onMouseButton: @Sendable (UInt8) -> Void = { [contextHandle] mask in
-            ThreadContract.expectPenThread()
-            guard let context = contextHandle.context else { return }
-            context.injector.injectMouseButtons(mask: mask, settings: context.settings)
-        }
+        let onWirelessLink: @Sendable (Bool) -> Void = { handlers.wirelessLink($0) }
+        let onMouseButton: @Sendable (UInt8) -> Void = { handlers.mouseButtons($0) }
 
         // ── Relative wheel closure (IntuosV3 PTK-x70 scroll wheels) ────────────
         // Called on HIDThread; injectWheel runs inline (same threading contract
