@@ -8,5 +8,5 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-swift_test conflict-detection-tests "$ROOT/MockTab/Driver/Diagnostics/ConflictProcessMatcher.swift" "$DIR/ConflictDetectionTests.swift"
+swift_test conflict-detection-tests "$ROOT/MockTab/Diagnostics/ConflictProcessMatcher.swift" "$DIR/ConflictDetectionTests.swift"
 "$TEST_BIN"

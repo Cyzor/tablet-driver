@@ -8,5 +8,5 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-swift_test capture-accumulator-tests --kit "$ROOT/MockTab/Driver/Diagnostics/CaptureAccumulator.swift" "$DIR/CaptureAccumulatorTests.swift"
+swift_test capture-accumulator-tests --kit "$ROOT/MockTab/Diagnostics/CaptureAccumulator.swift" "$DIR/CaptureAccumulatorTests.swift"
 "$TEST_BIN"

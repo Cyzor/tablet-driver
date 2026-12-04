@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // CaptureAccumulatorTests.swift — Standalone checks for the device-data
-// collection accumulator (MockTab/Driver/Diagnostics/CaptureAccumulator.swift).
+// collection accumulator (MockTab/Diagnostics/CaptureAccumulator.swift).
 //
 // This is where "Collect Device Data…" either produces meaningful data or
 // quietly produces nonsense, and it can't be exercised without a tablet

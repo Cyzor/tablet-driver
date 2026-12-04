@@ -11,65 +11,6 @@ import TabletKit
 
 private let logger = Logger(subsystem: "com.cyzor.mocktab", category: "manager")
 
-/// Standalone publisher for live touch contacts.  Kept off `TabletManager`
-/// so the ~30 Hz touch stream invalidates only views that explicitly observe
-/// this object, not every view that observes `TabletManager`.
-///
-/// `isPublishingEnabled` is on while the Info pane's touch gauge shows.
-/// Otherwise, or with the app inactive, the HID-thread closure skips both
-/// the throttle bookkeeping and the main-thread dispatch entirely.
-final class LiveTouchPublisher: ObservableObject, @unchecked Sendable {  // split as each property notes
-    @MainActor @Published var contacts: [TouchContact] = []
-    /// The tablet `contacts` came from, set just before them, so a view for
-    /// another tablet can ignore them.
-    @MainActor var source: ObjectIdentifier?
-
-    /// HID-thread reads, main-thread writes, behind a lock.
-    var isPublishingEnabled: Bool {
-        get { _isPublishingEnabled.withLock { $0 } }
-        set { _isPublishingEnabled.withLock { $0 = newValue } }
-    }
-    private let _isPublishingEnabled = OSAllocatedUnfairLock(initialState: false)
-
-    /// The views showing touch right now. Publishing runs while there is at
-    /// least one, so a view that leaves can't switch the stream off under
-    /// another that has just appeared.
-    @MainActor private var viewers: Set<UUID> = []
-
-    @MainActor func setShowing(_ showing: Bool, for viewer: UUID) {
-        if showing { viewers.insert(viewer) } else { viewers.remove(viewer) }
-        // Clear lingering contacts on the way out so no view paints a stale
-        // snapshot when one shows again.
-        if viewers.isEmpty && isPublishingEnabled { contacts = [] }
-        isPublishingEnabled = !viewers.isEmpty
-    }
-
-    /// HID-thread-only.  Last time the throttle let a publish through.
-    /// Lives here (rather than on `TabletManager`, which is `@MainActor`)
-    /// so the cross-thread read/write is no longer a concurrency violation.
-    /// 8-byte loads/stores are atomic on aarch64; a torn read is impossible.
-    nonisolated(unsafe) var lastPublishTime: TimeInterval = 0
-
-    /// Throttle target: ~30 Hz.  HID delivers touch at ~100 Hz under load,
-    /// and even after `isPublishingEnabled` gates inactive consumers, the
-    /// active scratchpad doesn't benefit from canvas redraws faster than this.
-    static let publishInterval: TimeInterval = 1.0 / 30.0
-}
-
-/// Manages IOHIDManager lifecycle, per-device contexts, and proximity-based
-/// activation for multi-tablet support.
-///
-/// Each connected tablet gets its own `DeviceContext` (settings, injector,
-/// driver).  Only the *active* context posts CGEvents — activation happens
-/// automatically when a pen enters proximity on a given tablet.
-///
-/// `@MainActor` for this class's own observable state. Injection is **not**
-/// main-thread work: IOHIDManager runs on HIDThread, and the active injector's
-/// `inject()` is called inline there, reading only `injectionSnapshot`. Main
-/// owns device lifecycle and UI, reached via a gated `Task { @MainActor }` so
-/// ordinary in-proximity reports allocate none. When main needs an injector
-/// to act, as on a context switch, it sends the work to HIDThread. See "Two
-/// Threads" in `Architecture.md`.
 @MainActor
 final class TabletManager: ObservableObject {
 
@@ -1687,63 +1628,6 @@ extension TabletSpec {
 
     /// Two touch strips, each with its own modes, as two rings or dials have.
     var hasIndependentStrips: Bool { touchStripCount == 2 }
-}
-
-/// Accessories folded into a pen tablet's window while both are connected:
-/// the vendor companions `VendorDeviceRegistry` knows (Quick Keys), plus the
-/// ExpressKey Remote, which works with any Wacom pen tablet. With several,
-/// the remote joins the tablet sharing its USB hub (the Cintiq 27QHD's
-/// built-in receiver), else the lowest product ID so its home doesn't move.
-@MainActor
-enum DeviceCompanions {
-    nonisolated static let expressKeyRemoteProductID = 0x0331
-
-    static func connectedCompanion(forProductID productID: Int, connectedProductIDs: [Int]) -> Int? {
-        if let vendor = VendorDeviceRegistry.connectedCompanion(
-            forProductID: productID, connectedProductIDs: connectedProductIDs) {
-            return vendor
-        }
-        guard connectedProductIDs.contains(expressKeyRemoteProductID),
-              remoteOwner(connectedProductIDs) == productID
-        else { return nil }
-        return expressKeyRemoteProductID
-    }
-
-    static func isConnectedCompanion(productID: Int, connectedProductIDs: [Int]) -> Bool {
-        connectedCompanionOwner(forProductID: productID, connectedProductIDs: connectedProductIDs) != nil
-    }
-
-    static func connectedCompanionOwner(forProductID productID: Int, connectedProductIDs: [Int]) -> Int? {
-        if productID == expressKeyRemoteProductID {
-            return remoteOwner(connectedProductIDs)
-        }
-        return VendorDeviceRegistry.connectedCompanionOwner(
-            forProductID: productID, connectedProductIDs: connectedProductIDs)
-    }
-
-    private static func remoteOwner(_ connectedProductIDs: [Int]) -> Int? {
-        let tablets = connectedProductIDs
-            .filter { (WacomDeviceRegistry.spec(for: $0)?.maxX ?? 0) > 0 }
-        let contexts = TabletManager.shared.contexts
-        if let hub = contexts[expressKeyRemoteProductID].flatMap({ parentHub($0.locationID) }),
-           let owner = tablets
-               .filter({ contexts[$0].flatMap { parentHub($0.locationID) } == hub })
-               .min()
-        {
-            return owner
-        }
-        return tablets.min()
-    }
-
-    /// The hub a USB location ID hangs off, or nil on a root port. Each
-    /// nibble below the bus byte is one tier; the deepest nonzero one is the
-    /// device's own port.
-    nonisolated static func parentHub(_ locationID: Int) -> Int? {
-        var shift = 0
-        while shift < 24, (locationID >> shift) & 0xF == 0 { shift += 4 }
-        guard shift < 20 else { return nil }
-        return locationID & ~(0xF << shift)
-    }
 }
 
 // MARK: - The session

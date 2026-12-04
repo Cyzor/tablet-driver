@@ -28,7 +28,7 @@ private let exportedTool: [String: Any] = [
 ]
 
 private func testCurrentFormat() {
-    let values = ConfigurationImporter.decodeToolSettings(exportedTool)
+    let values = LegacyConfigurationReader.decodeToolSettings(exportedTool)
     expect(binding(values, "tipBinding") == .leftClick, "the tip imports from its machine value, whatever the label's language")
     expect(binding(values, "penButton2Binding")?.kind == .scrollDrag, "side button 2 imports")
     expect(binding(values, "penButton3Binding")?.kind == .doubleClick, "side button 3 imports")
@@ -43,7 +43,7 @@ private func testCurrentFormat() {
 }
 
 private func testOlderFormat() {
-    let values = ConfigurationImporter.decodeToolSettings([
+    let values = LegacyConfigurationReader.decodeToolSettings([
         "tip": "Left Click", "eraser": "Eraser", "penButton1": "Rechtsklick", "penButton2": "None",
         "smoothing": 0.2,
     ])
@@ -63,7 +63,7 @@ private func testParsedFile() {
         ]],
     ]
     let data = try! JSONSerialization.data(withJSONObject: file)
-    let plan = MainActor.assumeIsolated { try? ConfigurationImporter.parse(data, registry: DeviceRegistry()) }
+    let plan = MainActor.assumeIsolated { try? LegacyConfigurationReader.parse(data, registry: DeviceRegistry()) }
     guard let tool = plan?.entries.first?.toolSettings.first else {
         return expect(false, "the file's pen must reach the import plan")
     }
@@ -79,7 +79,7 @@ func testUnlistedKeysRoundTrip() {
      "bezelButtonBindings": "[]", "someData": {"a": 1}, "someList": [1, 2]}
     """
     let parsed = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
-    let values = ConfigurationImporter.decodeStoredSettings(parsed)
+    let values = LegacyConfigurationReader.decodeStoredSettings(parsed)
     expectEqual(values["dragThreshold"] as? Double, 7.5, "unlisted number imports")
     expectEqual(values["tipUpAssistDelay"] as? Double, 80, "unlisted whole number imports")
     expect(values["touchEnabled"] is Bool, "unlisted flag imports as a flag, not a number")
@@ -87,7 +87,7 @@ func testUnlistedKeysRoundTrip() {
     expectEqual(values["bezelButtonBindings"] as? String, "[]", "unlisted string imports")
     expect(values["someData"] == nil, "a dictionary isn't taken as a plain value")
     expect(values["someList"] == nil, "a list isn't taken as a plain value")
-    let plainNumber = ConfigurationImporter.plainValue(NSNumber(value: 1))
+    let plainNumber = LegacyConfigurationReader.plainValue(NSNumber(value: 1))
     expect(plainNumber is Double, "a stored 1 exports as a number, not a flag")
 }
 

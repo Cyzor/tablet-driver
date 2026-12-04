@@ -1,8 +1,8 @@
 // Checks that ButtonBinding/TouchRingMode's machine-readable encodings
 // round-trip independent of the display label, since the old exporter and
-// ConfigurationImporter previously relied on `displayLabel` (a localized string)
+// LegacyConfigurationReader previously relied on `displayLabel` (a localized string)
 // for import decoding — correct only when the app ran in English at both
-// export and import time. See ConfigurationArchive.swift / ConfigurationImporter.swift.
+// export and import time. See ConfigurationArchive.swift / LegacyConfigurationReader.swift.
 
 import AppKit
 import Carbon
@@ -84,7 +84,7 @@ expect(
 // MARK: - The actual bug this guards against: a foreign-language label must
 // not silently decode when a machine key is present (import prefers the key).
 
-// The importer's choice for one action, as ConfigurationImporter calls it.
+// The importer's choice for one action, as LegacyConfigurationReader calls it.
 func decodePenButtonKeyBranch(key: String?, label: String) -> ButtonBinding {
     ButtonBinding.importedValue(key: key, label: label).flatMap(ButtonBinding.decode) ?? .none
 }

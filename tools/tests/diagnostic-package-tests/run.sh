@@ -7,5 +7,5 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-swift_test diagnostic-package-tests "$ROOT/MockTab/Driver/Diagnostics/DiagnosticPackage.swift" "$ROOT/MockTab/App/DateStamp.swift" "$DIR/DiagnosticPackageTests.swift"
-"$TEST_BIN" "$ROOT/MockTab/Driver/Diagnostics/DiagnosticPackage.swift"
+swift_test diagnostic-package-tests "$ROOT/MockTab/Diagnostics/DiagnosticPackage.swift" "$ROOT/MockTab/App/DateStamp.swift" "$DIR/DiagnosticPackageTests.swift"
+"$TEST_BIN" "$ROOT/MockTab/Diagnostics/DiagnosticPackage.swift"

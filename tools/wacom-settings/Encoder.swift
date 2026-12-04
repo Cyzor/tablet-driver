@@ -139,7 +139,7 @@ enum WacomEncoder {
 
     /// MockTab's import decoder, so stored values are the app's own.
     static func decoded(_ stored: [String: Any]) -> [String: Any] {
-        ConfigurationImporter.decodeStoredSettings(stored)
+        LegacyConfigurationReader.decodeStoredSettings(stored)
     }
 
     // MARK: - MockTab values

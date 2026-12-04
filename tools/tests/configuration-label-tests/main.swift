@@ -12,7 +12,7 @@ import Foundation
 
 private func deviceValues(_ s: [String: Any]) -> [String: Any] {
     var values: [String: Any] = [:]
-    ConfigurationImporter.decodeDeviceSettings(s, into: &values)
+    LegacyConfigurationReader.decodeDeviceSettings(s, into: &values)
     return values
 }
 
@@ -52,7 +52,7 @@ private func testExpressKeyMachineValues() {
     expect(
         deviceValues(["expressKeysKey": garbled, "expressKeys": ["Right Click", "Left Click"]])["expressKeyBindings"] == nil,
         "the labels beside an unreadable machine value aren't used in its place")
-    let profile = ConfigurationImporter.decodeStoredSettings(
+    let profile = LegacyConfigurationReader.decodeStoredSettings(
         ["expressKeyBindings": ["", ""], "expressKeyBindingsKey": garbled])
     expect(profile["expressKeyBindings"] == nil, "a profile's unreadable ExpressKey entry leaves its list unset")
 }
@@ -89,12 +89,12 @@ private func testEnglishLabelsStillImport() {
 }
 
 private func testStoredSettingsLabels() {
-    let foreign = ConfigurationImporter.decodeStoredSettings([
+    let foreign = LegacyConfigurationReader.decodeStoredSettings([
         "tabletOrientation": "Hochformat", "tipBinding": "Linksklick",
         "touchRingMode": "Scrollen", "expressKeyBindings": ["Linksklick"],
     ])
     expect(foreign.isEmpty, "a profile's foreign labels import nothing, not resets")
-    let english = ConfigurationImporter.decodeStoredSettings([
+    let english = LegacyConfigurationReader.decodeStoredSettings([
         "tabletOrientation": "Portrait Flipped", "tipBinding": "Left Click",
     ])
     expect(english["tabletOrientation"] as? Int == 3, "a profile's English orientation imports")

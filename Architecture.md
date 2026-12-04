@@ -88,7 +88,7 @@ A Quick Keys remote pairs with a model, not a unit, because nothing in its repor
 
 **Help › Collect Device Data…** records what a tablet sends while the user tries each control. Users report bugs with it, and MockTab learns new tablets from it.
 
-`DiagnosticSession` runs two recorders: `CaptureEngine` summarizes which bytes changed and what they decoded to, and `HIDCapture` logs the raw reports. Smaller probes in `Driver/Diagnostics/` add touch behavior, settings, and hardware details. `DiagnosticPackage` zips it all to the Desktop. `CaptureModels.swift` defines the format and the automatic findings that flag likely problems.
+`DiagnosticSession` runs two recorders: `CaptureEngine` summarizes which bytes changed and what they decoded to, and `HIDCapture` logs the raw reports. Smaller probes in `Diagnostics/` add touch behavior, settings, and hardware details. `DiagnosticPackage` zips it all to the Desktop. `CaptureModels.swift` defines the format and the automatic findings that flag likely problems.
 
 ## Where Things Live
 
@@ -97,18 +97,19 @@ TabletKit/Sources/TabletKit/
   Core/          The values decoders produce
   Decoders/      One file per report format
   Registry/      Known tablets, other makers, pens
-  HID/           The pen thread, device access, and report-description parsing
+  HID/           The pen thread, device access, report-description parsing, and routing
   Session/       Grouping interfaces into tablets, reading and writing them
   Smoothing/     Cursor, pan, and pressure smoothing
   Output/        Data sent to tablets: lights, small screens, display controls
 
 MockTab/
-  App/           Startup, menus, and windows
+  App/           Startup and windows
+  App/Menus/     The menu bar, status item, and Dock menus
   Driver/
-    Devices/     Connecting tablets and telling them apart
+    Devices/     Connecting tablets, telling them apart, and following the frontmost app
     Injection/   Turning input into events
     Mapping/     Which part of which screen the tablet covers
-    Diagnostics/ Collect Device Data
+  Diagnostics/   Collect Device Data
   Settings/      TabletSettings, ToolSettings, and the values they store
   Figures/       The tablet and pen drawings' layout, without the views
   UI/Panes/      One folder per settings tab
@@ -142,7 +143,7 @@ CI runs all three.
 | Add a pen | `ToolCatalog.swift` |
 | Add another maker's tablet | `VendorDeviceRegistry.swift` |
 | Add a new report format | A decoder in `Decoders/`, plus a `ReportFormat` case and its line in `makeDecoder()` |
-| Fix how a tablet is recognized | TabletKit's `InterfaceRouting.swift` and `SessionRouting.swift` |
+| Fix how a tablet is recognized | TabletKit's `HID/InterfaceRouting.swift` and `HID/SessionRouting.swift` |
 | Change how the pen behaves | `InputInjector+PenInjection.swift` |
 | Change what a tablet button, ring, or dial does | `InputInjector+AuxInput.swift` |
 | Change touch gestures | `TouchStateTracker.swift` |

@@ -674,7 +674,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
     }
 
-    // MARK: - **Profiles menu
+    // MARK: - Profiles menu
 
     private var profilesMenu: NSMenu?
 

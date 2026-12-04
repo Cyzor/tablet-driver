@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compile and run the older-file label import checks against the real
-# ConfigurationImporter.swift. Reuses configuration-display-region-tests' stubs
+# LegacyConfigurationReader.swift. Reuses configuration-display-region-tests' stubs
 # for the types only `parse` needs. Exits non-zero on failure.
 set -e
 
@@ -8,9 +8,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
 swift_test configuration-label-tests \
-    "$ROOT/MockTab/Settings/Serialization/ConfigurationImporter.swift" \
+    "$ROOT/MockTab/Settings/Serialization/LegacyConfigurationReader.swift" \
     "$ROOT/MockTab/Settings/Serialization/ConfigurationText.swift" \
-    "$ROOT/MockTab/Settings/Serialization/ImportPlan.swift" \
     "$ROOT/MockTab/Settings/Model/ButtonBinding.swift" \
     "$ROOT/MockTab/Settings/Model/ControlSlot.swift" \
     "$ROOT/MockTab/Settings/Model/RotaryConfig.swift" \

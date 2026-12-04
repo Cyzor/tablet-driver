@@ -7,5 +7,5 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-swift_test descriptor-opacity-tests --kit "$ROOT/MockTab/Driver/Diagnostics/LiveHIDDescriptorInspector.swift" "$DIR/DescriptorOpacityTests.swift"
+swift_test descriptor-opacity-tests --kit "$ROOT/MockTab/Diagnostics/LiveHIDDescriptorInspector.swift" "$DIR/DescriptorOpacityTests.swift"
 "$TEST_BIN"

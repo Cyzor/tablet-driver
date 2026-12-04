@@ -29,7 +29,7 @@ private func decodedRotaries(_ values: [String: Any]) -> RotarySet? {
 }
 
 private func testStoredRotariesRoundTrip() {
-    let values = ConfigurationImporter.decodeStoredSettings(["rotariesJSON": exported(twoDials)])
+    let values = LegacyConfigurationReader.decodeStoredSettings(["rotariesJSON": exported(twoDials)])
     guard let set = decodedRotaries(values) else {
         return expect(false, "rotariesJSON must import as decodable Data")
     }
@@ -40,7 +40,7 @@ private func testStoredRotariesRoundTrip() {
 }
 
 private func testStoredSlotsRoundTrip() {
-    let values = ConfigurationImporter.decodeStoredSettings(["touchRingSlotsJSON": exported(slots([.rotate, .zoom]))])
+    let values = LegacyConfigurationReader.decodeStoredSettings(["touchRingSlotsJSON": exported(slots([.rotate, .zoom]))])
     let decoded = (values["touchRingSlotsJSON"] as? Data)
         .flatMap { try? JSONDecoder().decode([ControlSlot].self, from: $0) }
     expect(decoded?.map(\.action) == [.rotate, .zoom], "ring modes import as Data")
@@ -48,12 +48,12 @@ private func testStoredSlotsRoundTrip() {
 
 private func testStringFormAccepted() {
     let json = String(data: try! JSONEncoder().encode(slots([.scroll])), encoding: .utf8)!
-    let values = ConfigurationImporter.decodeStoredSettings(["touchRingSlotsJSON": json])
+    let values = LegacyConfigurationReader.decodeStoredSettings(["touchRingSlotsJSON": json])
     expect(values["touchRingSlotsJSON"] is Data, "a JSON string still imports, stored as Data")
 }
 
 private func testMalformedRejected() {
-    let values = ConfigurationImporter.decodeStoredSettings([
+    let values = LegacyConfigurationReader.decodeStoredSettings([
         "touchRingSlotsJSON": ["not": "a list"],
         "rotariesJSON": "{broken",
     ])
@@ -63,7 +63,7 @@ private func testMalformedRejected() {
 
 private func testOldFileLeavesDialsUnset() {
     var values: [String: Any] = [:]
-    ConfigurationImporter.decodeDeviceSettings(["smoothing": 0.5], into: &values)
+    LegacyConfigurationReader.decodeDeviceSettings(["smoothing": 0.5], into: &values)
     for key in ["rotariesJSON", "touchRingSlotsJSON", "touchRingButtonBinding2",
                 "reverseRingDirection", "touchRingActiveSlotIndex2"] {
         expect(values[key] == nil, "\(key) stays unset for a file that predates it")
@@ -72,7 +72,7 @@ private func testOldFileLeavesDialsUnset() {
 
 private func testDeviceSettingsCarrySecondDial() {
     var values: [String: Any] = [:]
-    ConfigurationImporter.decodeDeviceSettings([
+    LegacyConfigurationReader.decodeDeviceSettings([
         "rotaries": exported(twoDials),
         "touchRingButton2Key": ButtonBinding(kind: .ringCycle2).encoded,
         "reverseRingDirection": true,

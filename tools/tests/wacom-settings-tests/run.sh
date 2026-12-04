@@ -17,9 +17,8 @@ swift_test wacom-settings-tests --no-opt --no-check -I "$KIT" -L "$KIT" -lTablet
     "$ROOT/tools/wacom-settings/KeyboardLayout.swift" \
     "$ROOT/tools/wacom-settings/Encoder.swift" \
     "$ROOT/tools/wacom-settings/Writer.swift" \
-    "$ROOT/MockTab/Settings/Serialization/ConfigurationImporter.swift" \
+    "$ROOT/MockTab/Settings/Serialization/LegacyConfigurationReader.swift" \
     "$ROOT/MockTab/Settings/Serialization/ConfigurationText.swift" \
-    "$ROOT/MockTab/Settings/Serialization/ImportPlan.swift" \
     "$ROOT/MockTab/Settings/Serialization/UnknownFieldsCodec.swift" \
     "$ROOT/MockTab/Settings/Model/ButtonBinding.swift" \
     "$ROOT/MockTab/Settings/Model/ControlSlot.swift" \

@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Jay Petronis (Cyzor)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// StubTypes.swift — stand-ins so the real ConfigurationImporter.swift typechecks
+// StubTypes.swift — stand-ins so the real LegacyConfigurationReader.swift typechecks
 // standalone, kept minimal on purpose.
 //
-// This harness only exercises ConfigurationImporter.decodeDeviceSettings and
+// This harness only exercises LegacyConfigurationReader.decodeDeviceSettings and
 // .decodeStoredSettings (plain `static func`s operating on [String: Any]),
 // never .parse(_:registry:) — but Swift compiles a struct's body as one
 // unit, so `parse`'s signature must still typecheck even though these tests
@@ -13,7 +13,7 @@
 // pulling in TabletManager/DeviceInstanceClaims/etc. — the same snowballing
 // dependency graph tools/tests/display-region-tests/TabletSettingsStub.swift
 // hit and stubbed around for InjectionSnapshot) and returns `ImportPlan`
-// (small, dependency-free — compiled here from the real ImportPlan.swift,
+// (small, dependency-free — compiled here from LegacyConfigurationReader.swift,
 // no stub needed). `decodeDisplay` also reads TabletSettings' three sentinel
 // constants.
 //
