@@ -1056,11 +1056,26 @@ final class TabletManager: ObservableObject {
 
         // ── Battery status closure ───────────────────────────────────────────
         // Called when a Bluetooth tablet or the wireless kit reports its battery.
-        // Fires only when the reading changes, not on every report. A nil
-        // percentage while charging means the level is unknown.
+        // Some decoders report it with every report, so this hops to main only
+        // when the reading or the context changes. A nil percentage while
+        // charging means the level is unknown.
         // Called on HIDThread — hop to main.
+        struct BatteryReading: Equatable {
+            let context: ObjectIdentifier
+            let percent: Int?
+            let charging: Bool
+        }
+        let lastBattery = OSAllocatedUnfairLock<BatteryReading?>(initialState: nil)
         let onBattery: @Sendable (Int?, Bool) -> Void = { [weak self, contextHandle] percent, charging in
-            let context = contextHandle.context
+            guard let context = contextHandle.context else { return }
+            let reading = BatteryReading(
+                context: ObjectIdentifier(context), percent: percent, charging: charging)
+            let changed = lastBattery.withLock { last -> Bool in
+                guard last != reading else { return false }
+                last = reading
+                return true
+            }
+            guard changed else { return }
             Task { @MainActor [weak self, weak context] in
             guard let self, let context else { return }
             context.applyBatteryReading(percent: percent, charging: charging)
