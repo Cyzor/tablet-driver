@@ -5,7 +5,7 @@
 import AppKit
 import CoreGraphics
 import os
-import TabletKit
+@_spi(TabletKitInternals) import TabletKit
 
 // The pen hot path: inject(), proximity-exit cleanup, and the Xencelabs
 // barrel-button debounce. State lives on the main class body, HIDThread-confined.

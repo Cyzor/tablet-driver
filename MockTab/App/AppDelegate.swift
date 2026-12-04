@@ -5,7 +5,7 @@
 import AppKit
 import IOKit.hid
 import os
-import TabletKit
+@_spi(TabletKitInternals) import TabletKit
 
 @main
 @MainActor
