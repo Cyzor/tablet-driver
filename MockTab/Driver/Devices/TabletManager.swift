@@ -782,6 +782,7 @@ final class TabletManager: ObservableObject {
         // ── Tool-enter closure (IntuosV2 only) ──────────────────────────────
         // Called on HIDThread — hop to main before touching @Published properties.
         let onToolEnter: @Sendable (ToolIdentity) -> Void = { [weak self, contextHandle] identity in
+            ThreadContract.expectPenThread()
             let context = contextHandle.context
             // Set synchronously: pen points inject inline on this thread, so
             // the main-actor Task below loses the race by ~6 ms.
@@ -883,6 +884,7 @@ final class TabletManager: ObservableObject {
         // in case the switch never comes.
         let awaitingSwitch = OSAllocatedUnfairLock<[TabletPoint]>(initialState: [])
         let onTablet: @Sendable (TabletPoint) -> Void = { [weak self, contextHandle] point in
+            ThreadContract.expectPenThread()
             guard let context = contextHandle.context else { return }
             let injector = context.injector
 
@@ -1055,6 +1057,7 @@ final class TabletManager: ObservableObject {
         // and posts CGEvents — both thread-safe). UI state mutations hop to main.
         let padUI = PadUISentState()
         let onAux: @Sendable (PadState) -> Void = { [contextHandle] aux in
+            ThreadContract.expectPenThread()
             guard let context = contextHandle.context else { return }
             context.injector.injectAux(pad: aux, settings: context.settings)
             // HID-thread gate: hop only when the keys or the touch flags
@@ -1084,6 +1087,7 @@ final class TabletManager: ObservableObject {
         }
         let lastBattery = OSAllocatedUnfairLock<BatteryReading?>(initialState: nil)
         let onBattery: @Sendable (Int?, Bool) -> Void = { [weak self, contextHandle] percent, charging in
+            ThreadContract.expectPenThread()
             guard let context = contextHandle.context else { return }
             let reading = BatteryReading(
                 context: ObjectIdentifier(context), percent: percent, charging: charging)
@@ -1102,6 +1106,7 @@ final class TabletManager: ObservableObject {
 
         // Called on HIDThread when a wireless kit's tablet links or sleeps.
         let onWirelessLink: @Sendable (Bool) -> Void = { [contextHandle] linked in
+            ThreadContract.expectPenThread()
             let context = contextHandle.context
             Task { @MainActor [weak context] in context?.wirelessLinked = linked }
         }
@@ -1112,6 +1117,7 @@ final class TabletManager: ObservableObject {
         // fire at the current screen cursor position without a position remap.
         // Called on HIDThread; injectMouseButtons runs inline.
         let onMouseButton: @Sendable (UInt8) -> Void = { [contextHandle] mask in
+            ThreadContract.expectPenThread()
             guard let context = contextHandle.context else { return }
             context.injector.injectMouseButtons(mask: mask, settings: context.settings)
         }
@@ -1123,6 +1129,7 @@ final class TabletManager: ObservableObject {
         // Written on HIDThread, read by the main-actor watch below.
         let dialActivity = OSAllocatedUnfairLock(initialState: (lastStep: [0.0, 0.0], lit: [false, false]))
         let onWheel: @Sendable (Int, Int) -> Void = { [weak self, contextHandle] index, delta in
+            ThreadContract.expectPenThread()
             guard let context = contextHandle.context else { return }
             context.injector.injectWheel(index: index, delta: delta, settings: context.settings)
             // Same gate as onAux: no hop while no pane is watching. Only the
@@ -1176,6 +1183,7 @@ final class TabletManager: ObservableObject {
             }
 
         let onTouch: @Sendable ([TouchContact]) -> Void = { [weak self, contextHandle] contacts in
+            ThreadContract.expectPenThread()
             // Erratic-touch diagnostics: a same-id jump far larger than a
             // finger can move in one ~10ms report period, a contact that
             // flickers away again within a couple of frames, or a contact
