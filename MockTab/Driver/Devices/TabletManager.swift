@@ -878,6 +878,10 @@ final class TabletManager: ObservableObject {
         // device) and per-report UI updates still hop to main. Throughput-critical
         // CGEvent posting never waits on either.
         let uiThrottle = UIUpdateThrottle()
+        // Reports from a pen entering range on a tablet that isn't active,
+        // kept until main makes it active, then injected in order. Capped
+        // in case the switch never comes.
+        let awaitingSwitch = OSAllocatedUnfairLock<[TabletPoint]>(initialState: [])
         let onTablet: @Sendable (TabletPoint) -> Void = { [weak self, contextHandle] point in
             guard let context = contextHandle.context else { return }
             let injector = context.injector
@@ -888,6 +892,11 @@ final class TabletManager: ObservableObject {
             // at its tail, so reading after would always equal point.inProximity.
             let wasInProximity = injector.lastProximity
             if isActive {
+                // Reports held for the switch go first, if the switch's own
+                // injection hasn't run yet.
+                for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
+                    injector.inject(point: held, settings: context.settings)
+                }
                 injector.inject(point: point, settings: context.settings)
             }
 
@@ -908,10 +917,18 @@ final class TabletManager: ObservableObject {
                     || uiDue  // UI update
                     || self?.calibrationActive == true  // calibration sample
             } else {
+                // Held until the switch. An exit joins them, so the pen
+                // that enters through them also leaves.
+                let held = awaitingSwitch.withLock { a -> Bool in
+                    guard point.inProximity || !a.isEmpty else { return false }
+                    if a.count == 512 { a.removeFirst() }
+                    a.append(point)
+                    return true
+                }
                 // A device that isn't driving the cursor still owes apps the
                 // exit for a pen it brought into range. Here, not on main:
                 // the injector's state belongs to this thread.
-                if !point.inProximity && injector.lastProximity {
+                if !held && !point.inProximity && injector.lastProximity {
                     injector.inject(point: point, settings: context.settings)
                 }
                 needsHop = point.inProximity  // proximity-enter → context switch
@@ -946,10 +963,10 @@ final class TabletManager: ObservableObject {
                             eraser: false, inProximity: false, hoverDistance: 0)
                         outgoingInjector.inject(point: exitPoint, settings: outgoingSettings)
                     }
-                    // The report that asked for the switch, unless a newer one
-                    // already arrived through the fast path.
-                    if !injector.lastProximity {
-                        injector.inject(point: point, settings: settings)
+                    // The reports that arrived before the switch, unless the
+                    // fast path already injected them.
+                    for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
+                        injector.inject(point: held, settings: settings)
                     }
                 }
             }
