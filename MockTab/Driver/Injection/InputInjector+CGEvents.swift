@@ -95,6 +95,7 @@ extension InputInjector {
             e.type = .flagsChanged
             e.setIntegerValueField(.keyboardEventKeycode, value: Int64(keyCode))
             e.flags = reconcileFlags
+            PostedEventLog.note(e)
             e.post(tap: .cghidEventTap)
         }
     }
@@ -119,6 +120,7 @@ extension InputInjector {
             e.type = .flagsChanged
             e.setIntegerValueField(.keyboardEventKeycode, value: Int64(keyCode))
             e.flags = releaseFlags
+            PostedEventLog.note(e)
             e.post(tap: .cghidEventTap)
         }
     }
@@ -152,6 +154,7 @@ extension InputInjector {
             e.type = .flagsChanged
             e.setIntegerValueField(.keyboardEventKeycode, value: Int64(keyCode))
             e.flags = releaseFlags
+            PostedEventLog.note(e)
             e.post(tap: .cghidEventTap)
         }
 
@@ -188,6 +191,7 @@ extension InputInjector {
             guard let e = CGEvent(keyboardEventSource: sessionSource, virtualKey: key, keyDown: false)
             else { continue }
             e.flags = currentEventFlags
+            PostedEventLog.note(e)
             e.post(tap: .cghidEventTap)
         }
     }
@@ -261,6 +265,7 @@ extension InputInjector {
         }
         let postStart = mach_absolute_time()
         let signpost = PipelineSignposts.begin("Post")
+        PostedEventLog.note(event)
         event.post(tap: .cghidEventTap)
         PipelineSignposts.end("Post", signpost)
         let postMs =

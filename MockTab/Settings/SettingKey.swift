@@ -309,6 +309,7 @@ extension SettingKey {
         SettingKey("debugFallbackProductID", .appWide, .int),
         SettingKey("debugGenericFallback", .appWide, .bool),
         SettingKey("debugXencelabsAsUGEE", .appWide, .bool),
+        SettingKey("debugPostedEventLog", .appWide, .string),
     ]
 
     private static let registry: [SettingKey] = [
