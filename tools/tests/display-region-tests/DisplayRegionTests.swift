@@ -199,6 +199,69 @@ enum DisplayRegionTestRunner {
                     1280 - inset, 1e-9, "span: the wider band follows each display's own bottom")
     }
 
+    /// Relative mode stops inside the desktop's outer edges, keeps to each
+    /// display, and lets slow motion leave an edge.
+    static func testRelativeStepStaysOnDisplays() {
+        let inset = DisplayMapper.edgePinInset
+        func step(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat, _ displays: [CGRect],
+                  dock: DisplayMapper.DockEdge? = nil) -> (carried: CGPoint, posted: CGPoint) {
+            DisplayMapper.relativeStep(from: CGPoint(x: x, y: y), dx: dx, dy: dy, displays: displays, dockEdge: dock)
+        }
+
+        // One odd-sized display: the far edges are past the last column and
+        // row, so a push past them posts just inside.
+        let single = [CGRect(x: 0, y: 0, width: 1913, height: 935)]
+        let right = step(1900, 500, 50, 0, single)
+        expectClose(right.carried.x, 1913, 1e-9, "push right: carried stops at the edge")
+        expectClose(right.posted.x, 1913 - inset, 1e-9, "push right: posted inside the last column")
+        expect(single[0].contains(right.posted), "push right: posted point is on the display")
+        let corner = step(1910, 930, 40, 40, single)
+        expect(single[0].contains(corner.posted), "push into the corner: posted point is on the display")
+        expectClose(step(10, 10, -40, -40, single).posted.x, inset, 1e-9, "push left: posted inside")
+        // Rounding alone reaches the far edge from half a point inside.
+        expect(single[0].contains(step(1912.4, 500, 0.2, 0, single).posted), "rounded onto the edge: pinned back inside")
+
+        // Away from an edge one point per report: the carried position isn't
+        // pinned, so it leaves the band; only the posted point snaps.
+        var p = right.carried
+        for _ in 0..<3 { p = step(p.x, p.y, -1, 0, single).carried }
+        expectClose(p.x, 1910, 1e-9, "slow move off the edge isn't held back")
+        expectClose(step(p.x, p.y, 0, 0, single).posted.x, 1910, 1e-9, "out of the band: posted unpinned")
+        // A hidden Dock's wider band is for the posted point only.
+        var q = CGPoint(x: 900, y: 935)
+        for _ in 0..<12 { q = step(q.x, q.y, 0, -1, single, dock: .bottom).carried }
+        expectClose(q.y, 923, 1e-9, "hidden Dock: slow move up isn't held at the edge")
+
+        // Touch posts unrounded: a slow stroke off the edge snaps only while
+        // inside the band, then posts its own fraction.
+        func touch(_ p: CGPoint, _ dx: CGFloat, _ dy: CGFloat, dock: DisplayMapper.DockEdge? = nil)
+            -> (carried: CGPoint, posted: CGPoint) {
+            DisplayMapper.relativeStep(from: p, dx: dx, dy: dy, displays: single, dockEdge: dock, rounded: false)
+        }
+        var t = touch(CGPoint(x: 1900, y: 500), 50, 0)
+        expectClose(t.posted.x, 1913 - inset, 1e-9, "touch push right: posted inside the last column")
+        t = touch(t.carried, -0.8, 0)
+        expectClose(t.posted.x, 1913 - inset, 1e-9, "touch slow off the edge: still in the band, pinned")
+        for _ in 0..<3 { t = touch(t.carried, -0.8, 0) }
+        expectClose(t.carried.x, 1909.8, 1e-9, "touch slow off the edge: every report counts")
+        expectClose(t.posted.x, 1909.8, 1e-9, "touch out of the band: posted unrounded")
+        var u = touch(CGPoint(x: 900, y: 900), 0, 60, dock: .bottom)
+        for _ in 0..<15 { u = touch(u.carried, 0, -0.8, dock: .bottom) }
+        expectClose(u.posted.y, 923, 1e-9, "touch, hidden Dock: slow move up leaves the wider band")
+
+        // Two displays, the right one shorter: below it is a gap of the
+        // union, which the cursor never enters.
+        let left = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let short = CGRect(x: 1920, y: 0, width: 1512, height: 982)
+        let span = [left, short]
+        let down = step(2500, 970, 0, 50, span)
+        expectClose(down.carried.y, 982, 1e-9, "gap below: carried stops at the shorter display's bottom")
+        expectClose(down.posted.y, 982 - inset, 1e-9, "gap below: posted inside that bottom")
+        let across = step(1915, 500, 10, 0, span)
+        expect(across.posted == CGPoint(x: 1925, y: 500), "shared edge: crossing is free")
+        expect(step(1000, 1070, 0, 30, span).posted.y < 1080, "left display keeps its own, lower bottom")
+    }
+
     /// A recorded UUID outranks list position; without one, the index decides.
     static func testSpecificDisplayResolution() {
         let main = CGMainDisplayID()
@@ -253,6 +316,7 @@ enum DisplayRegionTestRunner {
         testTouchAspectFollowsCrop()
         testTiltTurnsWithPosition()
         testEdgePinningFollowsEachDisplay()
+        testRelativeStepStaysOnDisplays()
         testSpecificDisplayResolution()
 
         finish()

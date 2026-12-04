@@ -570,17 +570,14 @@ extension InputInjector {
     /// of the screen edge (issue #13). `DisplayMapper.ownedRelativePosition`
     /// does the same for pen relative mode. The first move of a sequence seeds
     /// it from the OS, and anything else that moves the cursor clears it: a
-    /// sequence end, pen priority, an absolute warp, or a tap. Pinning here as
-    /// well keeps the owned copy from running off-screen and needing to catch
-    /// up on reversal.
+    /// sequence end, pen priority, an absolute warp, or a tap. The owned copy
+    /// stays on a display but isn't pinned, so a slow stroke can leave an
+    /// edge; only the posted point is pinned.
     private func postTouchPointerMove(dx: Double, dy: Double) {
         let base = touchOwnedPointerPosition ?? currentCursorPosition()
-        var target = CGPoint(x: base.x + dx, y: base.y + dy)
-        if let snap = injectionSnapshot {
-            target = pinTouchPoint(target, snapshot: snap)
-        }
-        touchOwnedPointerPosition = target
-        postTouchPointerWarp(to: target)
+        let step = displayMapper.touchRelativeStep(from: base, dx: dx, dy: dy)
+        touchOwnedPointerPosition = step.carried
+        postTouchPointerWarp(to: step.posted)
     }
 
     /// Both touch pointer intents end here. `.pointerMove` (relative) resolves

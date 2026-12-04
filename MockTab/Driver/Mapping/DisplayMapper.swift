@@ -16,10 +16,7 @@ private let displayMapperLog = Logger(subsystem: "com.cyzor.mocktab", category: 
 ///
 /// `InputInjector` holds this as a `var` field and calls its mutating methods
 /// inline on the hot path, exactly as it called its own private methods
-/// before the extraction. The caching/threading contract is unchanged: all
-/// reads/writes happen on HIDThread except `recomputeVirtualScreenBounds()`,
-/// which the caller must invoke on main (NSScreen is AppKit-only) — same
-/// requirement `InputInjector` had before this was a separate type.
+/// before the extraction. All reads and writes happen on HIDThread.
 struct DisplayMapper {
 
     /// Insets an active-area crop rect (in raw device units) so its visual
@@ -80,8 +77,8 @@ struct DisplayMapper {
     private var cachedMemberRects: [CGRect] = []
     /// Hidden Dock's edge, re-read every `dockEdgeRefreshInterval`.
     private var cachedDockEdge: DockEdge?
-    /// Every active display, for relative touch, which roams the whole
-    /// desktop. Cleared with the display cache.
+    /// Every active display, for relative touch and pen, which roam the
+    /// whole desktop. Cleared with the display cache.
     private var cachedDesktopRects: [CGRect]?
     private var dockEdgeCheckedAt: TimeInterval = -.infinity
     private var cachedCalibration: CalibrationEntry?
@@ -102,12 +99,6 @@ struct DisplayMapper {
     /// badly distort the mapped area.
     private var cachedPhysicalAspect: Double?
     private var cachedAspectSpecPID: Int = -1
-
-    /// Union of all NSScreen frames in CG (top-left origin) coordinates, used by
-    /// relative-mode mapping. NSScreen is AppKit and main-thread-only; reading it
-    /// inside `resolveRelativePoint` would block moving inject() off the main actor.
-    /// Recomputed on main when displays change (didChangeScreenParametersNotification).
-    private var cachedVirtualScreenBounds: CGRect = .zero
 
     /// Last pen position (oriented raw units) while in relative mode.
     /// Cleared at proximity exit so the first report after hover-entry doesn't
@@ -171,21 +162,6 @@ struct DisplayMapper {
         lastRelativeNorm = nil
         ownedRelativePosition = nil
         relativeBallistics.reset()
-    }
-
-    /// Recomputes `cachedVirtualScreenBounds` from `NSScreen.screens`.
-    /// Must be called on main.
-    mutating func recomputeVirtualScreenBounds() {
-        let primaryH = CGFloat(CGDisplayPixelsHigh(CGMainDisplayID()))
-        let union: CGRect = NSScreen.screens.reduce(CGRect.null) { acc, screen in
-            // Convert AppKit frame (bottom-left origin) → CG frame (top-left origin).
-            let f = screen.frame
-            let cgRect = CGRect(
-                x: f.minX, y: primaryH - f.maxY,
-                width: f.width, height: f.height)
-            return acc.union(cgRect)
-        }
-        cachedVirtualScreenBounds = union
     }
 
     // MARK: - Orientation
@@ -281,21 +257,13 @@ struct DisplayMapper {
     /// display region, proportional mapping), so relative mode keeps the same
     /// proportions, the way touch does. `RelativeBallistics` then speeds up
     /// quick sweeps and holds a resting pen still. Sub-point remainders are
-    /// carried across reports. The cursor is clamped to the virtual-screen union
-    /// so it can reach any display.
+    /// carried across reports. The cursor roams every display and stops a
+    /// fraction of a point inside the desktop's outer edges, as in absolute
+    /// mode.
     mutating func resolveRelativePoint(
         _ point: TabletPoint, snapshot: InjectionSnapshot, currentCursorPosition: CGPoint,
         deviceProductID: Int
     ) -> CGPoint {
-        let virtualBounds = cachedVirtualScreenBounds
-        let screen =
-            virtualBounds.isEmpty
-            ? CGRect(
-                x: 0, y: 0,
-                width: CGFloat(CGDisplayPixelsWide(CGMainDisplayID())),
-                height: CGFloat(CGDisplayPixelsHigh(CGMainDisplayID())))
-            : virtualBounds
-
         let orientation = snapshot.tabletOrientation
         let (ox, oy, effMaxX, effMaxY) = Self.orient(
             x: Double(point.x), y: Double(point.y),
@@ -347,11 +315,40 @@ struct DisplayMapper {
         // slow motion still registers instead of rounding away to nothing;
         // only the returned point is rounded.
         let base = ownedRelativePosition ?? currentCursorPosition
-        let next = CGPoint(
-            x: Swift.min(Swift.max(base.x + dx, screen.minX), screen.maxX),
-            y: Swift.min(Swift.max(base.y + dy, screen.minY), screen.maxY))
-        ownedRelativePosition = next
-        return CGPoint(x: next.x.rounded(), y: next.y.rounded())
+        let dockEdge = refreshDockEdge()
+        let step = Self.relativeStep(
+            from: base, dx: dx, dy: dy, displays: desktopRects(), dockEdge: dockEdge)
+        ownedRelativePosition = step.carried
+        return step.posted
+    }
+
+    /// One relative move from `base`. `carried` stays on the display it
+    /// lands on, or the nearest across a gap, unpinned, so slow motion can
+    /// leave an edge. `posted` is pinned inside outer edges, after rounding
+    /// when `rounded`: a display's far edge lies past its last column, where
+    /// clicks hit no window.
+    static func relativeStep(
+        from base: CGPoint, dx: CGFloat, dy: CGFloat, displays: [CGRect], dockEdge: DockEdge?,
+        rounded: Bool = true
+    ) -> (carried: CGPoint, posted: CGPoint) {
+        let moved = CGPoint(x: base.x + dx, y: base.y + dy)
+        func post(_ p: CGPoint) -> CGPoint { rounded ? CGPoint(x: p.x.rounded(), y: p.y.rounded()) : p }
+        guard let union = displays.first.map({ displays.dropFirst().reduce($0) { $0.union($1) } }),
+              let screen = display(for: moved, among: displays)
+        else { return (moved, post(moved)) }
+        let carried = clamp(moved, to: screen)
+        let posted = pinNearEdges(post(carried), in: union, members: displays, dockEdge: dockEdge)
+        return (carried, posted)
+    }
+
+    /// One relative touch move across every display. Unrounded: touch posts
+    /// sub-point positions.
+    mutating func touchRelativeStep(
+        from base: CGPoint, dx: CGFloat, dy: CGFloat
+    ) -> (carried: CGPoint, posted: CGPoint) {
+        let dockEdge = refreshDockEdge()
+        return Self.relativeStep(
+            from: base, dx: dx, dy: dy, displays: desktopRects(), dockEdge: dockEdge, rounded: false)
     }
 
     /// Physical active-area size (mm) for the given device, cached per
@@ -632,17 +629,20 @@ struct DisplayMapper {
     /// `pinNearEdges` across every display rather than the pen's mapping.
     mutating func pinNearDesktopEdges(_ p: CGPoint) -> CGPoint {
         _ = refreshDockEdge()
-        let rects = cachedDesktopRects ?? {
-            var count: UInt32 = 0
-            CGGetActiveDisplayList(0, nil, &count)
-            var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-            CGGetActiveDisplayList(count, &ids, &count)
-            let rects = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
-            cachedDesktopRects = rects
-            return rects
-        }()
+        let rects = desktopRects()
         guard let union = rects.first.map({ rects.dropFirst().reduce($0) { $0.union($1) } }) else { return p }
         return Self.pinNearEdges(p, in: union, members: rects, dockEdge: cachedDockEdge)
+    }
+
+    private mutating func desktopRects() -> [CGRect] {
+        if let cachedDesktopRects { return cachedDesktopRects }
+        var count: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &count)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        CGGetActiveDisplayList(count, &ids, &count)
+        let rects = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+        cachedDesktopRects = rects
+        return rects
     }
 
     private mutating func refreshDockEdge() -> DockEdge? {
@@ -658,20 +658,27 @@ struct DisplayMapper {
         _ p: CGPoint, in bounds: CGRect, members: [CGRect], dockEdge: DockEdge? = nil
     ) -> CGPoint {
         guard members.count > 1 else { return pin(p, in: bounds, dockEdge: dockEdge) { _ in true } }
+        guard let screen = display(for: p, among: members) else { return p }
+        return pin(clamp(p, to: screen), in: screen, dockEdge: dockEdge) { beyond in
+            !members.contains { $0.contains(beyond) }
+        }
+    }
+
+    /// The display under `p`. In a gap of the union, the one straight above
+    /// or below (the tablet's bottom row under a shorter display belongs to
+    /// it), then one level with the point, then the nearest.
+    static func display(for p: CGPoint, among displays: [CGRect]) -> CGRect? {
         func distance(_ r: CGRect) -> CGFloat {
             hypot(Swift.max(r.minX - p.x, 0, p.x - r.maxX), Swift.max(r.minY - p.y, 0, p.y - r.maxY))
         }
-        // In a gap of the union, prefer the display straight above or below
-        // (the tablet's bottom row under a shorter display belongs to it),
-        // then one level with the point, then the nearest.
-        let column = members.filter { p.x >= $0.minX && p.x <= $0.maxX }
-        let row = members.filter { p.y >= $0.minY && p.y <= $0.maxY }
-        let pool = !column.isEmpty ? column : (!row.isEmpty ? row : members)
-        guard let screen = pool.min(by: { distance($0) < distance($1) }) else { return p }
-        let clamped = CGPoint(
-            x: Swift.min(Swift.max(p.x, screen.minX), screen.maxX),
-            y: Swift.min(Swift.max(p.y, screen.minY), screen.maxY))
-        return pin(clamped, in: screen, dockEdge: dockEdge) { beyond in !members.contains { $0.contains(beyond) } }
+        let column = displays.filter { p.x >= $0.minX && p.x <= $0.maxX }
+        let row = displays.filter { p.y >= $0.minY && p.y <= $0.maxY }
+        let pool = !column.isEmpty ? column : (!row.isEmpty ? row : displays)
+        return pool.min(by: { distance($0) < distance($1) })
+    }
+
+    private static func clamp(_ p: CGPoint, to r: CGRect) -> CGPoint {
+        CGPoint(x: Swift.min(Swift.max(p.x, r.minX), r.maxX), y: Swift.min(Swift.max(p.y, r.minY), r.maxY))
     }
 
     /// `isOuter` gets a point just past the candidate edge and says whether

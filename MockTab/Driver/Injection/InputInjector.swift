@@ -260,16 +260,12 @@ final class InputInjector: @unchecked Sendable {
             self.dialStepsPerRevolution = Self.xencelabsDialStepsPerRevolution
         }
         Self.liveInjectorsLock.withLock { $0.table.add(self) }
-        recomputeVirtualScreenBounds()
         displayObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
-            // Recompute the virtual-screen union on main (NSScreen is AppKit-only),
-            // then push display-cache invalidation onto HIDThread where the cached
-            // fields are read by inject().
+            // Invalidate on HIDThread, where inject() reads the display caches.
             guard let self else { return }
-            MainActor.assumeIsolated { self.recomputeVirtualScreenBounds() }
             HIDThread.shared.perform {
                 self.displayMapper.invalidateDisplayCache()
                 self.touchPanelNeedsResolve = true
@@ -967,8 +963,7 @@ final class InputInjector: @unchecked Sendable {
     // MARK: - Display mapping
 
     /// Display selection, orientation, calibration, and relative mapping; see
-    /// DisplayMapper.swift. HIDThread, except `recomputeVirtualScreenBounds()`
-    /// on main.
+    /// DisplayMapper.swift. HIDThread only.
     var displayMapper = DisplayMapper()
 
     /// Cached touch coordinate maximums, invalidated when `deviceProductID`
@@ -1252,12 +1247,5 @@ final class InputInjector: @unchecked Sendable {
             self?.displayMapper.invalidateCalibrationCache()
         }
         CFRunLoopWakeUp(HIDThread.shared.runLoop)
-    }
-
-    /// Recomputes the virtual-screen union from `NSScreen.screens`. Main only;
-    /// `init` and the screen-parameters observer call it.
-    @MainActor
-    private func recomputeVirtualScreenBounds() {
-        displayMapper.recomputeVirtualScreenBounds()
     }
 }
