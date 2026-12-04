@@ -5,24 +5,6 @@
 import AppKit
 import TabletKit
 
-/// A configuration file read and matched to this Mac's tablets, waiting for
-/// the sheet's go-ahead. Nothing is written before then.
-struct PreparedImport: Identifiable {
-    let id = UUID()
-    let file: ConfigurationArchive.File
-    var rows: [ConfigurationArchive.Row]
-    /// The file's date in the user's medium format, added to a recreated profile's name.
-    let dateLabel: String
-    /// When the file was saved, in the user's long format with the time,
-    /// for the sheet. Nil when the file doesn't say.
-    let dateText: String?
-    /// Prefixes of the tablets connected now, so the result line can say
-    /// when a checked one isn't.
-    let connected: Set<String>
-
-    var older: Bool { file.partial }
-}
-
 /// The app side of the configuration file: export, import with a safety
 /// copy first, and one Undo step. Files written before format 3 import
 /// through the same path, as files that hold only some settings.
@@ -174,42 +156,19 @@ enum ConfigurationImport {
     /// registers one Undo step that also redoes. Returns the result line.
     static func apply(_ prepared: PreparedImport, manager: TabletManager,
                       register: @escaping (String, @escaping () -> Void) -> Void) throws -> String {
-        let rows = prepared.rows.filter(\.selected)
-        guard !rows.isEmpty else { return "" }
-        let current = settings
-        var w = ConfigurationArchive.writes(prepared.file, rows: prepared.rows, domain: current,
-                                            dateLabel: prepared.dateLabel)
-        // For captures; written with the import, so Undo takes it back too.
-        let stamp: [String: Any] = ["date": Date(), "format": prepared.older ? "older" : "current"]
-        for row in rows { w.sets[row.prefix + lastImportKey] = stamp }
+        guard let change = ImportChange(prepared, domain: settings, now: Date()) else { return "" }
         guard SettingsBackup.backUpBefore("import", domain: domain) else {
             throw Failure(errorDescription: String(
                 localized: "Nothing was imported: MockTab couldn't first save a copy of the current settings. Check that your disk has free space, then try again.",
                 comment: "Import error: the safety copy of the settings couldn't be written"))
         }
-        let keys = w.touched
-        let before = ConfigurationArchive.snapshot(keys, domain: current)
         let ud = UserDefaults.standard
-        for k in w.removes { ud.removeObject(forKey: k) }
-        for (k, v) in w.sets { ud.set(v, forKey: k) }
-        let after = ConfigurationArchive.snapshot(keys, domain: settings)
+        change.write(set: { ud.set($1, forKey: $0) }, remove: ud.removeObject(forKey:))
+        let after = ConfigurationArchive.snapshot(change.keys, domain: settings)
         reload(manager)
-        registerToggle(to: before, from: after, keys: keys, manager: manager, register: register)
-
-        var line = prepared.older
-            ? String(localized: "Imported the settings this older file holds.",
-                     comment: "Result line after importing a configuration file written before format 3")
-            : String(localized: "Imported.",
-                     comment: "Result line after importing a configuration file")
-        if rows.contains(where: { !prepared.connected.contains($0.prefix) }) {
-            line += " " + String(localized: "A tablet that isn't connected gets its settings when it connects.",
-                                 comment: "Added to the import result line when a checked tablet isn't connected")
-        }
-        return line
+        registerToggle(to: change.before, from: after, keys: change.keys, manager: manager, register: register)
+        return ImportChange.resultLine(prepared)
     }
-
-    /// Per tablet: when it last took settings from a file, and the file's format.
-    static let lastImportKey = "_lastImport"
 
     static var actionName: String {
         String(localized: "Import Configuration", comment: "Undo action name for importing a configuration file")
@@ -220,9 +179,8 @@ enum ConfigurationImport {
                                        register: @escaping (String, @escaping () -> Void) -> Void) {
         register(actionName) {
             let ud = UserDefaults.standard
-            for k in keys {
-                if let v = target[k] { ud.set(v, forKey: k) } else { ud.removeObject(forKey: k) }
-            }
+            ImportChange.restore(target, keys: keys, set: { ud.set($1, forKey: $0) },
+                                 remove: ud.removeObject(forKey:))
             reload(manager)
             registerToggle(to: other, from: target, keys: keys, manager: manager, register: register)
         }

@@ -362,7 +362,7 @@ final class CaptureSessionCoordinator: ObservableObject {
             ud.data(forKey: listPrefix + "_appOverrides")
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [Any] }?.count ?? 0
         }
-        let stamp = ud.dictionary(forKey: prefix + ConfigurationImport.lastImportKey)
+        let stamp = ud.dictionary(forKey: prefix + ImportChange.lastImportKey)
         return CaptureSettingsIdentity(
             usbSerialReported: row.map { !($0.usbSerial ?? "").isEmpty },
             sharedNamespace: !prefix.contains("#"),
