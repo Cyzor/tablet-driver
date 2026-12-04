@@ -278,10 +278,11 @@ enum ControlTarget: Hashable {
 /// Layouts libwacom doesn't carry, in the generated table's formats. Their
 /// product IDs stay clear of Wacom's; the figure tests check it.
 enum TabletLayoutExtras {
-    /// Xencelabs Pen Display 24: three round buttons in a row toward the
-    /// right end of the top bezel, placed from the product's photos.
-    static let packed = "520D: k3oT0 800-898"
-    static let identity = "520D: k ABC"
+    /// Xencelabs Pen Display 24, under both its product IDs: three round
+    /// buttons in a row toward the right end of the top bezel, placed from
+    /// the product's photos.
+    static let packed = "520D 520A: k3oT0 800-898"
+    static let identity = "520D 520A: k ABC"
 
     /// Parts libwacom leaves out of a layout it has, whose keys drive the
     /// bezel buttons left to right: the Cintiq 24HD's three display buttons on the top bezel, toward the
