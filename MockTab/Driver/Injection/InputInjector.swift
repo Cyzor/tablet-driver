@@ -146,7 +146,12 @@ final class InputInjector: @unchecked Sendable {
     /// `ToolIdentity.isEraser` when the tool code changes, which covers a flip
     /// without a proximity gap. Proximity entry refreshes it from `point.eraser`,
     /// and proximity exit clears it.
-    var activeToolIsEraser: Bool = false
+    var activeToolIsEraser: Bool = false {
+        didSet { _eraserForMain.withLock { $0 = activeToolIsEraser } }
+    }
+    /// `activeToolIsEraser` for main, which the Scratchpad reads on each stroke.
+    private let _eraserForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
+    var eraserForMain: Bool { _eraserForMain.withLock { $0 } }
     /// Serial number of the active tool, or 0 if unavailable. Proximity events
     /// carry it so apps key per-tool brush memory on the right identity.
     var activeToolSerial: UInt32 = 0
