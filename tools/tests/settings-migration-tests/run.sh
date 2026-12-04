@@ -15,6 +15,8 @@ swift_test settings-migration-tests \
     "$ROOT/MockTab/Settings/LegacySettingsRules.swift" \
     "$ROOT/MockTab/Settings/SettingsRules.swift" \
     "$ROOT/MockTab/Settings/SettingsMigration.swift" \
+    "$ROOT/MockTab/Settings/Serialization/SettingsBackup.swift" \
+    "$ROOT/MockTab/App/DateStamp.swift" \
     "$TESTS/settings-store-tests/oracle.swift" \
     "$DIR/main.swift"
 "$TEST_BIN" "$@"

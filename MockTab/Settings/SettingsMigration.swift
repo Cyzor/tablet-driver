@@ -15,6 +15,12 @@ import Foundation
 /// Layout 3 measures Double-Click Distance in pen travel. Each layer's value
 /// in screen points carries into `doubleClickTravel` beside it, and the old
 /// value stays for older builds.
+///
+/// A build without layouts can still run on a migrated domain and change it
+/// by the legacy rules, leaving the marker as it was. When the build that ran
+/// last was one, migration runs again from the legacy layout, so settings
+/// read as that build showed them. A legacy domain reads as such a build
+/// reads it, without the settings only layouts write.
 enum SettingsMigration {
     static let layoutKey = "_settingsLayout"
     static let currentLayout = 3
@@ -22,6 +28,16 @@ enum SettingsMigration {
     /// Retired settings a later layout carries into a new key, so the move
     /// to layout 2 keeps them like current ones.
     static let carriedForward: Set<String> = [SettingKey.doubleClickDistance.name]
+
+    /// Settings only builds with layouts write. A legacy build never reads
+    /// them, so after one runs they no longer say what the user saw.
+    static let layoutOnlySettings: Set<String> = [SettingKey.doubleClickTravel.name]
+
+    /// The earliest build stamp of code that knows layouts. Snapshot
+    /// 20261201T0129Z was the last build published without them, and they
+    /// arrived 12-02. A doubtful build counts as knowing them, since
+    /// migrating again after one could undo its changes.
+    static let firstLayoutStamp = "20261201T0200Z"
 
     struct Report: Equatable {
         /// What migration did, by kind, for the log.
@@ -36,29 +52,86 @@ enum SettingsMigration {
         ((domain[layoutKey] as? Int) ?? 0) < currentLayout
     }
 
-    /// Migrates the settings in `defaults` in place when they predate the
-    /// current layout, after `backUp` saves a copy. Runs before anything
-    /// reads settings. A failed copy is logged and migration goes ahead,
-    /// since this build reads only the current layout. Returns nil when
-    /// nothing needed migrating.
+    /// Whether `build`, a version label such as "0.6.2" or
+    /// "0.6.2-snapshot-20261203T1459Z", reads settings by the legacy rules:
+    /// every release through 0.6.2, and snapshots stamped before layouts. An
+    /// unreadable label doesn't count.
+    static func predatesLayouts(_ build: String) -> Bool {
+        let parts = build.components(separatedBy: "-snapshot-")
+        let numbers = parts[0].split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        guard parts.count <= 2, numbers.count == 3, !numbers.contains(nil) else { return false }
+        let version = numbers.compactMap { $0 }
+        if version.lexicographicallyPrecedes([0, 6, 2]) { return true }
+        return version == [0, 6, 2] && (parts.count == 1 || parts[1] < firstLayoutStamp)
+    }
+
+    /// `domain` as a legacy build reads it: no layout marker, and none of the
+    /// settings only builds with layouts write.
+    static func legacyView(of domain: [String: Any]) -> [String: Any] {
+        domain.filter { key, _ in
+            guard key != layoutKey else { return false }
+            guard key.hasPrefix("device-0x"), let name = key.split(separator: ".").last else { return true }
+            return !layoutOnlySettings.contains(String(name))
+        }
+    }
+
+    /// Removes the layout marker when the build that ran last predates
+    /// layouts, so migration starts again from the legacy layout. Runs first
+    /// at launch: once the build copy records this build, only the missing
+    /// marker says a legacy build ran, and it outlasts a crash. Returns
+    /// whether it removed the marker.
+    static func unmarkIfLegacyBuildRan(domain name: String, defaults: UserDefaults = .standard) -> Bool {
+        let domain = defaults.persistentDomain(forName: name) ?? [:]
+        guard (domain[layoutKey] as? Int ?? 0) >= 2,
+              let previous = domain[SettingsBackup.lastBuildKey] as? String, predatesLayouts(previous)
+        else { return false }
+        defaults.removeObject(forKey: layoutKey)
+        return true
+    }
+
+    /// Migrates the settings in `defaults` in place, after `backUp` saves a
+    /// copy, when they predate the current layout. Runs before anything reads
+    /// settings. A failed copy is logged and migration goes ahead, since this
+    /// build reads only the current layout. Also records `build` as the last
+    /// one launched, so after a failed build copy the next launch can't take
+    /// the domain for one a legacy build left. Returns nil when nothing
+    /// needed migrating.
     static func migrateIfNeeded(
-        domain name: String, defaults: UserDefaults = .standard, backUp: () -> Bool
+        domain name: String, defaults: UserDefaults = .standard, build: String? = nil, backUp: () -> Bool
     ) -> (report: Report, backedUp: Bool)? {
         let domain = defaults.persistentDomain(forName: name) ?? [:]
         guard needsMigration(domain) else { return nil }
         let backedUp = backUp()
-        let (migrated, report) = migrate(domain)
-        for key in domain.keys where migrated[key] == nil { defaults.removeObject(forKey: key) }
-        for (key, value) in migrated where !same(domain[key], value) { defaults.set(value, forKey: key) }
-        return (report, backedUp)
+        let result = migrate(domain)
+        var migrated = result.domain
+        if let build { migrated[SettingsBackup.lastBuildKey] = build }
+        for (key, value) in writes(from: domain, to: migrated) {
+            if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        return (result.report, backedUp)
+    }
+
+    /// The writes that turn `domain` into `migrated`; a nil value removes the
+    /// key. New values come first, so each fact reaches the tablet before its
+    /// copies go, then removals, then the build and the marker. A crash can
+    /// stop them anywhere: the marker stays old, and migrating what's left
+    /// reads the same as migrating `domain`.
+    static func writes(from domain: [String: Any], to migrated: [String: Any]) -> [(key: String, value: Any?)] {
+        let last = [SettingsBackup.lastBuildKey, layoutKey]
+        let changed = migrated.filter { !same(domain[$0.key], $0.value) }
+        let sets: [(key: String, value: Any?)] = changed.filter { !last.contains($0.key) }.map { ($0.key, $0.value) }
+        let removals: [(key: String, value: Any?)] = domain.keys.filter { migrated[$0] == nil }.map { ($0, nil) }
+        let ending: [(key: String, value: Any?)] = last.compactMap { key in changed[key].map { (key, $0) } }
+        return sets + removals + ending
     }
 
     /// The migrated domain and what migration did. Keys outside tablet
     /// namespaces come through unchanged, apart from the layout marker.
     static func migrate(_ domain: [String: Any]) -> (domain: [String: Any], report: Report) {
+        let layout = (domain[layoutKey] as? Int) ?? 0
+        let domain = layout < 2 ? legacyView(of: domain) : domain
         var out = domain
         var report = Report()
-        let layout = (domain[layoutKey] as? Int) ?? 0
         if layout < 2 {
             for prefix in tabletPrefixes(in: domain) {
                 let tablet = LegacyTablet(prefix: prefix, domain: domain)

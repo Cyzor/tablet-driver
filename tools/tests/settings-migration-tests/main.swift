@@ -145,8 +145,10 @@ final class Domain {
 
 // MARK: - The check
 
-func check(_ before: [String: Any], label: String) {
-    let (after, report) = SettingsMigration.migrate(before)
+/// Checks `migrated`, or else `migrate(before)`, against `before`.
+func check(_ before: [String: Any], label: String,
+           migrated: (domain: [String: Any], report: SettingsMigration.Report)? = nil) {
+    let (after, report) = migrated ?? SettingsMigration.migrate(before)
     expectEqual(after[SettingsMigration.layoutKey] as? Int, SettingsMigration.currentLayout, "\(label): layout marker")
     expect(!SettingsMigration.needsMigration(after), "\(label): migrated domain needs no migration")
     for (k, v) in before where !k.hasPrefix("device-0x") {
@@ -328,6 +330,164 @@ do {
     again[SettingsMigration.layoutKey] = 2
     expect(NSDictionary(dictionary: SettingsMigration.migrate(again).domain).isEqual(to: after), "layout 2: the carry is idempotent")
 }
+
+// Builds without layouts: every release through 0.6.2 and snapshots before 12-02.
+for (label, expected) in [
+    ("0.6.2", true), ("0.6.1", true), ("0.5.2-snapshot-20261001T1200Z", true),
+    ("0.6.2-snapshot-20261201T0129Z", true), ("0.6.2-snapshot-20261202T2223Z", false),
+    ("0.6.2-snapshot-20261203T1459Z", false), ("0.6.3", false), ("0.6.3-snapshot-20261210T0000Z", false),
+    ("1.0.0", false), ("0.6", false), ("0.6.2.1", false), ("0.6.x", false), ("?", false), ("", false),
+] {
+    expectEqual(SettingsMigration.predatesLayouts(label), expected, "predatesLayouts(\(label))")
+}
+
+// The launch as AppDelegate runs it: unmark, build copy, migration.
+let copyDir = FileManager.default.temporaryDirectory
+    .appendingPathComponent("settings-migration-tests-\(UUID().uuidString)", isDirectory: true)
+try! FileManager.default.createDirectory(at: copyDir, withIntermediateDirectories: true)
+FileManager.default.createFile(atPath: copyDir.appendingPathComponent("file").path, contents: Data())
+/// Where a build copy can't be written.
+let blockedDir = copyDir.appendingPathComponent("file/copies", isDirectory: true)
+
+func launch(_ suite: String, _ defaults: UserDefaults, copies: URL = copyDir, backUp: () -> Bool = { true })
+    -> (again: Bool, result: (report: SettingsMigration.Report, backedUp: Bool)?) {
+    let again = SettingsMigration.unmarkIfLegacyBuildRan(domain: suite, defaults: defaults)
+    SettingsBackup.backUpOnBuildChange(build: "0.6.3", domain: suite, defaults: defaults, directory: copies)
+    return (again, SettingsMigration.migrateIfNeeded(domain: suite, defaults: defaults, build: "0.6.3", backUp: backUp))
+}
+
+/// A migrated domain after 0.6.2 ran on it and changed the tablet's own
+/// values and a profile's listed one.
+func editedBy062() -> [String: Any] {
+    var d = SettingsMigration.migrate(generated()).domain
+    let t = SettingsMigration.tabletPrefixes(in: d)[0]
+    let drag = SettingKey.dragThreshold.name, travel = SettingKey.doubleClickTravel.name
+    d[t + drag] = 7.5
+    d[t + SettingKey.doubleClickDistance.name] = 20.0
+    if let data = d[t + "_presets"] as? Data,
+       var list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+       let id = list.first?["id"] as? String {
+        list[0]["overriddenKeys"] = Array(Set(list[0]["overriddenKeys"] as? [String] ?? []).union([drag, travel]))
+        d[t + "_presets"] = try! JSONSerialization.data(withJSONObject: list)
+        d["\(t)preset-\(id).\(drag)"] = 2.5
+        d["\(t)preset-\(id).\(travel)"] = 6.0  // from 0.6.3; 0.6.2 never reads it
+    }
+    d[SettingsBackup.lastBuildKey] = "0.6.2"
+    return d
+}
+
+// A build without layouts ran on a migrated domain and changed it by the
+// legacy rules: the next launch migrates again from what that build read, once.
+do {
+    let suite = Domain.suite + ".downgrade"
+    let defaults = UserDefaults(suiteName: suite)!
+    for round in 0..<20 {
+        let d = editedBy062()
+        let t = SettingsMigration.tabletPrefixes(in: d)[0]
+        defaults.removePersistentDomain(forName: suite)
+        defaults.setPersistentDomain(d, forName: suite)
+        var copies = 0
+        let (again, result) = launch(suite, defaults) { copies += 1; return true }
+        let applied = defaults.persistentDomain(forName: suite) ?? [:]
+        var expected = SettingsMigration.migrate(SettingsMigration.legacyView(of: d)).domain
+        expected[SettingsBackup.lastBuildKey] = "0.6.3"
+        expect(again && result != nil && copies == 1, "downgrade \(round): migrates again, after a copy")
+        expect(NSDictionary(dictionary: applied).isEqual(to: expected),
+               "downgrade \(round): applies the migration of what 0.6.2 read, and records this build")
+        expectEqual(applied[t + SettingKey.dragThreshold.name] as? Double, 7.5, "downgrade \(round): 0.6.2's tablet edit stays")
+        expectEqual(applied[t + SettingKey.doubleClickTravel.name] as? Double, 9,
+                    "downgrade \(round): 0.6.2's distance carries to travel")
+        check(SettingsMigration.legacyView(of: d), label: "downgrade \(round)")
+        let next = launch(suite, defaults) { copies += 1; return true }
+        expect(!next.again && next.result == nil && copies == 1, "downgrade \(round): the next launch does nothing")
+    }
+    // A build with layouts ran last, or none was recorded: nothing to do.
+    let migrated = SettingsMigration.migrate(generated()).domain
+    for previous in [nil, "0.6.2-snapshot-20261203T1459Z", "0.6.3"] {
+        var d = migrated
+        if let previous { d[SettingsBackup.lastBuildKey] = previous }
+        defaults.removePersistentDomain(forName: suite)
+        defaults.setPersistentDomain(d, forName: suite)
+        let (again, result) = launch(suite, defaults)
+        expect(!again && result == nil, "after \(previous ?? "no recorded build"): a migrated domain stays as it is")
+    }
+    // A domain never migrated takes the ordinary migration.
+    var fresh = generated()
+    fresh[SettingsBackup.lastBuildKey] = "0.6.2"
+    defaults.removePersistentDomain(forName: suite)
+    defaults.setPersistentDomain(fresh, forName: suite)
+    let (again, result) = launch(suite, defaults)
+    var expected = SettingsMigration.migrate(fresh).domain
+    expected[SettingsBackup.lastBuildKey] = "0.6.3"
+    expect(!again && result != nil
+           && NSDictionary(dictionary: defaults.persistentDomain(forName: suite) ?? [:]).isEqual(to: expected),
+           "a legacy domain takes the ordinary migration")
+    // A failed build copy leaves the build to migration to record.
+    defaults.removePersistentDomain(forName: suite)
+    defaults.setPersistentDomain(editedBy062(), forName: suite)
+    expect(launch(suite, defaults, copies: blockedDir).again, "migrates again with a failed build copy")
+    expectEqual(defaults.string(forKey: SettingsBackup.lastBuildKey), "0.6.3", "migration records this build")
+    let after = launch(suite, defaults, copies: blockedDir)
+    expect(!after.again && after.result == nil, "the launch after a failed build copy does nothing")
+    defaults.removePersistentDomain(forName: suite)
+}
+
+/// Stops writing after `allowed` writes, as a crash would.
+final class CutDefaults: UserDefaults {
+    var allowed = Int.max, made = 0
+    override func set(_ value: Any?, forKey key: String) {
+        guard made < allowed else { return }
+        made += 1
+        super.set(value, forKey: key)
+    }
+    override func removeObject(forKey key: String) {
+        guard made < allowed else { return }
+        made += 1
+        super.removeObject(forKey: key)
+    }
+}
+
+// A crash stops the launch's writes anywhere, with the build copy written or
+// failing: the next launch finishes the job, and every context reads as
+// before. Last, rounds after a build without layouts.
+do {
+    let suite = Domain.suite + ".cut"
+    let defaults = CutDefaults(suiteName: suite)!
+    var cuts = 0
+    for round in 0..<(rounds + 40) {
+        let again = round >= rounds
+        var d = generated()
+        if again { d = editedBy062() } else { d[SettingsBackup.lastBuildKey] = "0.6.2" }
+        let copies = rng.chance(0.5) ? copyDir : blockedDir
+        func start(allowed: Int) -> (again: Bool, result: (report: SettingsMigration.Report, backedUp: Bool)?) {
+            defaults.allowed = allowed
+            defaults.made = 0
+            return launch(suite, defaults, copies: copies)
+        }
+        defaults.removePersistentDomain(forName: suite)
+        defaults.setPersistentDomain(d, forName: suite)
+        _ = start(allowed: .max)
+        let total = defaults.made
+        defaults.removePersistentDomain(forName: suite)
+        defaults.setPersistentDomain(d, forName: suite)
+        let cut = Int(rng.next() % UInt64(total + 1))
+        if cut < total { cuts += 1 }
+        let first = start(allowed: cut)
+        let next = start(allowed: .max)
+        let label = "\(again ? "again" : "cut") \(round) at \(cut)/\(total)\(copies == blockedDir ? ", copy failed" : "")"
+        guard let report = next.result?.report ?? first.result?.report else { expect(false, "\(label): no migration"); continue }
+        let final = defaults.persistentDomain(forName: suite) ?? [:]
+        expectEqual(final[SettingsBackup.lastBuildKey] as? String, "0.6.3", "\(label): records this build")
+        var before = again ? SettingsMigration.legacyView(of: d) : d
+        before[SettingsBackup.lastBuildKey] = "0.6.3"
+        check(before, label: label, migrated: (final, report))
+        let after = start(allowed: .max)
+        expect(!after.again && after.result == nil, "\(label): the launch after does nothing")
+    }
+    expect(cuts > rounds / 2, "most rounds stop the writes partway: \(cuts)")
+    defaults.removePersistentDomain(forName: suite)
+}
+try? FileManager.default.removeItem(at: copyDir)
 
 UserDefaults(suiteName: Domain.suite)?.removePersistentDomain(forName: Domain.suite)
 finish()
