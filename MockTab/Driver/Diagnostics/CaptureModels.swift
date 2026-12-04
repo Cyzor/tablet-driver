@@ -770,7 +770,7 @@ struct CaptureAppSettings: Codable {
     var tipUpAssistDelay: Double?
     /// Side-button actions that wait for the tip, by kind.
     var requireContact: [String]?
-    var doubleClickDistance: Double?
+    var doubleClickTravel: Double?
     var relativeCursorMovement: Bool?
     var invertRotation: Bool?
     /// The pen dead band at capture start, as the pen thread holds it:

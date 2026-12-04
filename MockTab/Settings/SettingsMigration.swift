@@ -4,14 +4,24 @@
 
 import Foundation
 
-/// Moves a settings domain from the legacy rules to layout 2 without changing
-/// what any context reads. It keeps every value the legacy rules read, removes
-/// the ones they never read, settles each hardware fact on the value in
-/// effect, then compares every setting in every context, old against new, and
-/// writes the old value where the two differ.
+/// Moves a settings domain to the current layout.
+///
+/// Layout 2 replaces the legacy rules without changing what any context
+/// reads. It keeps every value the legacy rules read, removes the ones they
+/// never read, settles each hardware fact on the value in effect, then
+/// compares every setting in every context, old against new, and writes the
+/// old value where the two differ.
+///
+/// Layout 3 measures Double-Click Distance in pen travel. Each layer's value
+/// in screen points carries into `doubleClickTravel` beside it, and the old
+/// value stays for older builds.
 enum SettingsMigration {
     static let layoutKey = "_settingsLayout"
-    static let currentLayout = 2
+    static let currentLayout = 3
+
+    /// Retired settings a later layout carries into a new key, so the move
+    /// to layout 2 keeps them like current ones.
+    static let carriedForward: Set<String> = [SettingKey.doubleClickDistance.name]
 
     struct Report: Equatable {
         /// What migration did, by kind, for the log.
@@ -48,12 +58,29 @@ enum SettingsMigration {
     static func migrate(_ domain: [String: Any]) -> (domain: [String: Any], report: Report) {
         var out = domain
         var report = Report()
-        for prefix in tabletPrefixes(in: domain) {
-            let tablet = LegacyTablet(prefix: prefix, domain: domain)
-            tablet.migrate(into: &out, report: &report)
+        let layout = (domain[layoutKey] as? Int) ?? 0
+        if layout < 2 {
+            for prefix in tabletPrefixes(in: domain) {
+                let tablet = LegacyTablet(prefix: prefix, domain: domain)
+                tablet.migrate(into: &out, report: &report)
+            }
         }
+        if layout < 3 { carryDoubleClickDistance(in: &out, report: &report) }
         out[layoutKey] = currentLayout
         return (out, report)
+    }
+
+    /// Layout 3: every tablet layer's Double-Click Distance, in screen
+    /// points, gains a `doubleClickTravel` beside it, unless the layer holds
+    /// one already. A bare key stays as it is; layout 2 never reads it.
+    static func carryDoubleClickDistance(in out: inout [String: Any], report: inout Report) {
+        let old = SettingKey.doubleClickDistance.name
+        for key in out.keys where key.hasPrefix("device-0x") && key.hasSuffix("." + old) {
+            let travel = String(key.dropLast(old.count)) + SettingKey.doubleClickTravel.name
+            guard out[travel] == nil, let points = (out[key] as? NSNumber)?.doubleValue else { continue }
+            out[travel] = SettingKey.doubleClickTravel(fromScreenPoints: points)
+            report.count("double-click distances carried to pen travel")
+        }
     }
 
     static func tabletPrefixes(in domain: [String: Any]) -> [String] {
@@ -230,7 +257,7 @@ private struct LegacyTablet {
                 report.count("unknown keys left as they are")
                 continue
             }
-            if setting.retired {
+            if setting.retired, !SettingsMigration.carriedForward.contains(name) {
                 out[key] = nil
                 report.count("retired values removed")
                 continue
@@ -258,7 +285,8 @@ private struct LegacyTablet {
         // 3. Compare every context; write the old value where they differ.
         var createdOverrides: [String: [String]] = [:]
         let keys = SettingKey.all.filter {
-            !$0.retired && !$0.isFamily && ($0.group == .tablet || $0.group == .pen)
+            (!$0.retired || SettingsMigration.carriedForward.contains($0.name))
+                && !$0.isFamily && ($0.group == .tablet || $0.group == .pen)
         }
         for setting in keys {
             let key = setting.name

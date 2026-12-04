@@ -130,6 +130,8 @@ enum ConfigurationImport {
     static func fromOlderFormat(_ plan: ImportPlan) -> ConfigurationArchive.File {
         var skipped = 0
         func clean(_ values: [String: Any]) -> [String: Any] {
+            var values = values
+            SettingKey.carryDoubleClickDistance(in: &values)
             var out: [String: Any] = [:]
             for (k, v) in values where !ConfigurationArchive.isRetired(k) {
                 if let ok = try? ConfigurationArchive.check(v, name: k) { out[k] = ok } else { skipped += 1 }

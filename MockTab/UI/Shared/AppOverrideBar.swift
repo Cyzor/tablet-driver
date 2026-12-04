@@ -55,7 +55,7 @@ struct AppOverrideBar: View {
 
     static let pressureKeys: Set<String> = [
         "pressureCurve", "smoothingStrength", "pressureSmoothingStrength", "pressureThreshold",
-        "doubleClickDistance",
+        "doubleClickTravel",
         "invertRotation", "relativeCursorMovement", "tipUpAssistDelay", "dragThreshold",
         "requireContact",
         "panScrollSpeed", "panScrollMomentum", "panScrollReverse",

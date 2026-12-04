@@ -807,8 +807,8 @@ private struct ConfigurationSummaryView: View {
         if !s.proportionalMapping { lines.append(Self.item(Label.proportional, Self.onOff(false))) }
         if s.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
         if s.relativeCursorMovement { lines.append(Self.item(Label.relative, Self.onOff(true))) }
-        if s.doubleClickDistance != 10 {
-            lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(s.doubleClickDistance)))
+        if s.doubleClickTravel != SettingKey.doubleClickTravel.defaultDouble {
+            lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(s.doubleClickTravel)))
         }
         if s.tipUpAssistDelay != 0 {
             lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(s.tipUpAssistDelay)))
@@ -867,7 +867,7 @@ private struct ConfigurationSummaryView: View {
         if let on = bool("panScrollMomentum") { lines.append(Self.item(Label.momentum, Self.onOff(on))) }
         if let on = bool("invertRotation") { lines.append(Self.item(Label.invertRotation, Self.onOff(on))) }
         if let on = bool("relativeCursorMovement") { lines.append(Self.item(Label.relative, Self.onOff(on))) }
-        if let v = double("doubleClickDistance") { lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(v))) }
+        if let v = double("doubleClickTravel") { lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(v))) }
         if let v = double("tipUpAssistDelay") { lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(v))) }
         if let v = double("dragThreshold") { lines.append(Self.item(Label.dragThreshold, PenFeelView.dragThresholdLabel(v))) }
         if let raw = (value("requireContact") as? NSNumber)?.intValue {

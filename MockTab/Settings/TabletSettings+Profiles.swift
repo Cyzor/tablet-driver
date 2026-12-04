@@ -246,7 +246,7 @@ extension TabletSettings {
         var targetDisplayUUID: String
         var toggleDisplayIDs: String
         var smoothingStrength: Double
-        var doubleClickDistance: Double
+        var doubleClickTravel: Double
         var pressureCurve: BezierCurve
         var pen1Raw: String
         var pen2Raw: String
@@ -276,7 +276,7 @@ extension TabletSettings {
             targetDisplayUUID: targetDisplayUUID,
             toggleDisplayIDs: toggleDisplayIDs,
             smoothingStrength: smoothingStrength,
-            doubleClickDistance: doubleClickDistance,
+            doubleClickTravel: doubleClickTravel,
             pressureCurve: pressureCurve,
             pen1Raw: pen1Raw,
             pen2Raw: pen2Raw,
@@ -317,7 +317,7 @@ extension TabletSettings {
         targetDisplayUUID = snap.targetDisplayUUID
         toggleDisplayIDs = snap.toggleDisplayIDs
         smoothingStrength = snap.smoothingStrength
-        doubleClickDistance = snap.doubleClickDistance
+        doubleClickTravel = snap.doubleClickTravel
         pressureCurve = snap.pressureCurve
         pen1Raw = snap.pen1Raw
         pen2Raw = snap.pen2Raw

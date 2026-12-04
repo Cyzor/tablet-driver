@@ -243,7 +243,7 @@ final class CaptureSessionCoordinator: ObservableObject {
             dragThreshold: s.dragThreshold,
             tipUpAssistDelay: s.tipUpAssistDelay,
             requireContact: s.requireContact.kindNames,
-            doubleClickDistance: s.doubleClickDistance,
+            doubleClickTravel: s.doubleClickTravel,
             relativeCursorMovement: s.relativeCursorMovement,
             invertRotation: s.invertRotation,
             penDeadBand: band.map {

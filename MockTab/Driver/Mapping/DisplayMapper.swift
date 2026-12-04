@@ -134,6 +134,10 @@ struct DisplayMapper {
     private var cachedRelativeSurfaceMM: (w: Double, h: Double)?
     private var cachedRelativeSurfaceSpecPID: Int = -1
 
+    /// The last mapping's scale: screen points across the whole oriented
+    /// surface on each axis. Nil before the pen has been mapped.
+    private var lastMappingScale: (acrossX: Double, acrossY: Double, swapsAxes: Bool)?
+
     /// Speed-dependent scaling for relative mode; see `RelativeBallistics`.
     private var relativeBallistics = RelativeBallistics()
     private var lastRelativeTime: TimeInterval = 0
@@ -373,6 +377,24 @@ struct DisplayMapper {
         return result
     }
 
+    /// Screen points per millimeter of pen travel at the last mapping, the
+    /// mean of the two axes. Nil before the pen has been mapped.
+    mutating func screenPointsPerMM(deviceProductID: Int) -> Double? {
+        guard let scale = lastMappingScale else { return nil }
+        let mm = relativeSurfaceMM(deviceProductID: deviceProductID)
+        let (w, h) = scale.swapsAxes ? (mm.h, mm.w) : (mm.w, mm.h)
+        let perMM = (scale.acrossX / w + scale.acrossY / h) / 2
+        return perMM.isFinite && perMM > 0 ? perMM : nil
+    }
+
+    /// Where `point` sits on the tablet, in millimeters from its origin. Nil
+    /// for a zero range.
+    mutating func penMillimeters(_ point: TabletPoint, deviceProductID: Int) -> CGPoint? {
+        guard point.maxX > 0, point.maxY > 0 else { return nil }
+        let mm = relativeSurfaceMM(deviceProductID: deviceProductID)
+        return CGPoint(x: Double(point.x) / Double(point.maxX) * mm.w, y: Double(point.y) / Double(point.maxY) * mm.h)
+    }
+
     /// Maps a tablet point to screen coordinates, accounting for orientation and active area cropping.
     /// Returns nil when the point can't be mapped, such as from a zero range.
     mutating func mapToScreen(
@@ -482,6 +504,9 @@ struct DisplayMapper {
                 effMaxX: effMaxX, effMaxY: effMaxY,
                 surfaceAspect: surfaceAspect, displayAspect: displayAspect)
         }
+        lastMappingScale = (
+            Double(displayBounds.width) / areaW * effMaxX, Double(displayBounds.height) / areaH * effMaxY,
+            orientation.swapsAxes)
         return (areaX, areaY, areaW, areaH)
     }
 

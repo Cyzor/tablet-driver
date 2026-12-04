@@ -154,7 +154,12 @@ extension SettingKey {
     static let touchRingActiveSlotIndex2 = SettingKey("touchRingActiveSlotIndex2", .tablet, .int, default: .int(0))
     static let reverseRingDirection = SettingKey("reverseRingDirection", .tablet, .bool, default: .bool(false))
 
-    static let doubleClickDistance = SettingKey("doubleClickDistance", .tablet, .double, default: .double(10))
+    /// Double-Click Distance, in points of pen travel (1/72 inch on the
+    /// tablet), so it means the same nib movement on any mapping or display.
+    static let doubleClickTravel = SettingKey("doubleClickTravel", .tablet, .double, default: .double(4), clamp: 0...36)
+    /// Double-Click Distance in screen points, as earlier builds saved it.
+    /// Migration and import carry it into `doubleClickTravel`.
+    static let doubleClickDistance = SettingKey("doubleClickDistance", .tablet, .double, retired: true)
     /// Matches `TouchdownGuard.defaultRadius`; a harness checks the two agree.
     static let dragThreshold = SettingKey("dragThreshold", .tablet, .double, default: .double(5))
     static let tipUpAssistDelay = SettingKey("tipUpAssistDelay", .tablet, .double, default: .double(0))
@@ -201,6 +206,43 @@ extension SettingKey {
     static let panScrollReverse = SettingKey("panScrollReverse", .pen, .bool, default: .bool(false))
 }
 
+// MARK: - Double-Click Distance
+
+extension SettingKey {
+    /// Double-Click Distance's stops, in points of travel: Off, Low, Medium,
+    /// High, and Max.
+    static let doubleClickTravelStops: [Double] = [0, 2, 4, 6, 9]
+
+    /// The stop for a distance saved in screen points, by the label it
+    /// showed: Off, then Low below 8, Medium below 13, High below 17, and Max.
+    static func doubleClickTravel(fromScreenPoints points: Double) -> Double {
+        let stops = doubleClickTravelStops
+        guard points.isFinite else { return doubleClickTravel.defaultDouble }
+        switch points {
+        case ...0: return stops[0]
+        case ..<8: return stops[1]
+        case ..<13: return stops[2]
+        case ..<17: return stops[3]
+        default: return stops[4]
+        }
+    }
+
+    /// The stop nearest `travel`, as an index into `doubleClickTravelStops`.
+    static func doubleClickStop(nearest travel: Double) -> Int {
+        let stops = doubleClickTravelStops
+        return stops.indices.min { abs(stops[$0] - travel) < abs(stops[$1] - travel) } ?? 2
+    }
+
+    /// Carries a layer's Double-Click Distance in screen points into
+    /// `doubleClickTravel`, unless the layer already holds one.
+    static func carryDoubleClickDistance(in settings: inout [String: Any]) {
+        guard settings[doubleClickTravel.name] == nil,
+              let points = (settings[doubleClickDistance.name] as? NSNumber)?.doubleValue
+        else { return }
+        settings[doubleClickTravel.name] = doubleClickTravel(fromScreenPoints: points)
+    }
+}
+
 // MARK: - App-wide
 
 extension SettingKey {
@@ -229,7 +271,7 @@ extension SettingKey {
         .expressKeyBindings, .bezelButtonBindings, .touchRingButtonBinding, .touchRingButtonBinding2,
         .touchRingSlotsJSON, .rotariesJSON, .touchRingActiveSlotIndex, .touchRingActiveSlotIndex2,
         .reverseRingDirection,
-        .doubleClickDistance, .dragThreshold, .tipUpAssistDelay, .requireContact,
+        .doubleClickTravel, .dragThreshold, .tipUpAssistDelay, .requireContact,
         .relativeCursorMovement, .invertRotation, .naturalScrolling,
         .touchEnabled, .touchSensitivity, .tapToClick, .twoFingerScroll, .twoFingerScrollMomentum,
         .twoFingerRightClick, .threeFingerDrag, .pinchZoomEnabled, .rotateEnabled,
@@ -291,6 +333,7 @@ extension SettingKey {
     ]
 
     private static let retiredKeys: [SettingKey] = [
+        .doubleClickDistance,
         SettingKey("waitForTip", .tablet, .int, retired: true),
         SettingKey("hoverClick", .tablet, .bool, retired: true),
         SettingKey("screenAreaFitsTablet", .tablet, .bool, retired: true),

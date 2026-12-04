@@ -47,7 +47,7 @@ struct InjectionSnapshot: Sendable, Equatable {
     var tipUpAssistDelay: Double
     var dragThreshold: Double
     var requireContact: RequireContactActions
-    var doubleClickDistance: Double
+    var doubleClickTravel: Double
     /// System double-click time window (NSEvent.doubleClickInterval), captured
     /// on main so resolveClick never calls AppKit from HIDThread.
     var doubleClickInterval: Double
@@ -184,7 +184,7 @@ extension TabletSettings {
             tipUpAssistDelay: tipUpAssistDelay,
             dragThreshold: dragThreshold,
             requireContact: requireContact,
-            doubleClickDistance: doubleClickDistance,
+            doubleClickTravel: doubleClickTravel,
             doubleClickInterval: NSEvent.doubleClickInterval,
             activeTool: activeTool.injectionSnapshot(),
             expressKeyBindings: expressKeyBindings,

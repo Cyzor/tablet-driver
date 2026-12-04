@@ -306,7 +306,7 @@ extension InputInjector {
                     if tipKind == .clickLock { clickLocked = true }
                     let tipAction = activeToolIsEraser ? tool.eraserBinding : tool.tipBinding
                     activeButton = tipAction.mouseButton ?? .left
-                    let (clickPt, count) = resolveClick(screenPoint, snapshot: snap)
+                    let (clickPt, count) = resolveClick(screenPoint, pen: point, snapshot: snap)
                     activeClickCount = count
                     tipDownOrigin = clickPt
                     armTouchdownGuard(snap: snap)

@@ -54,6 +54,35 @@ for key in SettingKey.all {
 expectEqual(SettingKey.dragThreshold.defaultDouble, TouchdownGuard.defaultRadius,
             "Drag Threshold's default matches TouchdownGuard")
 
+// Double-Click Distance: stops, default, and values carried from screen points.
+let stops = SettingKey.doubleClickTravelStops
+expectEqual(stops.count, 5, "Double-Click Distance has five stops")
+expectEqual(SettingKey.doubleClickTravel.defaultDouble, stops[2], "Double-Click Distance defaults to Medium")
+for stop in stops { expect(SettingKey.doubleClickTravel.clamp!.contains(stop), "stop \(stop) is in range") }
+for (points, stop) in [(-1.0, 0.0), (0, 0), (0.1, 2), (7.9, 2), (8, 4), (10, 4), (12.9, 4),
+                       (13, 6), (16.9, 6), (17, 9), (20, 9), (200, 9)] {
+    expectEqual(SettingKey.doubleClickTravel(fromScreenPoints: points), stop, "\(points) screen points carry to \(stop)")
+}
+expectEqual(SettingKey.doubleClickTravel(fromScreenPoints: .nan), stops[2], "a damaged value carries to Medium")
+for (travel, index) in [(-2.0, 0), (0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2), (6, 3), (8, 4), (36, 4)] {
+    expectEqual(SettingKey.doubleClickStop(nearest: travel), index, "\(travel) points sits at stop \(index)")
+}
+do {
+    var layer: [String: Any] = ["doubleClickDistance": 15]
+    SettingKey.carryDoubleClickDistance(in: &layer)
+    expect(layer["doubleClickTravel"] as? Double == 6 && layer["doubleClickDistance"] as? Int == 15,
+           "a layer's screen-point value carries to pen travel and stays")
+    var both: [String: Any] = ["doubleClickDistance": 20.0, "doubleClickTravel": 2.0]
+    SettingKey.carryDoubleClickDistance(in: &both)
+    expect(both["doubleClickTravel"] as? Double == 2, "a layer that holds pen travel keeps it")
+    var neither: [String: Any] = ["dragThreshold": 5.0]
+    SettingKey.carryDoubleClickDistance(in: &neither)
+    expect(neither["doubleClickTravel"] == nil, "a layer without either gains nothing")
+    var text: [String: Any] = ["doubleClickDistance": "far"]
+    SettingKey.carryDoubleClickDistance(in: &text)
+    expect(text["doubleClickTravel"] == nil, "a value that isn't a number carries nothing")
+}
+
 // Clamping matches the expression it replaced, including at the ends.
 for (value, expected) in [(-1.0, 0.0), (0.5, 0.5), (2.0, 1.0)] {
     expectEqual(SettingKey.activeAreaX.clamped(value), expected, "activeAreaX clamps \(value)")

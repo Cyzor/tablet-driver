@@ -77,7 +77,8 @@ struct PenFeelView: View {
                 SettingSliderRow(
                     "Distance",
                     value: doubleClickBinding,
-                    in: 0...20,
+                    in: 0...Double(SettingKey.doubleClickTravelStops.count - 1),
+                    step: 1,
                     valueText: doubleClickLabel,
                     caption:
                         "Radius for reliable double-clicks."
@@ -317,11 +318,13 @@ struct PenFeelView: View {
             tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse
         )
         let settingsOld: SettingsResetState = (
-            settings.doubleClickDistance, settings.invertRotation, settings.relativeCursorMovement,
+            settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
             settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact
         )
         let toolDefaults: ToolResetState = (.linear, 0, 0, 0, 1.0, false, false)
-        let settingsDefaults: SettingsResetState = (10.0, false, false, 0.0, TouchdownGuard.defaultRadius, [])
+        let settingsDefaults: SettingsResetState = (
+            SettingKey.doubleClickTravel.defaultDouble, false, false, 0.0, TouchdownGuard.defaultRadius, []
+        )
 
         settings.undoManager?.beginUndoGrouping()
         applyToolReset(toolDefaults, undoTo: toolOld, on: tool)
@@ -340,7 +343,7 @@ struct PenFeelView: View {
 
     /// Self-recursive so "Reset to Defaults" also redoes the settings-owned half.
     private func applySettingsReset(_ new: SettingsResetState, undoTo old: SettingsResetState) {
-        (settings.doubleClickDistance, settings.invertRotation, settings.relativeCursorMovement,
+        (settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
          settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact) = new
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applySettingsReset(old, undoTo: new)
@@ -397,11 +400,15 @@ struct PenFeelView: View {
             set: { tool.panScrollReverse = $0 })
     }
 
+    /// Double-Click Distance by stop, 0 (Off) through 4 (Max).
     private var doubleClickBinding: Binding<Double> {
         settings.recordingBinding(
             String(localized: "Double-Click Distance"),
-            get: { settings.doubleClickDistance },
-            set: { settings.doubleClickDistance = $0 })
+            get: { Double(SettingKey.doubleClickStop(nearest: settings.doubleClickTravel)) },
+            set: {
+                let stops = SettingKey.doubleClickTravelStops
+                settings.doubleClickTravel = stops[min(max(Int($0.rounded()), 0), stops.count - 1)]
+            })
     }
 
     private var invertRotationBinding: Binding<Bool> {
@@ -458,14 +465,15 @@ struct PenFeelView: View {
         }
     }
 
-    private var doubleClickLabel: String { Self.doubleClickLabel(settings.doubleClickDistance) }
+    private var doubleClickLabel: String { Self.doubleClickLabel(settings.doubleClickTravel) }
 
-    static func doubleClickLabel(_ distance: Double) -> String {
-        switch distance {
-        case ...0: return String(localized: "Off", comment: "Double-click distance — disabled")
-        case ..<8: return String(localized: "Low", comment: "Double-click distance label")
-        case 8..<13: return String(localized: "Medium", comment: "Double-click distance label")
-        case 13..<17: return String(localized: "High", comment: "Double-click distance label")
+    /// The label of the stop nearest `travel`, in points of pen travel.
+    static func doubleClickLabel(_ travel: Double) -> String {
+        switch SettingKey.doubleClickStop(nearest: travel) {
+        case 0: return String(localized: "Off", comment: "Double-click distance — disabled")
+        case 1: return String(localized: "Low", comment: "Double-click distance label")
+        case 2: return String(localized: "Medium", comment: "Double-click distance label")
+        case 3: return String(localized: "High", comment: "Double-click distance label")
         default:
             return String(
                 localized: "Max", comment: "Double-click distance label — maximum value")

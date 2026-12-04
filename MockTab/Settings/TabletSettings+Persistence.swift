@@ -49,7 +49,7 @@ extension TabletSettings {
         bezelLEDColor = loadString(.bezelLEDColor)
         toggleDisplayIDs = loadString(.toggleDisplayIDs)
         smoothingStrength = loadDouble(.smoothingStrength)
-        doubleClickDistance = loadDouble(.doubleClickDistance)
+        doubleClickTravel = loadDouble(.doubleClickTravel)
         pen1Raw = loadString(.penButton1Binding)
         pen2Raw = loadString(.penButton2Binding)
         expressKeyRaw = loadString(.expressKeyBindings)
@@ -408,7 +408,7 @@ extension TabletSettings {
         toggleDisplayIDs = ""
         pressureCurve = .linear
         smoothingStrength = 0.0
-        doubleClickDistance = 10.0
+        doubleClickTravel = SettingKey.doubleClickTravel.defaultDouble
         pen1Raw = ""
         pen2Raw = ""
         expressKeyRaw = ""

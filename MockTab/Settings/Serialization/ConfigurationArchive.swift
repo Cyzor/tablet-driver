@@ -458,6 +458,17 @@ enum ConfigurationArchive {
         return layer
     }
 
+    /// Carries each layer's Double-Click Distance in screen points, from a
+    /// file an earlier build wrote, into pen travel beside it.
+    static func carryDoubleClickDistance(in tablet: inout Tablet) {
+        func carryArrangement(_ a: inout Arrangement) {
+            SettingKey.carryDoubleClickDistance(in: &a.layer.settings)
+            for i in a.apps.indices { SettingKey.carryDoubleClickDistance(in: &a.apps[i].layer.settings) }
+        }
+        carryArrangement(&tablet.base)
+        for i in tablet.profiles.indices { carryArrangement(&tablet.profiles[i].arrangement) }
+    }
+
     static func readApps(_ list: Any?, skipped: inout Int) -> [App] {
         var apps: [App] = []
         for a in list as? [[String: Any]] ?? [] {
@@ -488,6 +499,11 @@ enum ConfigurationArchive {
             created: (env["created"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
             build: env["build"] as? String ?? "", partial: false,
             writerKnew: Set(env["knows"] as? [String] ?? knownNames), tablets: [])
+        // A writer that knew Double-Click Distance in screen points chose
+        // pen travel through it.
+        if file.writerKnew.contains(SettingKey.doubleClickDistance.name) {
+            file.writerKnew.insert(SettingKey.doubleClickTravel.name)
+        }
         for t in tablets {
             guard let id = t["identity"] as? [String: Any], let pidText = id["productID"] as? String,
                   pidText.hasPrefix("0x"), let pid = Int(pidText.dropFirst(2), radix: 16),
@@ -514,6 +530,7 @@ enum ConfigurationArchive {
             for entry in t["knownPens"] as? [[String: Any]] ?? [] {
                 if let pen = penEntry(entry) { bt.knownPens.append(pen) } else { file.skippedSettings += 1 }
             }
+            carryDoubleClickDistance(in: &bt)
             file.tablets.append(bt)
         }
         guard !file.tablets.isEmpty else { throw tablets.isEmpty ? Failure.noTablets : Failure.damaged }

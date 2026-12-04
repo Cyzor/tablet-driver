@@ -163,13 +163,21 @@ func check(_ before: [String: Any], label: String) {
     var compared = 0, differ = 0
     for prefix in SettingsMigration.tabletPrefixes(in: before) {
         let t = Tablet(prefix: prefix, before)
-        let keys = SettingKey.all.filter { !$0.retired && !$0.isFamily && ($0.group == .tablet || $0.group == .pen) }
+        let keys = SettingKey.all.filter {
+            (!$0.retired || SettingsMigration.carriedForward.contains($0.name))
+                && !$0.isFamily && ($0.group == .tablet || $0.group == .pen)
+        }
         for setting in keys {
             let pens: [String?] = setting.group == .pen ? [nil] + t.pens.map(Optional.some) : [nil]
             for p in [nil] + Array(t.profiles.indices).map(Optional.some) {
                 for a in [nil] + Array(t.overrides.indices).map(Optional.some) {
                     for n in pens {
-                        let old = oldRead(setting.name, t, before, profile: p, app: a, pen: n)
+                        // Layout 3 reads the old distance as pen travel.
+                        let old = setting.name == SettingKey.doubleClickTravel.name
+                            ? oldRead(SettingKey.doubleClickDistance.name, t, before, profile: p, app: a, pen: n)
+                                .flatMap { ($0 as? NSNumber)?.doubleValue }
+                                .map(SettingKey.doubleClickTravel(fromScreenPoints:))
+                            : oldRead(setting.name, t, before, profile: p, app: a, pen: n)
                         let new = newRead(setting.name, t, after, profile: p.map { t.profiles[$0].id },
                                           app: a.map { t.overrides[$0].id }, pen: n)
                         compared += 1
@@ -201,9 +209,12 @@ func check(_ before: [String: Any], label: String) {
 // MARK: - Generated domains
 
 var rng = SplitMix(state: 42)
-let settingNames = SettingKey.all.filter { !$0.isFamily && $0.group != .registry }.map(\.name)
+// Domains before layout 3 never held pen travel.
+let settingNames = SettingKey.all
+    .filter { !$0.isFamily && $0.group != .registry && $0 != .doubleClickTravel }.map(\.name)
 
 func value(for name: String) -> Any {
+    if name == SettingKey.doubleClickDistance.name { return rng.pick([0, 3, 8, 10, 12.5, 13, 16, 17, 20.0]) }
     let kind = SettingKey.named(name)?.kind ?? .string
     switch kind {
     case .bool: return rng.chance(0.5)
@@ -279,6 +290,43 @@ do {
     expect(failed?.backedUp == false && defaults.integer(forKey: SettingsMigration.layoutKey) == SettingsMigration.currentLayout,
            "a failed copy is reported and migration goes ahead")
     defaults.removePersistentDomain(forName: suite)
+}
+
+// Layout 2 to 3: only the double-click carry runs.
+do {
+    let t = "device-0x358.", profile = "8C0D3C9E-2B7A-4F25-9A61-0D4C1B5E7F00", unlisted = UUID().uuidString
+    let old = SettingKey.doubleClickDistance.name, new = SettingKey.doubleClickTravel.name
+    let before: [String: Any] = [
+        SettingsMigration.layoutKey: 2,
+        t + "_presets": try! JSONSerialization.data(withJSONObject: [["id": profile, "name": "P", "overriddenKeys": [String]()]]),
+        t + old: 10.0,
+        t + "preset-\(profile)." + old: 20.0,
+        t + "appOverride-com.example.A." + old: 0.0,
+        t + "preset-\(profile).appOverride-com.example.A." + old: 5,
+        t + "appOverride-com.example.B." + old: 15.0,
+        t + "appOverride-com.example.B." + new: 1.0,
+        t + "preset-\(unlisted).smoothingStrength": 0.5,
+        old: 12.0,
+    ]
+    let (after, report) = SettingsMigration.migrate(before)
+    let expected: [String: Double] = [
+        t + new: 4,
+        t + "preset-\(profile)." + new: 9,
+        t + "appOverride-com.example.A." + new: 0,
+        t + "preset-\(profile).appOverride-com.example.A." + new: 2,
+        t + "appOverride-com.example.B." + new: 1,
+    ]
+    for (key, travel) in expected { expectEqual(after[key] as? Double, travel, "layout 2: \(key)") }
+    for (key, value) in before where key != SettingsMigration.layoutKey {
+        expect(equal(after[key], value), "layout 2: \(key) kept")
+    }
+    expect(after[new] == nil, "layout 2: the bare distance stays bare")
+    expectEqual(after.count, before.count + 4, "layout 2: four keys added")
+    expectEqual(report.counts, ["double-click distances carried to pen travel": 4], "layout 2: only the carry runs")
+    expectEqual(after[SettingsMigration.layoutKey] as? Int, 3, "layout 2: marker moves to 3")
+    var again = after
+    again[SettingsMigration.layoutKey] = 2
+    expect(NSDictionary(dictionary: SettingsMigration.migrate(again).domain).isEqual(to: after), "layout 2: the carry is idempotent")
 }
 
 UserDefaults(suiteName: Domain.suite)?.removePersistentDomain(forName: Domain.suite)

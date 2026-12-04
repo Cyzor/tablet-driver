@@ -181,6 +181,57 @@ do {
     expect(d2["device-0xFA.tipUpAssistDelay"] == nil, "a setting the writer knew and left out is cleared")
 } catch { expect(false, "unknown settings: \(error)") }
 
+// MARK: - Double-Click Distance in pen travel
+
+do {
+    let old = SettingKey.doubleClickDistance.name, new = SettingKey.doubleClickTravel.name
+    let tablet = "device-0xFA.", textEdit = "device-0xFA.appOverride-com.apple.TextEdit."
+
+    // An earlier build's file: the distance in screen points, and no travel.
+    var source = tabletDomain()
+    source[tablet + new] = 20.0
+    source[kidPrefix + new] = 5.0
+    var env = try JSONSerialization.jsonObject(with: A.export(domain: source, build: "0.6.2")) as! [String: Any]
+    env["knows"] = (env["knows"] as! [String]).filter { $0 != new } + [old]
+    func renamed(_ d: [String: Any]) -> [String: Any] {
+        var d = d, settings = d["settings"] as? [String: Any] ?? [:]
+        if let v = settings.removeValue(forKey: new) { settings[old] = v }
+        d["settings"] = settings
+        return d
+    }
+    var t = renamed((env["tablets"] as! [[String: Any]])[0])
+    t["profiles"] = (t["profiles"] as! [[String: Any]]).map(renamed)
+    env["tablets"] = [t]
+    let file = try A.read(JSONSerialization.data(withJSONObject: env))
+    expect(file.writerKnew.contains(new), "earlier file: a writer that knew the distance knew travel")
+    expectEqual(file.tablets[0].base.layer.settings[new] as? Double, 9, "earlier file: 20 pt reads as Max")
+    expectEqual(file.tablets[0].profiles[0].arrangement.layer.settings[new] as? Double, 2, "earlier file: 5 pt reads as Low")
+
+    var d = tabletDomain()
+    d[kidPrefix + new] = 6.0
+    d[textEdit + new] = 4.0
+    importAll(file, into: &d)
+    expectEqual(d[tablet + new] as? Double, 9, "earlier file: the tablet's travel")
+    expectEqual(d[kidPrefix + new] as? Double, 2, "earlier file: the profile's travel replaces this Mac's")
+    expect(d[textEdit + new] == nil, "earlier file: travel in a layer the file leaves without a distance is cleared")
+    expectEqual(d[tablet + old] as? Double, 20, "earlier file: the distance stays for earlier builds")
+    let held = A.jsonList(d[tablet + "_presets"]).first?["overriddenKeys"] as? [String] ?? []
+    expect(held.contains(new), "earlier file: the profile lists the travel it holds")
+
+    // This build's file: travel only, so an earlier build keeps its own distance.
+    var both = tabletDomain()
+    both[tablet + new] = 2.0
+    both[tablet + old] = 7.0
+    let ours = try JSONSerialization.jsonObject(with: A.export(domain: both, build: "harness")) as! [String: Any]
+    let settings = (ours["tablets"] as! [[String: Any]])[0]["settings"] as? [String: Any] ?? [:]
+    expect(settings[old] == nil && same(settings[new], 2.0), "export: travel without the distance")
+    expect(!(ours["knows"] as! [String]).contains(old), "export: knows leaves the distance out")
+    var here = tabletDomain()
+    here[kidPrefix + old] = 15.0
+    importAll(try A.read(A.export(domain: both, build: "harness")), into: &here)
+    expectEqual(here[kidPrefix + old] as? Double, 15, "this build's file: a distance stored here stays")
+} catch { expect(false, "double-click travel: \(error)") }
+
 // MARK: - Matching and names
 
 do {

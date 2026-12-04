@@ -525,8 +525,10 @@ final class TabletSettings: ObservableObject {
     @Published var pressureSmoothingStrength: Double = 0.0 {
         didSet { persist("pressureSmoothingStrength", pressureSmoothingStrength) }
     }
-    @Published var doubleClickDistance: Double = 10.0 {
-        didSet { persist("doubleClickDistance", doubleClickDistance) }
+    /// Double-Click Distance in points of pen travel, 1/72 inch on the
+    /// tablet. See `DoubleClickJudge`.
+    @Published var doubleClickTravel: Double = SettingKey.doubleClickTravel.defaultDouble {
+        didSet { persist("doubleClickTravel", doubleClickTravel) }
     }
     @Published var invertRotation: Bool = false {
         didSet { persist("invertRotation", invertRotation) }
@@ -990,13 +992,15 @@ final class TabletSettings: ObservableObject {
     }
 
     /// The settings stored in the layer at `prefix`, a pen's own included,
-    /// leaving out item lists and the layers nested inside it.
+    /// leaving out item lists, the layers nested inside it, and retired
+    /// values kept for older builds.
     func storedKeyNames(under prefix: String, in values: [String: Any]) -> Set<String> {
         var names = Set<String>()
         for key in values.keys where key.hasPrefix(prefix) {
             var name = key.dropFirst(prefix.count)
             if name.hasPrefix("tool-"), let dot = name.firstIndex(of: ".") { name = name[name.index(after: dot)...] }
-            guard !name.hasPrefix("_"), !name.hasPrefix("appOverride-"), !name.hasPrefix("preset-") else { continue }
+            guard !name.hasPrefix("_"), !name.hasPrefix("appOverride-"), !name.hasPrefix("preset-"),
+                  SettingKey.named(String(name))?.retired != true else { continue }
             names.insert(String(name))
         }
         return names

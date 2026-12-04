@@ -665,9 +665,7 @@ final class InputInjector: @unchecked Sendable {
 
     // MARK: - Click state
 
-    private var lastClickPosition: CGPoint = .zero
-    private var lastClickTime: TimeInterval = 0
-    private var clickCount: Int = 0
+    private var doubleClickJudge = DoubleClickJudge()
     var activeClickCount: Int = 1
 
     // MARK: - Express key / touch ring state
@@ -1162,33 +1160,25 @@ final class InputInjector: @unchecked Sendable {
 
     // MARK: - Click resolution
 
-    /// Points a second tap may land from the first and still count as a
-    /// double-click, at Double-Click Distance Off.
-    static let minimumDoubleClickDistance: Double = 2
-
+    /// The click count for a press at `candidate`; see `DoubleClickJudge`.
+    /// `pen` is the pen's point for a pen-tip press, nil for a touch tap or
+    /// a mouse-mode click.
     func resolveClick(
         _ candidate: CGPoint,
+        pen: TabletPoint? = nil,
         snapshot: InjectionSnapshot
     ) -> (CGPoint, Int) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let dist = hypot(
-            candidate.x - lastClickPosition.x,
-            candidate.y - lastClickPosition.y)
-
-        // Off (0) still allows a little wobble, and no value counts tighter
-        // than Off, so the slider runs one way.
-        let countThreshold = max(snapshot.doubleClickDistance, Self.minimumDoubleClickDistance)
-        let withinTime = now - lastClickTime < snapshot.doubleClickInterval
-        let withinDist = dist < countThreshold
-
-        if withinTime && withinDist { clickCount += 1 } else { clickCount = 1 }
-
+        let click = DoubleClickJudge.Click(
+            screen: candidate,
+            penMM: pen.flatMap { displayMapper.penMillimeters($0, deviceProductID: deviceProductID) },
+            time: ProcessInfo.processInfo.systemUptime)
+        let count = doubleClickJudge.count(
+            click, travel: snapshot.doubleClickTravel, interval: snapshot.doubleClickInterval,
+            screenPointsPerMM: displayMapper.screenPointsPerMM(deviceProductID: deviceProductID))
         // Report the real pen position. Snapping the second click to the first
         // teleported the cursor and triggered drags; apps match double-clicks by
         // time and distance, not exact pixels.
-        lastClickPosition = candidate
-        lastClickTime = now
-        return (candidate, clickCount)
+        return (candidate, count)
     }
 
     // MARK: - Synthetic-modifier state (posting layer in InputInjector+CGEvents.swift)
