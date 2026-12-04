@@ -51,18 +51,3 @@ final class LiveTouchPublisher: ObservableObject, @unchecked Sendable {  // spli
     /// active scratchpad doesn't benefit from canvas redraws faster than this.
     static let publishInterval: TimeInterval = 1.0 / 30.0
 }
-
-/// Manages IOHIDManager lifecycle, per-device contexts, and proximity-based
-/// activation for multi-tablet support.
-///
-/// Each connected tablet gets its own `DeviceContext` (settings, injector,
-/// driver).  Only the *active* context posts CGEvents — activation happens
-/// automatically when a pen enters proximity on a given tablet.
-///
-/// `@MainActor` for this class's own observable state. Injection is **not**
-/// main-thread work: IOHIDManager runs on HIDThread, and the active injector's
-/// `inject()` is called inline there, reading only `injectionSnapshot`. Main
-/// owns device lifecycle and UI, reached via a gated `Task { @MainActor }` so
-/// ordinary in-proximity reports allocate none. When main needs an injector
-/// to act, as on a context switch, it sends the work to HIDThread. See "Two
-/// Threads" in `Architecture.md`.

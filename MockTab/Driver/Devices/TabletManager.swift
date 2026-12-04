@@ -11,6 +11,20 @@ import TabletKit
 
 private let logger = Logger(subsystem: "com.cyzor.mocktab", category: "manager")
 
+/// Manages IOHIDManager lifecycle, per-device contexts, and proximity-based
+/// activation for multi-tablet support.
+///
+/// Each connected tablet gets its own `DeviceContext` (settings, injector,
+/// driver).  Only the *active* context posts CGEvents — activation happens
+/// automatically when a pen enters proximity on a given tablet.
+///
+/// `@MainActor` for this class's own observable state. Injection is **not**
+/// main-thread work: IOHIDManager runs on HIDThread, and the active injector's
+/// `inject()` runs inline there, reading only `injectionSnapshot`. Main
+/// owns device lifecycle and UI, reached via a gated `Task { @MainActor }` so
+/// ordinary in-proximity reports allocate none. When main needs an injector
+/// to act, as on a context switch, it sends the work to HIDThread. See "Two
+/// Threads" in `Architecture.md`.
 @MainActor
 final class TabletManager: ObservableObject {
 
@@ -779,7 +793,7 @@ final class TabletManager: ObservableObject {
         // Only handed back to main.
         nonisolated(unsafe) let device = device
 
-        // ── Tool-enter closure (IntuosV2 only) ──────────────────────────────
+        // ── Tool-enter closure ──────────────────────────────────────────────
         // Called on HIDThread — hop to main before touching @Published properties.
         let onToolEnter: @Sendable (ToolIdentity) -> Void = { [weak self, contextHandle] identity in
             ThreadContract.expectPenThread()
@@ -834,8 +848,8 @@ final class TabletManager: ObservableObject {
                     injector.releaseHeldStateForToolChange()
                 }
             }
-            // Published values are set only on a change, so a repeated enter
-            // from the same tool doesn't redraw the panes.
+            // Each published value changes only when the tool's differs, so a
+            // repeated enter from the same tool doesn't redraw the panes.
             if context.activeToolSerial != identity.serial { context.activeToolSerial = identity.serial }
             if context.activeToolIsMouse != identity.isMouse { context.activeToolIsMouse = identity.isMouse }
             if context.activeToolCode != identity.toolCode { context.activeToolCode = identity.toolCode }
@@ -854,8 +868,9 @@ final class TabletManager: ObservableObject {
             if context.settings.activeTool !== toolSets { context.settings.activeTool = toolSets }
             // Settings must resolve here — the lookup needs the registry and
             // settings store, neither reachable from HIDThread. Arriving late
-            // affects only tuning, not tool recognition. Handed over on
-            // HIDThread: its `didSet` reconciles modifier state owned there.
+            // affects only tuning, not tool recognition. The injector takes
+            // them on HIDThread, where its `didSet` reconciles the modifier
+            // state it owns.
             // The identity fields aren't re-set here; the synchronous block
             // above always sets them, and a late copy could overwrite a newer
             // pen's.
@@ -1001,7 +1016,7 @@ final class TabletManager: ObservableObject {
             // context-switch block above).
             self.penEnteredProximity()
 
-            // Skip UI updates when MockTab is in the background OR the Info/Buttons
+            // Skip UI updates when MockTab is in the background or the Info/Buttons
             // tab isn't visible. This eliminates every @Published write during
             // normal drawing use, including when MockTab is backgrounded.
             guard appIsFrontmost && infoViewVisible else { return }
