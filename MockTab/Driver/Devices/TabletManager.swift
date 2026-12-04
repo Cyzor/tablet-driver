@@ -792,7 +792,7 @@ final class TabletManager: ObservableObject {
     ) -> SessionDriver.Callbacks {
         // Only handed back to main.
         nonisolated(unsafe) let device = device
-        let handlers = TabletCallbacks(contextHandle: contextHandle)
+        let handlers = TabletCallbacks(contextHandle: contextHandle, manager: self)
 
         // ── Tool-enter closure ──────────────────────────────────────────────
         // Called on HIDThread — hop to main before touching @Published properties.
@@ -1090,36 +1090,7 @@ final class TabletManager: ObservableObject {
             } // end Task @MainActor
         }
 
-        // ── Battery status closure ───────────────────────────────────────────
-        // Called when a Bluetooth tablet or the wireless kit reports its battery.
-        // Some decoders report it with every report, so this hops to main only
-        // when the reading or the context changes. A nil percentage while
-        // charging means the level is unknown.
-        // Called on HIDThread — hop to main.
-        struct BatteryReading: Equatable {
-            let context: ObjectIdentifier
-            let percent: Int?
-            let charging: Bool
-        }
-        let lastBattery = OSAllocatedUnfairLock<BatteryReading?>(initialState: nil)
-        let onBattery: @Sendable (Int?, Bool) -> Void = { [weak self, contextHandle] percent, charging in
-            ThreadContract.expectPenThread()
-            guard let context = contextHandle.context else { return }
-            let reading = BatteryReading(
-                context: ObjectIdentifier(context), percent: percent, charging: charging)
-            let changed = lastBattery.withLock { last -> Bool in
-                guard last != reading else { return false }
-                last = reading
-                return true
-            }
-            guard changed else { return }
-            Task { @MainActor [weak self, weak context] in
-            guard let self, let context else { return }
-            context.applyBatteryReading(percent: percent, charging: charging)
-            self.updateDockBadge()
-            } // end Task @MainActor
-        }
-
+        let onBattery: @Sendable (Int?, Bool) -> Void = { handlers.battery(percent: $0, charging: $1) }
         let onWirelessLink: @Sendable (Bool) -> Void = { handlers.wirelessLink($0) }
         let onMouseButton: @Sendable (UInt8) -> Void = { handlers.mouseButtons($0) }
 
@@ -1642,7 +1613,7 @@ final class TabletManager: ObservableObject {
         return value as? Bool == true
     }()
 
-    private func updateDockBadge() {
+    func updateDockBadge() {
         let anyLow = deviceContexts.values.contains {
             guard let pct = $0.batteryPercent else { return false }
             return pct < 20 && !$0.batteryCharging
