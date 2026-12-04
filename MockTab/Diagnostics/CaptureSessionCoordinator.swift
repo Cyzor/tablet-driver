@@ -653,7 +653,7 @@ final class CaptureSessionCoordinator: ObservableObject {
         let deviceProductID = IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int
 
         // A capture whose header can't name the hardware can't become a
-        // registry entry — TabletKit/tools/triage_discovery.py rejects exactly this.
+        // registry entry — TabletKit/tools/triage-discovery.py rejects exactly this.
         // Better to say so now than after an hour of collecting.
         guard let vendorID, let deviceProductID, deviceProductID != 0 else { return nil }
 

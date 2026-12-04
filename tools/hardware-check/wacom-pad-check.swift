@@ -17,7 +17,7 @@
 // The terminal needs Accessibility and Input Monitoring. Built against
 // TabletKit by hardware-check.sh.
 //
-// Usage: wacom_pad_check --pid <MockTab pid> --label <build> --out <dir>
+// Usage: wacom-pad-check --pid <MockTab pid> --label <build> --out <dir>
 //
 // Writes one result per tablet, named after the build and product ID, and
 // skips a tablet whose saved run used every control.
@@ -38,7 +38,7 @@ func say(_ s: String) { print(s); fflush(stdout) }
 let mocktabPID = option("--pid").flatMap { Int64($0) } ?? 0
 let outPath = option("--out") ?? ""
 if mocktabPID == 0 || outPath.isEmpty {
-    say("usage: wacom_pad_check --pid <MockTab pid> --label <build> --out <dir>")
+    say("usage: wacom-pad-check --pid <MockTab pid> --label <build> --out <dir>")
     exit(64)
 }
 let label = option("--label") ?? "?"

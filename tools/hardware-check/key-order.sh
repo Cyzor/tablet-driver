@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds and runs wacom_key_order, which checks a Wacom tablet's key order
+# Builds and runs wacom-key-order, which checks a Wacom tablet's key order
 # against the Buttons pane's control map one key at a time. Keep MockTab
 # running. The terminal needs Input Monitoring.
 #
@@ -14,7 +14,7 @@ KIT="$WORK/tabletkit"
 FIGURES="$ROOT/MockTab/Figures"
 SETTINGS="$ROOT/MockTab/Settings"
 # The files MockTabTests compiles for the control map.
-SOURCES=("$HERE/wacom_key_order.swift" "$FIGURES/TabletControlMap.swift" "$FIGURES/TabletLayoutIdentity.swift"
+SOURCES=("$HERE/wacom-key-order.swift" "$FIGURES/TabletControlMap.swift" "$FIGURES/TabletLayoutIdentity.swift"
          "$FIGURES/TabletLayoutTable.swift" "$FIGURES/TabletFigure.swift" "$SETTINGS/Model/TabletOrientation.swift"
          "$SETTINGS/Model/ButtonBinding.swift" "$SETTINGS/Serialization/UnknownFieldsCodec.swift")
 
@@ -25,9 +25,9 @@ if [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit
     swiftc -O -parse-as-library -module-name TabletKit -package-name TabletKit -emit-module \
         -emit-module-path "$KIT/TabletKit.swiftmodule" -emit-library -static -o "$KIT/libTabletKit.a" \
         $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift')
-    rm -f "$WORK/bin/wacom_key_order"
+    rm -f "$WORK/bin/wacom-key-order"
 fi
-BIN="$WORK/bin/wacom_key_order"
+BIN="$WORK/bin/wacom-key-order"
 if [[ ! -x "$BIN" || -n $(find "${SOURCES[@]}" -newer "$BIN") ]]; then
     swiftc -O -parse-as-library -I "$KIT" -L "$KIT" -lTabletKit "${SOURCES[@]}" -o "$BIN"
 fi

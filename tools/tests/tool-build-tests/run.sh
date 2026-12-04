@@ -31,9 +31,9 @@ build key-order bash "$T/hardware-check/key-order.sh" --build-only
 build recording-check sh "$T/recording-check/run.sh" --build-only
 build wacom-settings sh "$T/wacom-settings/run.sh" --build-only
 build event-probe swiftc -O "$T/event-probe/main.swift" -o "$WORK/event-probe"
-build gpu-probe swiftc -O "$T/capture/gpu_bandwidth_stress_probe.swift" -framework Metal -o "$WORK/gpu-probe"
-build ram-probe swiftc -O "$T/capture/ram_pressure_probe.swift" -o "$WORK/ram-probe"
-for c in capture/hid_descriptor_dump capture/hid_feature_get capture/hid_input_capture latency/driver_latency_probe; do
+build gpu-probe swiftc -O "$T/capture/gpu-bandwidth-stress-probe.swift" -framework Metal -o "$WORK/gpu-probe"
+build ram-probe swiftc -O "$T/capture/ram-pressure-probe.swift" -o "$WORK/ram-probe"
+for c in capture/hid-descriptor-dump capture/hid-feature-get capture/hid-input-capture latency/driver-latency-probe; do
     build "${c#*/}" clang -framework IOKit -framework CoreFoundation -framework ApplicationServices \
         "$T/$c.c" -o "$WORK/${c#*/}"
 done

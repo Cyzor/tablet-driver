@@ -49,7 +49,7 @@ Most drawing code lives in `MockTab/Figures/`:
 - **Wrong or missing layout:** edit `TabletLayoutExtras` at the end of
   `TabletLayoutIdentity.swift`. It can add controls, replace a layout, or
   add a model. Do not edit `TabletLayoutTable.swift` by hand;
-  `tools/registry/generate_tablet_layouts.py` generates it from libwacom.
+  `tools/registry/generate-tablet-layouts.py` generates it from libwacom.
 - **Wrong control highlights:** run `tools/hardware-check/key-order.sh`,
   then correct the family's rule in `TabletControlMap.swift`. Keep
   MockTab running and give the terminal Input Monitoring permission.

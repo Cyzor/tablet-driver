@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""strain_summary.py — summarize strain-bench.sh logs against baseline.txt.
+"""strain-summary.py — summarize strain-bench.sh logs against baseline.txt.
 
 Usage:
-    python3 tools/latency/strain_summary.py <log-dir> [--context TEXT] [--update]
+    python3 tools/latency/strain-summary.py <log-dir> [--context TEXT] [--update]
 
-Reads <condition>.log files written by driver_latency_probe.c. Prefers the
+Reads <condition>.log files written by driver-latency-probe.c. Prefers the
 probe's exact pairs; falls back to next-event pairing when the driver doesn't
 stamp report times. Warns when p95 or p99 grew past the baseline by more than
 both limits below. Never fails.

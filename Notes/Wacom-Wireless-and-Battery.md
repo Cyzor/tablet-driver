@@ -41,7 +41,7 @@ split. (observed)
 
 32 bytes. `[1]` bit 0 set means a tablet is linked. While linked, `[5]`
 carries the battery level (above) and `[6]`–`[7]` the linked tablet's
-product ID, big-endian. When the link drops, the kernel forgets the tablet
+product ID, big-endian. When the link is lost, the kernel forgets the tablet
 and its battery. (kernel)
 
 TabletKit's gen 2 decoder instead reads whole values of `[1]` (`0x02`

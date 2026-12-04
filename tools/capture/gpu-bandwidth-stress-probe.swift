@@ -1,4 +1,4 @@
-// gpu_bandwidth_stress_probe.swift — saturate unified-memory bandwidth, not
+// gpu-bandwidth-stress-probe.swift — saturate unified-memory bandwidth, not
 // GPU compute occupancy, standing in for local-LLM inference load.
 //
 // An earlier compute-only probe fully pegged GPU compute occupancy (confirmed via
@@ -10,8 +10,8 @@
 // cache) to test that theory directly.
 //
 // Usage:
-//   swiftc -O -o gpu_bandwidth_stress_probe gpu_bandwidth_stress_probe.swift -framework Metal
-//   ./gpu_bandwidth_stress_probe [seconds] [buffer-MB-per-stream]
+//   swiftc -O -o gpu-bandwidth-stress-probe gpu-bandwidth-stress-probe.swift -framework Metal
+//   ./gpu-bandwidth-stress-probe [seconds] [buffer-MB-per-stream]
 //   (defaults: 30s, 512MB per buffer — several GB/s+ of traffic per pass)
 //
 // Start it, then scrub the pen over the Dock while it runs. Ctrl-C stops

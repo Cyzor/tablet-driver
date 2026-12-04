@@ -1,7 +1,7 @@
 #!/bin/bash
 # Measure MockTab's pen latency under system strain, against a baseline.
 #
-# Runs driver_latency_probe for a fixed window under each condition: idle,
+# Runs driver-latency-probe for a fixed window under each condition: idle,
 # every core busy, GPU memory traffic, and memory pressure. Quick Keys display
 # writes are a fifth condition, left out by default since few people own one.
 # Prints p50, p95, p99, and maximum per condition, and warns when one grew
@@ -27,9 +27,9 @@ CONDITIONS="${STRAIN_CONDITIONS:-idle cpu gpu memory}"
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_DIR="/tmp/mocktab-strain-$(date +%Y%m%d-%H%M%S)"
-PROBE=/tmp/driver_latency_probe
-GPU_LOAD=/tmp/gpu_bandwidth_stress_probe
-RAM_LOAD=/tmp/ram_pressure_probe
+PROBE=/tmp/driver-latency-probe
+GPU_LOAD=/tmp/gpu-bandwidth-stress-probe
+RAM_LOAD=/tmp/ram-pressure-probe
 mkdir -p "$LOG_DIR"
 
 build() {
@@ -40,10 +40,10 @@ build() {
         "$@" "$src" -o "$bin"
     fi
 }
-build "$ROOT/tools/latency/driver_latency_probe.c" "$PROBE" \
+build "$ROOT/tools/latency/driver-latency-probe.c" "$PROBE" \
     clang -framework IOKit -framework CoreFoundation -framework ApplicationServices
-build "$ROOT/tools/capture/gpu_bandwidth_stress_probe.swift" "$GPU_LOAD" swiftc -O -framework Metal
-build "$ROOT/tools/capture/ram_pressure_probe.swift" "$RAM_LOAD" swiftc -O
+build "$ROOT/tools/capture/gpu-bandwidth-stress-probe.swift" "$GPU_LOAD" swiftc -O -framework Metal
+build "$ROOT/tools/capture/ram-pressure-probe.swift" "$RAM_LOAD" swiftc -O
 
 app_pid=$(pgrep -x MockTab | head -1) || { echo "strain-bench: MockTab isn't running"; exit 1; }
 app_path=$(ps -o comm= -p "$app_pid" | sed 's#/Contents/MacOS/MockTab$##')
@@ -117,4 +117,4 @@ tablet=$(sed -n 's/^\[matched\] \(.*\) — .*/\1/p' "$LOG_DIR"/*.log 2>/dev/null
 context="$(date +%Y-%m-%d), $tablet,"
 context+=" macOS $(sw_vers -productVersion), $(sysctl -n hw.model), MockTab $app_version ($app_build)"
 echo
-python3 "$ROOT/tools/latency/strain_summary.py" "$LOG_DIR" --context "$context" ${UPDATE:+"$UPDATE"}
+python3 "$ROOT/tools/latency/strain-summary.py" "$LOG_DIR" --context "$context" ${UPDATE:+"$UPDATE"}

@@ -10,4 +10,4 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
-python3 -I "$DIR/check_symbols.py" "$ROOT"
+python3 -I "$DIR/check-symbols.py" "$ROOT"

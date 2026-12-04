@@ -1,10 +1,10 @@
 #!/usr/sbin/dtrace -s
 /*
- * hid_connect_capture.d — capture a driver's full setup sequence on device connect.
+ * hid-connect-capture.d — capture a driver's full setup sequence on device connect.
  *
  * Usage:
- *   sudo dtrace -s tools/capture/hid_connect_capture.d -p <driver-pid> \
- *       > /tmp/hid_connect_capture.log 2>&1
+ *   sudo dtrace -s tools/capture/hid-connect-capture.d -p <driver-pid> \
+ *       > /tmp/hid-connect-capture.log 2>&1
  *   Then unplug and replug the device USB cable.
  *   Wait ~5 s after replug, then Ctrl-C.
  *
@@ -19,7 +19,7 @@
 #pragma D option bufsize=16m
 
 BEGIN {
-    printf("=== hid_connect_capture — unplug then replug device now ===\n\n");
+    printf("=== hid-connect-capture — unplug then replug device now ===\n\n");
 }
 
 /* ── Device lifecycle ─────────────────────────────────────────────────── */

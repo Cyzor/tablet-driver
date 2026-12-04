@@ -1,9 +1,9 @@
-// ram_pressure_probe.swift — hold a large resident memory footprint and keep
+// ram-pressure-probe.swift — hold a large resident memory footprint and keep
 // it "hot" (touched, uncompressible, unswappable-in-practice), standing in
 // for a local LLM's multi-GB resident weight set.
 //
 // Both a compute-only probe (full occupancy) and
-// `gpu_bandwidth_stress_probe` (504 GB/s sustained streaming) produced zero
+// `gpu-bandwidth-stress-probe` (504 GB/s sustained streaming) produced zero
 // cursor lag — ruling out raw GPU throughput as the trigger. This probe
 // tests a different theory: system-wide memory *pressure* (approaching
 // physical RAM capacity, forcing the compressor/swap into action) rather
@@ -14,8 +14,8 @@
 // but save your work first. Ctrl-C exits immediately and frees everything.
 //
 // Usage:
-//   swiftc -O -o ram_pressure_probe ram_pressure_probe.swift
-//   ./ram_pressure_probe [seconds] [target-GB]
+//   swiftc -O -o ram-pressure-probe ram-pressure-probe.swift
+//   ./ram-pressure-probe [seconds] [target-GB]
 //   (defaults: 30s, target = physical RAM minus 8GB headroom)
 
 import Foundation

@@ -1,5 +1,5 @@
 # dmgbuild settings for the MockTab installer DMG.
-# Invoked by release.sh via: dmgbuild -s dmg_settings.py -D app=<path> -D background=<png> "MockTab <ver>" <dmg-path>
+# Invoked by release.sh via: dmgbuild -s dmg-settings.py -D app=<path> -D background=<png> "MockTab <ver>" <dmg-path>
 #
 # Install: pip3 install dmgbuild
 
@@ -8,7 +8,7 @@ import os
 application = defines.get("app")
 appname = os.path.basename(application)
 
-# dmgbuild pairs dmg_background.png with its @2x sibling into a Retina TIFF.
+# dmgbuild pairs dmg-background.png with its @2x sibling into a Retina TIFF.
 background = defines.get("background")
 
 format = "UDZO"

@@ -1,28 +1,28 @@
 #!/usr/sbin/dtrace -s
 /*
- * hid_traffic_capture.d — capture SetReport/GetReport traffic during live use.
+ * hid-traffic-capture.d — capture SetReport/GetReport traffic during live use.
  *
- * Companion to hid_connect_capture.d: that script captures the driver's init sequence
+ * Companion to hid-connect-capture.d: that script captures the driver's init sequence
  * on device connect; this one is meant to stay attached afterward and catch
  * reports triggered by interacting with the device (e.g. pressing a
- * button), without the timestamp/lifecycle bookkeeping hid_connect_capture.d
+ * button), without the timestamp/lifecycle bookkeeping hid-connect-capture.d
  * adds for the connect sequence.
  *
  * Requires SIP disabled (pid$target provider). Superseded for most read-only
- * capture needs by tools/capture/hid_input_capture.c and tools/capture/hid_descriptor_dump.c,
+ * capture needs by tools/capture/hid-input-capture.c and tools/capture/hid-descriptor-dump.c,
  * which need no SIP disable — keep this for cases that need to see outbound
  * SetReport/GetReport traffic a specific driver process is sending, not just
  * inbound reports.
  *
  * Usage:
- *   sudo dtrace -s tools/capture/hid_traffic_capture.d -p <driver-pid>
+ *   sudo dtrace -s tools/capture/hid-traffic-capture.d -p <driver-pid>
  *   Then trigger the button/action you want to observe.
  */
 
 #pragma D option quiet
 #pragma D option switchrate=10hz
 
-BEGIN { printf("=== hid_traffic_capture running — trigger the action now ===\n"); }
+BEGIN { printf("=== hid-traffic-capture running — trigger the action now ===\n"); }
 
 pid$target:IOKit:IOHIDDeviceSetReport:entry
 {

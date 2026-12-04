@@ -86,7 +86,7 @@ reports.
 Ignore the `0x81` mask and a lifted finger can stay down for the rest of
 the session. Nobody has mapped which key sets which pad bit.
 
-**Don't drop touch while the pen is in range.** The kernel does, but a pen
+**Keep touch while the pen is in range.** The kernel ignores it, but a pen
 resting in low-confidence hover (half the hover reports from a PTH-850 Grip
 Pen) then kills touch for as long as a hand is near the tablet. Arbitrate
 using sustained pen activity rather than raw proximity. (observed)

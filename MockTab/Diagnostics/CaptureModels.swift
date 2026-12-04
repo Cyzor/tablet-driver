@@ -74,7 +74,7 @@ struct CaptureSenseOnlyPen: Codable {
 /// Output of a capture session. Records every report ID seen and, for each,
 /// which byte positions varied and what values they took.
 ///
-/// Consumed by `TabletKit/tools/triage_discovery.py` and read by hand when adding a new
+/// Consumed by `TabletKit/tools/triage-discovery.py` and read by hand when adding a new
 /// device to the registry.
 struct CaptureResult: Codable {
     /// Format history. Every field added since 8 is optional or defaults to

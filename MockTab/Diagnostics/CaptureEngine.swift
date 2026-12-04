@@ -795,7 +795,7 @@ final class CaptureEngine: ObservableObject {
     ///
     /// The primary interface — chosen just below, by descriptor contents —
     /// also fills the top-level `reports`/`hidReportDescriptor`, which is what
-    /// a `captureVersion` 6 reader (`TabletKit/tools/triage_discovery.py` as
+    /// a `captureVersion` 6 reader (`TabletKit/tools/triage-discovery.py` as
     /// shipped) knows how to read. `deviceInfo` stays keyed to `sessions[0]`,
     /// the interface the registry lookup was built around. Every interface,
     /// primary included, is additionally listed in `interfaces`. Tool codes

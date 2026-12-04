@@ -132,8 +132,8 @@ spctl --assess --type execute --verbose "$APP_PATH"
 
 echo "==> Building DMG"
 source tools/release/dmgbuild.sh
-"$DMGBUILD" -s tools/release/dmg_settings.py -D app="$APP_PATH" \
-    -D background=tools/release/dmg_background.png \
+"$DMGBUILD" -s tools/release/dmg-settings.py -D app="$APP_PATH" \
+    -D background=tools/release/dmg-background.png \
     "$TITLE" "$DMG_PATH"
 
 # Gatekeeper rejects an unsigned DMG even when it's notarized and stapled.

@@ -1,5 +1,5 @@
 /*
- * hid_input_capture.c — raw HID input-report logger for any vendor/product.
+ * hid-input-capture.c — raw HID input-report logger for any vendor/product.
  *
  * Opens the device directly via IOHIDManager (kIOHIDOptionsTypeNone — not
  * exclusive), so it works alongside a vendor's own driver/app that already
@@ -8,12 +8,12 @@
  * no dtrace, no vendor cooperation required.
  *
  * Build:
- *   clang -framework IOKit -framework CoreFoundation tools/capture/hid_input_capture.c \
- *         -o /tmp/hid_input_capture
+ *   clang -framework IOKit -framework CoreFoundation tools/capture/hid-input-capture.c \
+ *         -o /tmp/hid-input-capture
  *
  * Run:
- *   /tmp/hid_input_capture <vid-hex> [pid-hex]
- *   e.g. /tmp/hid_input_capture 28bd 0914
+ *   /tmp/hid-input-capture <vid-hex> [pid-hex]
+ *   e.g. /tmp/hid-input-capture 28bd 0914
  *
  * If pid is omitted, matches every product under that vendor ID and prints
  * which VID/PID matched so you can narrow it down on a second run. Also

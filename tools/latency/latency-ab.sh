@@ -1,5 +1,5 @@
 #!/bin/sh
-# latency_ab.sh — friendly wrapper around driver_latency_probe.c.
+# latency-ab.sh — friendly wrapper around driver-latency-probe.c.
 #
 # Builds the probe if needed, walks you through one leg of the A/B (vendor
 # driver OR MockTab, not both), and saves the output to a log file with a
@@ -7,14 +7,14 @@
 # the two logs to latency_summary.py.
 #
 # Usage:
-#   tools/latency/latency_ab.sh <vid-hex> <pid-hex> <label>
-#   e.g. tools/latency/latency_ab.sh 28bd 0914 vendor
-#        tools/latency/latency_ab.sh 28bd 0914 mocktab
+#   tools/latency/latency-ab.sh <vid-hex> <pid-hex> <label>
+#   e.g. tools/latency/latency-ab.sh 28bd 0914 vendor
+#        tools/latency/latency-ab.sh 28bd 0914 mocktab
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BIN=/tmp/driver_latency_probe
+BIN=/tmp/driver-latency-probe
 LOG_DIR=/tmp/mocktab-latency-logs
 
 if [ "$#" -lt 3 ]; then
@@ -30,10 +30,10 @@ LABEL="$3"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/$LABEL-$(date +%Y%m%d-%H%M%S).log"
 
-if [ ! -x "$BIN" ] || [ "$SCRIPT_DIR/driver_latency_probe.c" -nt "$BIN" ]; then
+if [ ! -x "$BIN" ] || [ "$SCRIPT_DIR/driver-latency-probe.c" -nt "$BIN" ]; then
     echo "Building probe..."
     clang -framework IOKit -framework CoreFoundation -framework ApplicationServices \
-        "$SCRIPT_DIR/driver_latency_probe.c" -o "$BIN"
+        "$SCRIPT_DIR/driver-latency-probe.c" -o "$BIN"
 fi
 
 echo "=========================================================="

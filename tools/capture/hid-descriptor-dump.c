@@ -1,5 +1,5 @@
 /*
- * hid_descriptor_dump.c — dump a device's parsed HID report descriptor.
+ * hid-descriptor-dump.c — dump a device's parsed HID report descriptor.
  *
  * Mirrors MockTab/Diagnostics/LiveHIDDescriptorInspector.swift's element walk (usage
  * page / usage / size / count per field, grouped by report ID + direction),
@@ -8,13 +8,13 @@
  * safe to run alongside a vendor driver that already has it open.
  *
  * Build:
- *   clang -framework IOKit -framework CoreFoundation tools/capture/hid_descriptor_dump.c \
- *         -o /tmp/hid_descriptor_dump
+ *   clang -framework IOKit -framework CoreFoundation tools/capture/hid-descriptor-dump.c \
+ *         -o /tmp/hid-descriptor-dump
  *
  * Run:
- *   /tmp/hid_descriptor_dump <vid-hex> [pid-hex]
- *   e.g. /tmp/hid_descriptor_dump 056a       (all Wacom devices)
- *   e.g. /tmp/hid_descriptor_dump 28bd 0914  (one Xencelabs device)
+ *   /tmp/hid-descriptor-dump <vid-hex> [pid-hex]
+ *   e.g. /tmp/hid-descriptor-dump 056a       (all Wacom devices)
+ *   e.g. /tmp/hid-descriptor-dump 28bd 0914  (one Xencelabs device)
  */
 
 #include <IOKit/hid/IOHIDLib.h>

@@ -11,7 +11,7 @@
 // Opens the device without seizing it, so MockTab keeps receiving everything.
 // The terminal needs Accessibility and Input Monitoring.
 //
-// Usage: xencelabs_check --pid <MockTab pid> --label <build> --out <dir>
+// Usage: xencelabs-check --pid <MockTab pid> --label <build> --out <dir>
 //
 // Writes one result per device, named after the build and product ID, and
 // skips a device whose saved run used every control.
@@ -31,7 +31,7 @@ func say(_ s: String) { print(s); fflush(stdout) }
 let mocktabPID = option("--pid").flatMap { Int64($0) } ?? 0
 let outPath = option("--out") ?? ""
 if mocktabPID == 0 || outPath.isEmpty {
-    say("usage: xencelabs_check --pid <MockTab pid> --label <build> --out <dir>")
+    say("usage: xencelabs-check --pid <MockTab pid> --label <build> --out <dir>")
     exit(64)
 }
 let label = option("--label") ?? "?"

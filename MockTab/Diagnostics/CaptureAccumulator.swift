@@ -137,7 +137,7 @@ struct ByteValueSet: Sendable, Equatable {
 ///
 /// Keeps no raw samples: an hour at ~100 reports/sec is ~360k reports.
 /// Everything the capture file reports, and everything
-/// `TabletKit/tools/triage_discovery.py` reads, is derived incrementally in
+/// `TabletKit/tools/triage-discovery.py` reads, is derived incrementally in
 /// fixed space.
 final class CaptureAccumulator: Sendable {
 

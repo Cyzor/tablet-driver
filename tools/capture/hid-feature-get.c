@@ -9,8 +9,8 @@
 // waiting on the BLE input-report tool-announcement frame. No SIP or
 // dtrace needed.
 //
-// Build:  clang -framework IOKit -framework CoreFoundation tools/capture/hid_feature_get.c -o hid_feature_get
-// Usage:  hid_feature_get <vid-hex> <pid-hex> <report-id-hex> [report-id-hex ...]
+// Build:  clang -framework IOKit -framework CoreFoundation tools/capture/hid-feature-get.c -o hid-feature-get
+// Usage:  hid-feature-get <vid-hex> <pid-hex> <report-id-hex> [report-id-hex ...]
 //         Re-issues all GETs every 2 seconds so you can swap pens between
 //         reads and diff the output. Ctrl-C to stop.
 //

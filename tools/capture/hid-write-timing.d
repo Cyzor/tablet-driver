@@ -6,10 +6,10 @@
 /*
  * Times MockTab's tablet control writes, and how long its main thread waits
  * when a tablet disconnects or the app quits. Reads no process memory, so it
- * runs with SIP enabled; hid_setreport_capture.d shows the bytes but needs
+ * runs with SIP enabled; hid-setreport-capture.d shows the bytes but needs
  * SIP off.
  *
- * Usage: sudo dtrace -s tools/capture/hid_write_timing.d -p <MockTab pid>
+ * Usage: sudo dtrace -s tools/capture/hid-write-timing.d -p <MockTab pid>
  *
  * Times are milliseconds since the script started. "main waited" lines are
  * main-thread dispatch syncs over 1 ms. The script learns which thread is
@@ -22,7 +22,7 @@
 BEGIN
 {
         start = timestamp;
-        printf("=== hid_write_timing running; Ctrl-C to stop ===\n");
+        printf("=== hid-write-timing running; Ctrl-C to stop ===\n");
 }
 
 pid$target:libdispatch.dylib:_dispatch_main_queue_callback_4CF:entry

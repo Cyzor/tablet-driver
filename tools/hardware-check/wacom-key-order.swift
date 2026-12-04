@@ -15,7 +15,7 @@
 // set up as usual; keys may fire their bindings meanwhile. The terminal needs
 // Input Monitoring. Built by key-order.sh.
 //
-// Usage: wacom_key_order [--out <dir>]
+// Usage: wacom-key-order [--out <dir>]
 //
 // Writes wacom-key-order-<product ID>.json to the output directory, with the
 // raw report behind each key for decoder fixtures.

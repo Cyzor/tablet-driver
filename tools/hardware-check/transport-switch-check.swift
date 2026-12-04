@@ -10,8 +10,8 @@
 // Watches only. It never opens the tablet or changes an event.
 //
 // Usage:
-//   transport_switch_check --pid <MockTab pid> --label <build> --out <file.json>
-//   transport_switch_check --compare <a.json> <b.json>
+//   transport-switch-check --pid <MockTab pid> --label <build> --out <file.json>
+//   transport-switch-check --compare <a.json> <b.json>
 
 import AppKit
 import Foundation
@@ -88,7 +88,7 @@ if let i = args.firstIndex(of: "--compare"), i + 2 < args.count {
 let mocktabPID = option("--pid").flatMap { Int64($0) } ?? 0
 let outPath = option("--out") ?? ""
 if mocktabPID == 0 || outPath.isEmpty {
-    say("usage: transport_switch_check --pid <MockTab pid> --label <build> --out <file.json>")
+    say("usage: transport-switch-check --pid <MockTab pid> --label <build> --out <file.json>")
     exit(64)
 }
 let label = option("--label") ?? "?"

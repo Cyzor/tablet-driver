@@ -1,5 +1,5 @@
 /*
- * driver_latency_probe.c — measures raw-HID-report -> system-pointer-event
+ * driver-latency-probe.c — measures raw-HID-report -> system-pointer-event
  * latency for whichever driver currently owns the tablet, MockTab or the
  * vendor's own app. Run once per driver (quit the other one first) and
  * diff the two logs.
@@ -8,7 +8,7 @@
  *   1. IOHIDDeviceRegisterInputReportWithTimeStampCallback gives the kernel
  *      receipt time of each raw report straight off the wire (mach_absolute_time
  *      domain), independent of which driver is running — this tool opens the
- *      device non-exclusively, same as tools/capture/hid_input_capture.c, so it can
+ *      device non-exclusively, same as tools/capture/hid-input-capture.c, so it can
  *      listen alongside Wacom Desktop Center or Xencelabs Driver Hub without
  *      taking the device away from them.
  *   2. A CGEventTap on mouse-moved/dragged events notes when each pointer
@@ -36,12 +36,12 @@
  *
  * Build:
  *   clang -framework IOKit -framework CoreFoundation -framework ApplicationServices \
- *         tools/latency/driver_latency_probe.c -o /tmp/driver_latency_probe
+ *         tools/latency/driver-latency-probe.c -o /tmp/driver-latency-probe
  *
  * Run (needs Accessibility/Input Monitoring granted to the terminal, same as
  * any CGEventTap consumer):
- *   /tmp/driver_latency_probe <vid-hex> <pid-hex> [seconds]
- *   e.g. /tmp/driver_latency_probe 28bd 0914
+ *   /tmp/driver-latency-probe <vid-hex> <pid-hex> [seconds]
+ *   e.g. /tmp/driver-latency-probe 28bd 0914
  *
  * Procedure for an A/B comparison:
  *   1. Quit MockTab. Leave the vendor driver running. Run this tool, draw a

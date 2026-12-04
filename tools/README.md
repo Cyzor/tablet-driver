@@ -26,7 +26,7 @@ Publishing creates a draft. Nothing goes public until you click Publish on GitHu
 
 Keeps the app's tablet data in step with outside sources. The scripts that edit TabletKit's registry live in [`TabletKit/tools/`](../TabletKit/tools/).
 
-- `generate_tablet_layouts.py` writes `MockTab/Figures/TabletLayoutTable.swift` from libwacom's layouts: where each model's controls sit, and which button each key is. Run it with `--libwacom-data <libwacom>/data --libwacom-rev <commit>`; `--check` exits 1 and shows a diff if the table is out of date.
+- `generate-tablet-layouts.py` writes `MockTab/Figures/TabletLayoutTable.swift` from libwacom's layouts: where each model's controls sit, and which button each key is. Run it with `--libwacom-data <libwacom>/data --libwacom-rev <commit>`; `--check` exits 1 and shows a diff if the table is out of date.
 - `upstream-sweep.sh` fetches libwacom, input-wacom, and OpenTabletDriver and reports what changed since the last review.
 
 ## capture/
@@ -37,7 +37,7 @@ Small tools for watching what a tablet sends and what the system does with it. M
 - `check-report-zip.py` vets an emailed diagnostics file before you open it.
 - `WacomProbeDevice.swift` only builds when copied into the app. It reports the highest coordinates and pressure an unknown tablet sends, so you can write a registry entry.
 
-Older capture files may contain a device serial number. `triage_discovery.py` flags it. Remove the serial before committing, since captures end up in public issues.
+Older capture files may contain a device serial number. `triage-discovery.py` flags it. Remove the serial before committing, since captures end up in public issues.
 
 ## hardware-check/
 
@@ -61,4 +61,4 @@ With `--apply`, it writes what the report maps for one tablet: ExpressKeys, ring
 
 ## latency/ and event-probe/
 
-`latency/` measures the time from a tablet report to the cursor moving. `latency_ab.sh` compares MockTab with another driver, and `strain-bench.sh` measures MockTab with the CPU, GPU, or memory under load. `event-probe/` records the events a driver posts so you can find fields MockTab leaves out.
+`latency/` measures the time from a tablet report to the cursor moving. `latency-ab.sh` compares MockTab with another driver, and `strain-bench.sh` measures MockTab with the CPU, GPU, or memory under load. `event-probe/` records the events a driver posts so you can find fields MockTab leaves out.

@@ -5,7 +5,7 @@ that involves, so you can repeat a measurement or provide a new one.
 
 ## Capturing Reports
 
-`tools/capture/hid_input_capture.c` opens a tablet's HID interfaces and logs
+`tools/capture/hid-input-capture.c` opens a tablet's HID interfaces and logs
 every input report with a timestamp. It needs no special permissions. MockTab's
 own capture tools record the same reports along with the device's
 descriptor, and leave out serial numbers.

@@ -65,13 +65,13 @@ if [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit
     swiftc -O -parse-as-library -module-name TabletKit -package-name TabletKit -emit-module \
         -emit-module-path "$KIT/TabletKit.swiftmodule" -emit-library -static -o "$KIT/libTabletKit.a" \
         $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift')
-    rm -f "$WORK/bin/wacom_pad_check"
+    rm -f "$WORK/bin/wacom-pad-check"
 fi
-if [[ ! -x "$WORK/bin/wacom_pad_check" || "$HERE/wacom_pad_check.swift" -nt "$WORK/bin/wacom_pad_check" ]]; then
+if [[ ! -x "$WORK/bin/wacom-pad-check" || "$HERE/wacom-pad-check.swift" -nt "$WORK/bin/wacom-pad-check" ]]; then
     # TabletKit's package name lets the check use the dongle pairing watcher.
-    swiftc -O -package-name TabletKit -I "$KIT" -L "$KIT" -lTabletKit "$HERE/wacom_pad_check.swift" -o "$WORK/bin/wacom_pad_check"
+    swiftc -O -package-name TabletKit -I "$KIT" -L "$KIT" -lTabletKit "$HERE/wacom-pad-check.swift" -o "$WORK/bin/wacom-pad-check"
 fi
-for tool in transport_switch_check xencelabs_check; do
+for tool in transport-switch-check xencelabs-check; do
     if [[ ! -x "$WORK/bin/$tool" || "$HERE/$tool.swift" -nt "$WORK/bin/$tool" ]]; then
         swiftc -O "$HERE/$tool.swift" -o "$WORK/bin/$tool"
     fi
@@ -178,7 +178,7 @@ wants_explicitly() { [[ "$only" == "$1" ]]; }
 run() {
     local tool=$1 tag=$2 out=$3
     until "$WORK/bin/$tool" --pid "$(running_pid)" --label "$tag" --out "$out"; do
-        [[ "$tool" != transport_switch_check ]] && return
+        [[ "$tool" != transport-switch-check ]] && return
         rm -f "$out"
         printf "Try again? [Y/n] "
         read -r answer
@@ -194,7 +194,7 @@ if wants wacom; then
     # The checker skips tablets that already have a result.
     if has_wacom; then
         use_build "$B"
-        run wacom_pad_check "B $B" "$RESULTS"
+        run wacom-pad-check "B $B" "$RESULTS"
         ran=1
     else
         echo "wacom: no Wacom tablet connected, skipped"
@@ -205,7 +205,7 @@ if wants xencelabs; then
     # The checker skips devices that already have a result.
     if has_xencelabs; then
         use_build "$B"
-        run xencelabs_check "B $B" "$RESULTS"
+        run xencelabs-check "B $B" "$RESULTS"
         ran=1
     else
         echo "xencelabs: no Quick Keys or Pen Display connected, skipped"
@@ -224,7 +224,7 @@ if wants switch; then
             [[ -f "$out" ]] && continue
             use_build "$c"
             tag=$([[ "$c" == "$A" ]] && echo "A $c" || echo "B $c")
-            run transport_switch_check "$tag" "$out"
+            run transport-switch-check "$tag" "$out"
         done
         ran=1
     else
@@ -232,7 +232,7 @@ if wants switch; then
     fi
     if [[ -f "$RESULTS/switch-$A.json" && -f "$RESULTS/switch-$B.json" ]]; then
         echo
-        "$WORK/bin/transport_switch_check" --compare "$RESULTS/switch-$A.json" "$RESULTS/switch-$B.json" || true
+        "$WORK/bin/transport-switch-check" --compare "$RESULTS/switch-$A.json" "$RESULTS/switch-$B.json" || true
     fi
 fi
 
