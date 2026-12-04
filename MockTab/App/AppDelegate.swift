@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let settings = SettingsWindowManager.shared.settings
         AppMenuController.shared.setup(settings: settings)
+        UIStateLog.watch(TabletManager.shared)
         TabletManager.shared.start()
         AppWatcher.shared.start()
         UpdateController.shared.start()

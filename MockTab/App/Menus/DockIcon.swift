@@ -17,6 +17,7 @@ enum DockIcon {
 
     private static func refreshBadge() {
         NSApp.dockTile.badgeLabel = batteryLow ? "!" : updateWaiting ? "↓" : nil
+        UIStateLog.note("dockBadge", NSApp.dockTile.badgeLabel ?? "nil")
     }
 
     static func show() {
