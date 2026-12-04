@@ -939,13 +939,13 @@ extension InputInjector {
         }
         button3UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button3UpDebounceTimer = nil
+        // Unlike button 1, a mouse tool's button 3 presses like a pen's, so
+        // it releases the same way.
         if lastButton3Down {
             lastButton3Down = false
-            if !activeToolIsMouse {
-                dispatchBarrelButton(
-                    .three, snap.activeTool.penButton3Binding, down: false, at: exitScreenPoint,
-                    snap: snap, settings: nil)
-            }
+            dispatchBarrelButton(
+                .three, snap.activeTool.penButton3Binding, down: false, at: exitScreenPoint,
+                snap: snap, settings: nil)
         }
         contactDeferredButtons = 0
         contactFiredButtons = 0
