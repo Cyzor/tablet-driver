@@ -6,6 +6,7 @@ import AppKit
 import Foundation
 import IOKit.hid
 import OSLog
+import Security
 import TabletKit
 
 private let logger = Logger(subsystem: "com.cyzor.mocktab", category: "manager")
@@ -1635,8 +1636,8 @@ final class TabletManager: ObservableObject {
     private(set) var accessibilityPromptShown = false
 
     /// Show the Accessibility alert if it hasn't been shown yet this launch.
-    /// Returns whether it was actually asked for — false means the caller is
-    /// on its own for getting the user to the setting.
+    /// Returns whether the user saw it — false means the caller is on its own
+    /// for getting the user to the setting.
     @discardableResult
     func promptForAccessibilityIfNeeded() -> Bool {
         guard !accessibilityPromptShown, !AXIsProcessTrusted() else { return false }
@@ -1644,8 +1645,20 @@ final class TabletManager: ObservableObject {
         // The value of `kAXTrustedCheckOptionPrompt`, which Swift 6 treats as mutable global state.
         let opts: NSDictionary = ["AXTrustedCheckOptionPrompt": true]
         AXIsProcessTrustedWithOptions(opts)
-        return true
+        return Self.accessibilityPromptCanAppear
     }
+
+    /// macOS 27.3 shows the Accessibility alert only to apps with the
+    /// assistive technology entitlement; for the rest, the ask returns with
+    /// nothing on screen. Earlier versions always show it.
+    nonisolated static let accessibilityPromptCanAppear: Bool = {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        guard (v.majorVersion, v.minorVersion) >= (27, 3) else { return true }
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(
+            task, "com.apple.developer.assistive-technology" as CFString, nil)
+        return value as? Bool == true
+    }()
 
     private func updateDockBadge() {
         let anyLow = deviceContexts.values.contains {
