@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import IOKit.hid
 import os
 import TabletKit
 
@@ -12,10 +13,110 @@ import TabletKit
 final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like the handle
     private let contextHandle: DriverContextHandle
     private weak var manager: TabletManager?
+    /// The interface the session reads, for the capture engine.
+    private let device: IOHIDDevice
 
-    init(contextHandle: DriverContextHandle, manager: TabletManager) {
+    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice) {
         self.contextHandle = contextHandle
         self.manager = manager
+        self.device = device
+    }
+
+    /// A tool came into range, or its identity arrived after it did. The
+    /// injector's tool fields change here; the panes' copy hops to main.
+    func toolEntered(_ identity: ToolIdentity) {
+        ThreadContract.expectPenThread()
+        let context = contextHandle.context
+        // Set synchronously: pen points inject inline on this thread, so
+        // the main-actor Task below loses the race by ~6 ms.
+        // `postProximityEvent` derives `vendorPointerType` from
+        // `activeToolCode`, so losing it reported the Art Pen as a Grip
+        // Pen and apps ignored its rotation. `previousToolCode` is read
+        // first — the main-actor block needs the code this one replaced.
+        let previousToolCode = context?.injector.activeToolCode
+        if let injector = context?.injector {
+            // Identity can arrive after the pen entered range: the PTK-x70
+            // sends none in its first frame, and the identity left over is
+            // the previous pen's. Apps read capabilities such as rotation
+            // only from proximity, so leave as the old tool and re-enter.
+            let changed = identity.toolCode != injector.activeToolCode
+                || identity.serial != injector.activeToolSerial
+            let reannounce = changed && injector.lastProximity
+            if reannounce {
+                FlightRecorder.shared.note(String(
+                    format: "pen in range changed to %@ (0x%04X)",
+                    ToolCatalog.name(forToolCode: identity.toolCode), identity.toolCode))
+                injector.postProximityEvent(
+                    entering: false, at: injector.shimLastScreen,
+                    eraser: injector.activeToolIsEraser)
+            }
+            injector.activeToolCode = identity.toolCode
+            injector.activeToolSerial = identity.serial
+            injector.activeToolIsMouse = identity.isMouse
+            injector.activeToolIsEraser = identity.isEraser
+            if reannounce {
+                injector.postProximityEvent(
+                    entering: true, at: injector.shimLastScreen,
+                    eraser: injector.activeToolIsEraser)
+            }
+        }
+        // Only handed back to main.
+        nonisolated(unsafe) let device = device
+        Task { @MainActor [weak manager, weak context] in
+            guard manager != nil, let context else { return }
+            Self.toolEnteredOnMain(identity, previousToolCode: previousToolCode, context: context, device: device)
+        }
+    }
+
+    @MainActor
+    private static func toolEnteredOnMain(
+        _ identity: ToolIdentity, previousToolCode: UInt16?, context: DeviceContext, device: IOHIDDevice
+    ) {
+        // A different tool just came into range, so the previous one is off
+        // the tablet and anything it was holding must come up. Hop to
+        // HIDThread: the held-button state is confined there, same as
+        // `releaseOnAppSwitch`. See `releaseBindingHeldButton` for why a
+        // tool change is the right trigger and proximity exit is not.
+        //
+        // Compares the pre-overwrite value: the injector already holds
+        // this tool's code, so reading it here would make every swap look
+        // like "same tool" and strand the outgoing tool's held buttons.
+        if identity.toolCode != previousToolCode {
+            let injector = context.injector
+            HIDThread.shared.perform {
+                injector.releaseHeldStateForToolChange()
+            }
+        }
+        // Each published value changes only when the tool's differs, so a
+        // repeated enter from the same tool doesn't redraw the panes.
+        if context.activeToolSerial != identity.serial { context.activeToolSerial = identity.serial }
+        if context.activeToolIsMouse != identity.isMouse { context.activeToolIsMouse = identity.isMouse }
+        if context.activeToolCode != identity.toolCode { context.activeToolCode = identity.toolCode }
+        if context.lastKnownToolCode != identity.toolCode { context.lastKnownToolCode = identity.toolCode }
+        // Propagate tool code to calibration session so tool changes are tracked.
+        CaptureEngine.updateToolCode(identity.toolCode, device: device)
+        let toolID = DeviceRegistry.shared.recordTool(
+            identity: identity, forDevice: context.instanceKey)
+        // An eraser end uses its pen's settings, so flipping the pen over
+        // doesn't swap the settings panes to a second copy of the pen.
+        let settingsID = DeviceRegistry.tipSiblingID(of: toolID) ?? toolID
+        let toolSets = context.settings.toolSettings(forID: settingsID, isMouse: identity.isMouse)
+        context.settings.noteLastTool(id: settingsID, toolCode: identity.toolCode)
+        // Reassigning the same tool would reload all its settings.
+        if context.activeTool !== toolSets { context.activeTool = toolSets }
+        if context.settings.activeTool !== toolSets { context.settings.activeTool = toolSets }
+        // Settings must resolve here — the lookup needs the registry and
+        // settings store, neither reachable from HIDThread. Arriving late
+        // affects only tuning, not tool recognition. The injector takes
+        // them on HIDThread, where its `didSet` reconciles the modifier
+        // state it owns.
+        // The identity fields aren't re-set here; `toolEntered` always
+        // sets them, and a late copy could overwrite a newer pen's.
+        let injector = context.injector
+        HIDThread.shared.perform {
+            injector.activeToolSettings = toolSets
+        }
+        if context.activeToolID != toolID { context.activeToolID = toolID }
     }
 
     private let padUI = PadUISentState()
