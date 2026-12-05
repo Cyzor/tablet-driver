@@ -772,17 +772,10 @@ extension InputInjector {
     /// True for a hovering eraser end lying flat, which leaves range if it
     /// was in. Weak frames keep the decision as it stands.
     private func ignoresFlatEraser(_ point: TabletPoint) -> Bool {
-        let limit = Self.eraserFlatTilt
-        guard limit < 1 else { return false }
-        if !point.weakSignal {
-            if point.inProximity && point.eraser && point.pressure == 0 {
-                let tilt = Swift.max(abs(point.tiltX), abs(point.tiltY))
-                flatEraserIgnored = tilt >= (flatEraserIgnored ? limit - Self.eraserFlatRelease : limit)
-            } else {
-                flatEraserIgnored = false
-            }
-        }
-        guard flatEraserIgnored else { return false }
+        let sample = PenState.Sample(
+            inRange: point.inProximity, weak: point.weakSignal, eraser: point.eraser,
+            rawPressure: point.pressure, tilt: Swift.max(abs(point.tiltX), abs(point.tiltY)))
+        guard pen.isFlatEraser(sample, limit: Self.eraserFlatTilt) else { return false }
         if lastProximity, let snap = injectionSnapshot {
             FlightRecorder.shared.note(String(format: "pen leaves range: eraser end lying flat (0x%04X)", deviceProductID))
             commitProximityExit(snap: snap)

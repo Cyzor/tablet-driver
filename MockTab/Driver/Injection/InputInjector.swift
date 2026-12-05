@@ -787,11 +787,9 @@ final class InputInjector: @unchecked Sendable {
     /// is lying flat, held for typing or turning over, not erasing. Contact
     /// always counts. 1 or more turns it off. Set at launch.
     nonisolated(unsafe) static var eraserFlatTilt: Double = 0.97
-    /// How far under `eraserFlatTilt` the tilt must fall before the eraser
-    /// counts again.
-    static let eraserFlatRelease = 0.05
-    /// Whether the eraser end is being ignored as flat.
-    var flatEraserIgnored = false
+    /// The pen's state decisions. A plain stored property: an observer would
+    /// copy it on every change.
+    var pen = PenState()
 
     /// Longer release debounce for right-click and eraser bindings, so a context
     /// menu survives lifting the pen with the button held. The button bit drops
