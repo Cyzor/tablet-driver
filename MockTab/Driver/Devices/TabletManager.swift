@@ -780,32 +780,6 @@ final class TabletManager: ObservableObject {
         return context
     }
 
-    /// The HID-thread callbacks for one connecting interface.
-    private func makeCallbacks(
-        context: DeviceContext, contextHandle: DriverContextHandle, device: IOHIDDevice,
-        productID: Int, instanceKey: DeviceInstanceKey
-    ) -> SessionDriver.Callbacks {
-        let handlers = TabletCallbacks(
-            contextHandle: contextHandle, manager: self, device: device, productID: productID)
-
-        let onToolEnter: @Sendable (ToolIdentity) -> Void = { handlers.toolEntered($0) }
-
-        let onTablet: @Sendable (TabletPoint) -> Void = { handlers.tabletPoint($0) }
-
-        let onAux: @Sendable (PadState) -> Void = { handlers.pad($0) }
-        let onBattery: @Sendable (Int?, Bool) -> Void = { handlers.battery(percent: $0, charging: $1) }
-        let onWirelessLink: @Sendable (Bool) -> Void = { handlers.wirelessLink($0) }
-        let onMouseButton: @Sendable (UInt8) -> Void = { handlers.mouseButtons($0) }
-        let onWheel: @Sendable (Int, Int) -> Void = { handlers.wheel(index: $0, delta: $1) }
-
-        let onTouch: @Sendable ([TouchContact]) -> Void = { handlers.touch($0) }
-
-        return SessionDriver.Callbacks(
-            onTablet: onTablet, onAux: onAux, onToolEnter: onToolEnter,
-            onMouseButton: onMouseButton, onBattery: onBattery, onWirelessLink: onWirelessLink,
-            onWheel: onWheel, onTouch: onTouch)
-    }
-
     /// List `device` as an interface a capture session may record from, if
     /// its reports reach a driver.
     ///
@@ -1205,9 +1179,9 @@ extension TabletManager: TabletSessionDelegate {
         // The callbacks reach their context through this handle, so a
         // dongle's transport can move onto its tablet's context.
         let handle = DriverContextHandle(context)
-        let callbacks = makeCallbacks(
-            context: context, contextHandle: handle, device: device,
-            productID: probe.productID, instanceKey: probe.instanceKey)
+        let callbacks = TabletCallbacks(
+            contextHandle: handle, manager: self, device: device, productID: probe.productID
+        ).makeCallbacks()
         let driver = SessionDriver(transport, callbacks: callbacks)
         sessionDrivers[transport.id] = driver
         transportHandles[transport.id] = handle

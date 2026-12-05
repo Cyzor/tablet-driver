@@ -29,6 +29,17 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
             }
     }
 
+    /// The closures `SessionDriver` calls for one connecting interface.
+    /// Each holds this object, so it lives as long as the session.
+    func makeCallbacks() -> SessionDriver.Callbacks {
+        SessionDriver.Callbacks(
+            onTablet: { self.tabletPoint($0) }, onAux: { self.pad($0) },
+            onToolEnter: { self.toolEntered($0) }, onMouseButton: { self.mouseButtons($0) },
+            onBattery: { self.battery(percent: $0, charging: $1) },
+            onWirelessLink: { self.wirelessLink($0) },
+            onWheel: { self.wheel(index: $0, delta: $1) }, onTouch: { self.touch($0) })
+    }
+
     private let uiThrottle = UIUpdateThrottle()
     /// Reports from a pen entering range on a tablet that isn't active,
     /// kept until main makes it active, then injected in order. Capped

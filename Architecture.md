@@ -59,7 +59,7 @@ A new setting usually touches four things: the property, how it's saved, the sna
 macOS presents one tablet as several devices, called interfaces, often one each for the pen, buttons, and touch. `TabletSession` groups them by physical tablet and tells `TabletManager`, its delegate:
 
 1. When a tablet's first interface connects, `session(_:didAttach:to:)` finds or creates its `DeviceContext`, which holds the tablet's settings, injector, and driver.
-2. `makeCallbacks` sets up the closures that receive this tablet's pen, button, touch, and battery results, and a `SessionDriver` carries them into the context.
+2. `TabletCallbacks` receives this tablet's pen, button, touch, and battery results, and a `SessionDriver` carries them into the context.
 3. Interfaces that join later arrive through `session(_:didAdd:to:)`.
 4. A tablet the registry doesn't know connects the same way, with a spec the session guesses from the tablet's own description of its reports. `TabletTransport.guessedAs` says which guess:
    - **An unknown Wacom** gets a family guessed from its report size, read with that family's decoder. Pen reports its description declares are read from the description first.
