@@ -29,6 +29,96 @@ struct PenState {
         var time: Double
     }
 
+    // MARK: Range
+
+    /// The pen is in range. The injector's `lastProximity` reads and writes
+    /// this, and mirrors it for main; write it only through that.
+    var inRange = false
+    /// The eraser end is in use. The injector's `activeToolIsEraser` reads
+    /// and writes this, and mirrors it for main; write it only through that.
+    var eraser = false
+    /// The end the reports named at entry or the last flip, apart from
+    /// `eraser`, which a tool identity or a barrel Eraser can also set.
+    private var lastEraserMode = false
+
+    enum RangeChange: Equatable {
+        case none
+        /// The pen comes into range with this end.
+        case enter(eraser: Bool)
+        /// The reports say the pen left.
+        case leave
+        /// The pen turned over in range, to this end.
+        case flipEnd(toEraser: Bool)
+    }
+
+    /// Range and end changes for one report, and the touch gate. Decides
+    /// only: the injector posts, then writes `inRange` and `eraser` through
+    /// its accessors. On `.leave`, `leaveRange` follows.
+    mutating func applyRange(_ sample: Sample, rawTipDown: Bool, now: Double) -> RangeChange {
+        var change = RangeChange.none
+        if sample.inRange != inRange {
+            guard sample.inRange else { return .leave }
+            lastEraserMode = sample.eraser
+            proximityConfirmStartTime = now
+            change = .enter(eraser: sample.eraser)
+        } else if sample.inRange && sample.eraser != lastEraserMode {
+            lastEraserMode = sample.eraser
+            change = .flipEnd(toEraser: sample.eraser)
+        }
+        // Checked every report, so a hover that outlasts the hold-off is
+        // confirmed then.
+        if sample.inRange, !touchPenConfirmedBusy,
+            rawTipDown || now - proximityConfirmStartTime >= Self.touchBusyHoldOff
+        {
+            touchPenConfirmedBusy = true
+            touchPenBusyConfirmedAt = now
+            touchPenBusyHadTipSinceConfirmed = rawTipDown
+        }
+        // Any tip contact marks the episode as real pen use; see
+        // `InputInjector.staleBusyTimeout`.
+        if touchPenConfirmedBusy, rawTipDown {
+            touchPenBusyHadTipSinceConfirmed = true
+        }
+        return change
+    }
+
+    /// Clears the end and the touch gate as the pen leaves, and starts touch's
+    /// grace window (`InputInjector.touchArbitrationGrace`) if the pen was
+    /// busy, so a stray finger as the pen lifts isn't taken as touch input.
+    mutating func leaveRange(now: Double) {
+        lastEraserMode = false
+        if touchPenConfirmedBusy {
+            penProximityExitTime = now
+        }
+        touchPenConfirmedBusy = false
+        touchPenBusyConfirmedAt = 0
+        touchPenBusyHadTipSinceConfirmed = false
+    }
+
+    // MARK: Touch gate
+
+    /// How long proximity must last before touch treats the pen as in use:
+    /// longer than the measured flap bursts, too short to notice. Tip contact
+    /// skips it.
+    static let touchBusyHoldOff = 0.15
+
+    /// The pen touched down or stayed in range past `touchBusyHoldOff`. Touch
+    /// arbitration gates on this, not raw `inRange`: Bluetooth proximity
+    /// flaps in 5–45 ms bursts while the pen is just held near the tablet,
+    /// which would block touch almost constantly.
+    private(set) var touchPenConfirmedBusy = false
+    /// When the current proximity session began, for measuring
+    /// `touchBusyHoldOff` against.
+    private var proximityConfirmStartTime = 0.0
+    /// When `touchPenConfirmedBusy` most recently flipped true.
+    private(set) var touchPenBusyConfirmedAt = 0.0
+    /// The pen has touched down since this busy episode began; see
+    /// `InputInjector.staleBusyTimeout`.
+    private(set) var touchPenBusyHadTipSinceConfirmed = false
+    /// When a busy pen last left range. Touch waits a brief grace window
+    /// after, so a finger landing as the pen lifts isn't taken as input.
+    private(set) var penProximityExitTime = 0.0
+
     // MARK: Flat eraser
 
     /// How far under the flat limit the tilt must fall before the eraser
@@ -107,11 +197,11 @@ struct PenState {
         case leaveWeakOnly
     }
 
-    /// Whether a report goes on. A weak frame follows a pen already in
-    /// (`wasIn`), for `weakSignalLimit` at most, unless it's part of a
-    /// steady stream, which also brings the pen in.
-    mutating func admit(_ sample: Sample, steadyStream: Bool, wasIn: Bool) -> Admission {
-        if sample.weak && !steadyStream && !wasIn { return .outOfRange }
+    /// Whether a report goes on. A weak frame follows a pen already in, for
+    /// `weakSignalLimit` at most, unless it's part of a steady stream, which
+    /// also brings the pen in.
+    mutating func admit(_ sample: Sample, steadyStream: Bool) -> Admission {
+        if sample.weak && !steadyStream && !inRange { return .outOfRange }
         if sample.inRange && (!sample.weak || steadyStream) { lastStrongAt = sample.time }
         if sample.weak && sample.time - lastStrongAt > Self.weakSignalLimit { return .leaveWeakOnly }
         return .proceed

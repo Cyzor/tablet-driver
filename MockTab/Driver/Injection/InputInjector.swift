@@ -146,8 +146,9 @@ final class InputInjector: @unchecked Sendable {
     /// `ToolIdentity.isEraser` when the tool code changes, which covers a flip
     /// without a proximity gap. Proximity entry refreshes it from `point.eraser`,
     /// and proximity exit clears it.
-    var activeToolIsEraser: Bool = false {
-        didSet { _eraserForMain.withLock { $0 = activeToolIsEraser } }
+    var activeToolIsEraser: Bool {
+        get { pen.eraser }
+        set { pen.eraser = newValue; _eraserForMain.withLock { $0 = newValue } }
     }
     /// `activeToolIsEraser` for main, which the Scratchpad reads on each stroke.
     private let _eraserForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
@@ -349,8 +350,9 @@ final class InputInjector: @unchecked Sendable {
     // Fields shared with the `InputInjector+*` extensions are internal, since
     // `private` is file-scoped. Ownership and HIDThread confinement are unchanged.
 
-    var lastProximity = false {
-        didSet { _proximityForMain.withLock { $0 = lastProximity } }
+    var lastProximity: Bool {
+        get { pen.inRange }
+        set { pen.inRange = newValue; _proximityForMain.withLock { $0 = newValue } }
     }
     /// `lastProximity` for main, which reads it on every proximity exit and
     /// shouldn't wait on the pen thread to do so.
@@ -394,7 +396,6 @@ final class InputInjector: @unchecked Sendable {
     var touchdownTime: TimeInterval = 0
     /// Farthest the pen traveled while held, in points, for the capture log.
     var touchdownMaxTravel: Double = 0
-    var lastEraserMode = false  // Track eraser/tip flip while in proximity
     // Named fields, not a collection: cheaper at 133 Hz and readable in a debugger.
     var lastButton1Down = false
     var lastButton2Down = false
@@ -1076,9 +1077,6 @@ final class InputInjector: @unchecked Sendable {
     /// `CaptureTouchPipeline.longestSingleContactDragMs`. 0 when not in a
     /// single-contact drag.
     var singleContactDragStart: TimeInterval = 0
-    /// When the pen last left range. Touch waits a brief grace window after,
-    /// so a finger landing as the pen lifts isn't taken as input.
-    var penProximityExitTime: TimeInterval = 0
     /// Starting value; tune if reports show false positives.
     static let touchArbitrationGrace: TimeInterval = 0.08
     /// After the pen leaves proximity, the hand most likely still holds it:
@@ -1102,24 +1100,6 @@ final class InputInjector: @unchecked Sendable {
     /// click or move the cursor: a resting hand, like a trackpad's typing guard.
     /// Reasoned, not measured.
     static let typingHoldOff: TimeInterval = 0.5
-    /// The pen touched down or stayed in range past `touchBusyHoldOff`. Touch
-    /// arbitration gates on this, not raw `lastProximity`: Bluetooth proximity
-    /// flaps in 5–45 ms bursts while the pen is just held near the tablet,
-    /// which would block touch almost constantly.
-    var touchPenConfirmedBusy: Bool = false
-    /// When the current proximity session began, for measuring
-    /// `touchBusyHoldOff` against.
-    var proximityConfirmStartTime: TimeInterval = 0
-    /// How long proximity must last before touch treats the pen as in use:
-    /// longer than the measured flap bursts, too short to notice. Tip contact
-    /// skips it.
-    static let touchBusyHoldOff: TimeInterval = 0.15
-
-    /// When `touchPenConfirmedBusy` most recently flipped true.
-    var touchPenBusyConfirmedAt: TimeInterval = 0
-    /// The pen has touched down since this busy episode began; see
-    /// `staleBusyTimeout`.
-    var touchPenBusyHadTipSinceConfirmed: Bool = false
     /// How long the pen may count as busy with no tip contact before touch gets
     /// through again. Bluetooth proximity can sit ambiguous for seconds, and the
     /// decoder deliberately stays in range then, since exiting early once killed

@@ -63,8 +63,8 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
 
         // ── Fast path: inject inline on HIDThread ─────────────────────────
         let isActive = injector.isActive
-        // Snapshot before inject() — inject() sets lastProximity = point.inProximity
-        // at its tail, so reading after would always equal point.inProximity.
+        // Read before inject(), which sets lastProximity on entering or
+        // leaving range, so reading after would always equal point.inProximity.
         let wasInProximity = injector.lastProximity
         if isActive {
             // Reports held for the switch go first, if the switch's own

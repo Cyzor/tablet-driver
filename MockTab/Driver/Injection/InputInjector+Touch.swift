@@ -8,8 +8,9 @@ import os
 import TabletKit
 
 // Capacitive finger-touch injection. The touch state it reads (`touchTracker`,
-// `cachedTouch*`, `penProximityExitTime`) lives on the main class body, since
-// extensions can't hold stored properties, and stays HIDThread-confined.
+// `cachedTouch*`) lives on the main class body, since extensions can't hold
+// stored properties, and stays HIDThread-confined; the pen-busy gate is
+// `pen`'s.
 extension InputInjector {
 
     /// Injects a touch contact frame.
@@ -107,11 +108,11 @@ extension InputInjector {
         // tip contact for `staleBusyTimeout`: the ambiguous Bluetooth
         // proximity case (see `staleBusyTimeout`), not touch while drawing,
         // which `touchPenConfirmedBusy` still blocks at every tip contact.
-        let staleBusy = touchPenConfirmedBusy
-            && !touchPenBusyHadTipSinceConfirmed
-            && now - touchPenBusyConfirmedAt >= Self.staleBusyTimeout
-        let penBusy = (touchPenConfirmedBusy && !staleBusy) ||
-            now - penProximityExitTime < Self.touchArbitrationGrace
+        let staleBusy = pen.touchPenConfirmedBusy
+            && !pen.touchPenBusyHadTipSinceConfirmed
+            && now - pen.touchPenBusyConfirmedAt >= Self.staleBusyTimeout
+        let penBusy = (pen.touchPenConfirmedBusy && !staleBusy) ||
+            now - pen.penProximityExitTime < Self.touchArbitrationGrace
         if staleBusy, !penBusy {
             TouchPipelineProbe.note { $0.framesStaleBusyRecovered += 1 }
         }
@@ -146,7 +147,7 @@ extension InputInjector {
         touchPenHeldIDs.formIntersection(presentIDs)
         let acceptedIDs = filtered.acceptedIDs.subtracting(touchPenHeldIDs)
         if touchTracker.mode == .idle, !contacts.isEmpty,
-           now - penProximityExitTime < Self.penInHandWindow {
+           now - pen.penProximityExitTime < Self.penInHandWindow {
             touchSequenceTainted = true
         }
         if acceptedIDs.count < contacts.count { touchSequenceTainted = true }

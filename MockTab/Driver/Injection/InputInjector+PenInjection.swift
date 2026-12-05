@@ -28,7 +28,7 @@ extension InputInjector {
         let steadyStream = point.weakSignal
             && pen.noteWeakStream(sample, maxStep: EdgeOfRange.senseBandMaxStep)
             && ToolCatalog.spec(forToolCode: activeToolCode)?.hasEraserVariant == false
-        let admission = pen.admit(sample, steadyStream: steadyStream, wasIn: lastProximity)
+        let admission = pen.admit(sample, steadyStream: steadyStream)
         if admission == .outOfRange { return }
         armWeakSignalExit(point.inProximity && point.weakSignal)
         // Seeded before any report arrives; the guard is a backstop.
@@ -80,7 +80,7 @@ extension InputInjector {
         if deferXencelabsProximityExit(point: point, snap: snap) { return }
 
         let enteringProximity = applyProximityChanges(
-            point: point, rawPoint: rawPoint, rawTipDown: rawTipDown, snap: snap, tool: tool)
+            point: point, sample: sample, rawPoint: rawPoint, rawTipDown: rawTipDown, snap: snap, tool: tool)
 
         guard point.inProximity else { return }
 
@@ -202,61 +202,40 @@ extension InputInjector {
     /// Proximity enter and exit, the touch-arbitration gate, and the eraser
     /// flip. Returns whether this report brings the pen into range.
     private func applyProximityChanges(
-        point: TabletPoint, rawPoint: CGPoint, rawTipDown: Bool,
+        point: TabletPoint, sample: PenState.Sample, rawPoint: CGPoint, rawTipDown: Bool,
         snap: InjectionSnapshot, tool: InjectionSnapshot.Tool
     ) -> Bool {
-        let enteringProximity = point.inProximity && !lastProximity
-        let eraserFlipped = point.inProximity && lastProximity && (point.eraser != lastEraserMode)
-
-        // ── Proximity transitions (always immediate) ───────────────────────────
-        if point.inProximity != lastProximity {
-            if point.inProximity {
-                FlightRecorder.shared.penEntering()
-                // Hover distance as the tablet reports it: where in its range the
-                // pen was first noticed.
-                FlightRecorder.shared.note(String(
-                    format: "pen enters range (0x%04X): %@ (0x%04X), hover %d", deviceProductID,
-                    ToolCatalog.name(forToolCode: activeToolCode), activeToolCode, point.hoverDistance))
-                postProximityEvent(entering: true, at: rawPoint, eraser: point.eraser)
-                TouchPipelineProbe.note { $0.penProximityEnters += 1 }
-                logModifierCacheMismatch()
-                activeToolIsEraser = point.eraser
-                lastEraserMode = point.eraser
-                smoother.smoothingStrength = tool.smoothingStrength
-                pressureSmoother.smoothingStrength = tool.pressureSmoothingStrength
-                lastProximity = true
-                proximityConfirmStartTime = ProcessInfo.processInfo.systemUptime
-            } else {
-                FlightRecorder.shared.note(String(format: "pen leaves range by report (0x%04X)", deviceProductID))
-                commitProximityExit(snap: snap)
-            }
-        }
-
-        // ── Touch-arbitration confirmation gate ────────────────────────────
-        // See `touchPenConfirmedBusy`. Checked every report, so a hover that
-        // outlasts the hold-off is confirmed then.
-        if point.inProximity, !touchPenConfirmedBusy,
-            rawTipDown || ProcessInfo.processInfo.systemUptime - proximityConfirmStartTime >= Self.touchBusyHoldOff
-        {
-            touchPenConfirmedBusy = true
-            touchPenBusyConfirmedAt = ProcessInfo.processInfo.systemUptime
-            touchPenBusyHadTipSinceConfirmed = rawTipDown
-        }
-        // Any tip contact marks the episode as real pen use; see `staleBusyTimeout`.
-        if touchPenConfirmedBusy, rawTipDown {
-            touchPenBusyHadTipSinceConfirmed = true
-        }
-
-        // ── Eraser/tip flip (while in proximity) ───────────────────────────────
-        if eraserFlipped {
+        let change = pen.applyRange(
+            sample, rawTipDown: rawTipDown, now: ProcessInfo.processInfo.systemUptime)
+        switch change {
+        case .none:
+            break
+        case .enter(let eraser):
+            FlightRecorder.shared.penEntering()
+            // Hover distance as the tablet reports it: where in its range the
+            // pen was first noticed.
+            FlightRecorder.shared.note(String(
+                format: "pen enters range (0x%04X): %@ (0x%04X), hover %d", deviceProductID,
+                ToolCatalog.name(forToolCode: activeToolCode), activeToolCode, point.hoverDistance))
+            postProximityEvent(entering: true, at: rawPoint, eraser: eraser)
+            TouchPipelineProbe.note { $0.penProximityEnters += 1 }
+            logModifierCacheMismatch()
+            activeToolIsEraser = eraser
+            smoother.smoothingStrength = tool.smoothingStrength
+            pressureSmoother.smoothingStrength = tool.pressureSmoothingStrength
+            lastProximity = true
+        case .leave:
+            FlightRecorder.shared.note(String(format: "pen leaves range by report (0x%04X)", deviceProductID))
+            commitProximityExit(snap: snap)
+        case .flipEnd(let toEraser):
             // Re-announce proximity so apps pick up the new pointer type.
-            postProximityEvent(entering: false, at: rawPoint, eraser: !point.eraser)
-            activeToolIsEraser = point.eraser
-            lastEraserMode = point.eraser
+            postProximityEvent(entering: false, at: rawPoint, eraser: !toEraser)
+            activeToolIsEraser = toEraser
             barrelEraserActive = false
-            postProximityEvent(entering: true, at: rawPoint, eraser: point.eraser)
+            postProximityEvent(entering: true, at: rawPoint, eraser: toEraser)
         }
-        return enteringProximity
+        if case .enter = change { return true }
+        return false
     }
 
     /// Tip press and release, then cursor movement: Scroll Drag bookkeeping or
@@ -820,7 +799,6 @@ extension InputInjector {
                 entering: false, at: smoother.smoothedPoint, eraser: activeToolIsEraser)
         }
         activeToolIsEraser = false
-        lastEraserMode = false
         barrelEraserActive = false
         proximityOwedToFrontApp = false
         // The release below supersedes it.
@@ -877,14 +855,7 @@ extension InputInjector {
         smoother.resetOnProximityExit()
         pressureSmoother.reset()
 
-        // Starts touch's grace window (touchArbitrationGrace), so a stray
-        // finger as the pen lifts isn't taken as touch input.
-        if touchPenConfirmedBusy {
-            penProximityExitTime = ProcessInfo.processInfo.systemUptime
-        }
-        touchPenConfirmedBusy = false
-        touchPenBusyConfirmedAt = 0
-        touchPenBusyHadTipSinceConfirmed = false
+        pen.leaveRange(now: ProcessInfo.processInfo.systemUptime)
         // Counted here so every exit path is included, once.
         if lastProximity {
             TouchPipelineProbe.note { $0.penProximityExits += 1 }

@@ -55,23 +55,29 @@ do {
 
 // MARK: Weak signal
 
+/// Sets whether the pen was in, as the injector's accessor would, then asks.
+func admit(_ pen: inout PenState, _ s: PenState.Sample, steady: Bool = false, wasIn: Bool) -> PenState.Admission {
+    pen.inRange = wasIn
+    return pen.admit(s, steadyStream: steady)
+}
+
 do {
     var pen = PenState()
-    expect(pen.admit(sample(inRange: false, weak: true), steadyStream: false, wasIn: false) == .outOfRange,
+    expect(admit(&pen, sample(inRange: false, weak: true), wasIn: false) == .outOfRange,
            "a weak frame with the pen out is ignored")
-    expect(pen.admit(sample(weak: true, at: 5), steadyStream: true, wasIn: false) == .proceed,
+    expect(admit(&pen, sample(weak: true, at: 5), steady: true, wasIn: false) == .proceed,
            "unless it's part of a steady stream")
-    expect(pen.admit(sample(at: 10), steadyStream: false, wasIn: false) == .proceed, "a strong frame goes on")
+    expect(admit(&pen, sample(at: 10), wasIn: false) == .proceed, "a strong frame goes on")
     expect(pen.lastStrongAt == 10, "and marks the time")
-    expect(pen.admit(sample(weak: true, at: 11), steadyStream: false, wasIn: true) == .proceed,
+    expect(admit(&pen, sample(weak: true, at: 11), wasIn: true) == .proceed,
            "weak frames follow a pen in for the limit")
-    expect(pen.admit(sample(weak: true, at: 11.01), steadyStream: false, wasIn: true) == .leaveWeakOnly,
+    expect(admit(&pen, sample(weak: true, at: 11.01), wasIn: true) == .leaveWeakOnly,
            "and past it, the pen leaves")
     expect(pen.lastStrongAt == 10, "weak frames don't mark the time")
-    expect(pen.admit(sample(weak: true, at: 12), steadyStream: true, wasIn: true) == .proceed,
+    expect(admit(&pen, sample(weak: true, at: 12), steady: true, wasIn: true) == .proceed,
            "a steady stream keeps the pen in")
     expect(pen.lastStrongAt == 12, "and marks the time")
-    expect(pen.admit(sample(inRange: false, at: 20), steadyStream: false, wasIn: true) == .proceed,
+    expect(admit(&pen, sample(inRange: false, at: 20), wasIn: true) == .proceed,
            "a strong out-of-range report goes on")
     expect(pen.lastStrongAt == 12, "without marking the time")
 }
@@ -109,6 +115,64 @@ do {
             sample(weak: true, x: i.isMultiple(of: 2) ? 0 : 5000, at: 10 + 0.025 * Double(i)), maxStep: 1000)
     }
     expect(!steady, "steps over the limit add no travel")
+}
+
+// MARK: Range
+
+/// Asks about a report, then writes what the injector would.
+func range(_ pen: inout PenState, _ s: PenState.Sample, tip: Bool = false) -> PenState.RangeChange {
+    let change = pen.applyRange(s, rawTipDown: tip, now: s.time)
+    switch change {
+    case .enter(let eraser): pen.eraser = eraser; pen.inRange = true
+    case .leave: pen.inRange = false; pen.eraser = false; pen.leaveRange(now: s.time)
+    case .flipEnd(let eraser): pen.eraser = eraser
+    case .none: break
+    }
+    return change
+}
+
+do {
+    var pen = PenState()
+    expect(range(&pen, sample(inRange: false)) == .none, "out stays out")
+    expect(range(&pen, sample()) == .enter(eraser: false), "out, then in, enters")
+    expect(range(&pen, sample(at: 10.01)) == .none, "in, then in, changes nothing")
+    expect(range(&pen, sample(inRange: false, at: 10.02)) == .leave, "in, then out, leaves")
+    expect(range(&pen, sample(inRange: false, at: 10.03)) == .none, "and stays out")
+    expect(range(&pen, sample(eraser: true, at: 11)) == .enter(eraser: true), "entering on the eraser")
+    expect(range(&pen, sample(at: 11.01)) == .flipEnd(toEraser: false), "a turn in range flips the end")
+    expect(range(&pen, sample(eraser: true, at: 11.02)) == .flipEnd(toEraser: true), "and back")
+    pen.eraser = false  // a tool identity says tip
+    expect(range(&pen, sample(eraser: true, at: 11.03)) == .none, "the reports' own end decides a flip")
+}
+
+// MARK: Touch gate
+
+do {
+    var pen = PenState()
+    _ = range(&pen, sample(at: 0))
+    _ = range(&pen, sample(at: 0.149))
+    expect(!pen.touchPenConfirmedBusy, "a hover under the hold-off isn't busy")
+    _ = range(&pen, sample(at: 0.15))
+    expect(pen.touchPenConfirmedBusy && pen.touchPenBusyConfirmedAt == 0.15, "at the hold-off it is")
+    expect(!pen.touchPenBusyHadTipSinceConfirmed, "with no tip yet")
+    _ = range(&pen, sample(pressure: 9, at: 10.2), tip: true)
+    expect(pen.touchPenBusyHadTipSinceConfirmed, "a contact marks real use")
+    _ = range(&pen, sample(inRange: false, at: 10.3))
+    expect(!pen.touchPenConfirmedBusy && pen.penProximityExitTime == 10.3, "leaving clears it and starts the grace")
+    expect(pen.touchPenBusyConfirmedAt == 0 && !pen.touchPenBusyHadTipSinceConfirmed, "and resets the episode")
+}
+
+do {
+    var pen = PenState()
+    _ = range(&pen, sample(pressure: 9, at: 10), tip: true)
+    expect(pen.touchPenConfirmedBusy && pen.touchPenBusyHadTipSinceConfirmed, "a tip at entry is busy at once")
+    var flap = PenState()
+    _ = range(&flap, sample(at: 20))
+    _ = range(&flap, sample(inRange: false, at: 20.04))
+    expect(flap.penProximityExitTime == 0, "a flap shorter than the hold-off doesn't start the grace")
+    _ = range(&flap, sample(at: 20.06))
+    _ = range(&flap, sample(at: 20.2))
+    expect(!flap.touchPenConfirmedBusy, "the hold-off restarts at each entry")
 }
 
 finish()
