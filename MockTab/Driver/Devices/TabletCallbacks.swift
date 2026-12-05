@@ -16,10 +16,17 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     /// The interface the session reads, for the capture engine.
     private let device: IOHIDDevice
 
-    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice) {
+    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice, productID: Int) {
         self.contextHandle = contextHandle
         self.manager = manager
         self.device = device
+        touchMMPerUnit = WacomDeviceRegistry.spec(for: productID)
+            .flatMap { spec in
+                guard let w = spec.activeWidthMM, let h = spec.activeHeightMM,
+                    spec.touchMaxX > 0, spec.touchMaxY > 0
+                else { return nil }
+                return (w / Double(spec.touchMaxX), h / Double(spec.touchMaxY))
+            }
     }
 
     /// A tool came into range, or its identity arrived after it did. The
@@ -117,6 +124,118 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
             injector.activeToolSettings = toolSets
         }
         if context.activeToolID != toolID { context.activeToolID = toolID }
+    }
+
+    /// A contact alive this many frames or fewer when it disappears counts
+    /// as "short-lived" for `CaptureTouchPipeline.shortLivedContacts` — at
+    /// ~100 Hz touch reporting, roughly 30 ms, well under any deliberate tap.
+    private static let shortLivedContactFrames = 3
+
+    /// Per-contact-id position, area, and lifetime, purely to derive the
+    /// erratic-touch diagnostics in `touch` (`maxContactJump`/
+    /// `shortLivedContacts`/`maxStallBeforeLift`), not used by injection.
+    private var touchContactTrack: [Int: (x: Int, y: Int, area: Int?, framesAlive: Int, stalledFrames: Int)] = [:]
+
+    /// mm per touch unit, for the contact-spacing diagnostic; nil when the
+    /// registry has no physical size for this tablet.
+    private let touchMMPerUnit: (x: Double, y: Double)?
+
+    /// Finger contacts on a touch tablet. When touch is off in settings,
+    /// this returns early: the hardware switch on PTH-660/860 streams 0x21
+    /// reports at ~100 Hz, and publishing them would redraw panes and burn
+    /// CPU with no input injected.
+    func touch(_ contacts: [TouchContact]) {
+        ThreadContract.expectPenThread()
+        // Erratic-touch diagnostics: a same-id jump far larger than a
+        // finger can move in one ~10ms report period, a contact that
+        // flickers away again within a couple of frames, or a contact
+        // whose position stops advancing while still reported "down" are
+        // each a distinct signature a noisy/wet/dirty/marginal
+        // capacitive surface can produce — see the probe fields' doc
+        // comments.
+        var frameMaxJump: Int?
+        let currentIDs = Set(contacts.map(\.id))
+        for contact in contacts {
+            if let prev = touchContactTrack[contact.id] {
+                let dx = contact.x - prev.x, dy = contact.y - prev.y
+                let stalledFrames = (dx == 0 && dy == 0) ? prev.stalledFrames + 1 : 0
+                let jump = Int(sqrt(Double(dx * dx + dy * dy)))
+                frameMaxJump = Swift.max(frameMaxJump ?? 0, jump)
+                touchContactTrack[contact.id] =
+                    (contact.x, contact.y, contact.contactArea, prev.framesAlive + 1, stalledFrames)
+            } else {
+                touchContactTrack[contact.id] = (contact.x, contact.y, contact.contactArea, 1, 0)
+            }
+        }
+        var newlyShortLived = 0
+        var longestDepartingStall: (frames: Int, area: Int?, x: Int, y: Int)?
+        for id in touchContactTrack.keys where !currentIDs.contains(id) {
+            let departed = touchContactTrack[id]!
+            if departed.framesAlive <= Self.shortLivedContactFrames {
+                newlyShortLived += 1
+            }
+            if departed.stalledFrames > (longestDepartingStall?.frames ?? -1) {
+                longestDepartingStall = (departed.stalledFrames, departed.area, departed.x, departed.y)
+            }
+            touchContactTrack.removeValue(forKey: id)
+        }
+
+        // First stage of the pipeline probe: everything the decoder
+        // produced, counted before any gate can discard it. See
+        // TouchPipelineProbe.
+        TouchPipelineProbe.note {
+            $0.framesDecoded += 1
+            $0.contactsDecoded += contacts.count
+            $0.noteFrameContacts(
+                contacts.count, withSize: contacts.filter { $0.contactArea != nil }.count)
+            if let mm = touchMMPerUnit, contacts.count >= 2 {
+                var closest = Double.infinity
+                for i in contacts.indices {
+                    for j in contacts.indices where j > i {
+                        let dx = Double(contacts[i].x - contacts[j].x) * mm.x
+                        let dy = Double(contacts[i].y - contacts[j].y) * mm.y
+                        closest = Swift.min(closest, (dx * dx + dy * dy).squareRoot())
+                    }
+                }
+                $0.noteContactSpacing(mm: closest)
+            }
+            for contact in contacts { $0.noteExtent(x: contact.x, y: contact.y) }
+            if let frameMaxJump {
+                $0.maxContactJump = Swift.max($0.maxContactJump ?? 0, frameMaxJump)
+            }
+            $0.shortLivedContacts += newlyShortLived
+            if let stall = longestDepartingStall, stall.frames > ($0.maxStallBeforeLift ?? -1) {
+                $0.maxStallBeforeLift = stall.frames
+                $0.stallAreaAtLift = stall.area
+                $0.stallX = stall.x
+                $0.stallY = stall.y
+            }
+        }
+        // The snapshot, not `settings`: this runs on HIDThread.
+        guard let context = contextHandle.context,
+            context.injector.injectionSnapshot?.touchEnabled == true
+        else {
+            TouchPipelineProbe.note { $0.framesTouchDisabled += 1 }
+            return
+        }
+        context.injector.injectTouch(contacts: contacts, settings: context.settings)
+        // Skip the publish path entirely when no UI is observing — the
+        // scratchpad sets `isPublishingEnabled` only while it is the
+        // active tab and the app is frontmost.
+        guard let manager else { return }
+        let publisher = manager.liveTouch
+        guard publisher.isPublishingEnabled else { return }
+        // Throttle the live-contacts publish to ~30 Hz.  Always let the
+        // "empty" frame through so a finger lift updates the UI promptly.
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = now - publisher.lastPublishTime
+        if !contacts.isEmpty && elapsed < LiveTouchPublisher.publishInterval { return }
+        publisher.lastPublishTime = now
+        let source = ObjectIdentifier(context)
+        DispatchQueue.main.async {
+            publisher.source = source
+            publisher.contacts = contacts
+        }
     }
 
     private let padUI = PadUISentState()

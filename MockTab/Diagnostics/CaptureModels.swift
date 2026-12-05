@@ -1067,7 +1067,7 @@ struct CaptureTouchPipeline: Codable {
     /// Nil until two consecutive frames share a contact id.
     var maxContactJump: Int?
     /// Contacts that appeared and vanished again within a handful of
-    /// frames (see `TabletManager.shortLivedContactFrames`) — flickering
+    /// frames (see `TabletCallbacks.shortLivedContactFrames`) — flickering
     /// touchdown/liftoff rather than a deliberate tap or lift. A high count
     /// here alongside a normal-looking `maxContactJump` still points at a
     /// marginal surface: the symptom just shows up as chatter instead of
