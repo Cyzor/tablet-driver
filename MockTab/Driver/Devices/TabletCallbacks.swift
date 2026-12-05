@@ -29,6 +29,200 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
             }
     }
 
+    private let uiThrottle = UIUpdateThrottle()
+    /// Reports from a pen entering range on a tablet that isn't active,
+    /// kept until main makes it active, then injected in order. Capped
+    /// in case the switch never comes.
+    private let awaitingSwitch = OSAllocatedUnfairLock<[TabletPoint]>(initialState: [])
+
+    /// A pen or mouse report.
+    ///
+    /// Fast path: when this device's injector is the active one, inject() runs
+    /// inline on HIDThread — no Task @MainActor hop, no scheduler wait. Inject
+    /// reads everything it needs from `injectionSnapshot`, which the main side
+    /// pushes onto HIDThread whenever settings change.
+    ///
+    /// Slow path: active-context switching (proximity-enter from a non-active
+    /// device) and per-report UI updates still hop to main. Throughput-critical
+    /// CGEvent posting never waits on either.
+    func tabletPoint(_ point: TabletPoint) {
+        ThreadContract.expectPenThread()
+        guard let context = contextHandle.context else { return }
+        let injector = context.injector
+
+        // ── Fast path: inject inline on HIDThread ─────────────────────────
+        let isActive = injector.isActive
+        // Snapshot before inject() — inject() sets lastProximity = point.inProximity
+        // at its tail, so reading after would always equal point.inProximity.
+        let wasInProximity = injector.lastProximity
+        if isActive {
+            // Reports held for the switch go first, if the switch's own
+            // injection hasn't run yet.
+            for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
+                injector.inject(point: held, settings: context.settings)
+            }
+            injector.inject(point: point, settings: context.settings)
+        }
+
+        // ── HID-thread gate: skip the Task hop when nothing needs to run.
+        // At 200 Hz, a Task per report with nothing to do would allocate on
+        // the most common path.
+        // The UI throttle counts here, not on main, so the reports it
+        // skips never wake main. Wheel steps always go: one skipped
+        // would never light the wheel.
+        if !point.inProximity { uiThrottle.reset() }
+        let uiDue = point.inProximity
+            && manager?.appIsFrontmost == true && manager?.infoViewVisible == true
+            && (uiThrottle.isDue() || point.mouseWheelDelta != 0)
+        let needsHop: Bool
+        if isActive {
+            needsHop = !point.inProximity  // proximity-exit cleanup
+                || (point.inProximity && !wasInProximity)  // proximity-enter: re-arm assertion
+                || uiDue  // UI update
+                || manager?.calibrationActive == true  // calibration sample
+        } else {
+            // Held until the switch. An exit joins them, so the pen
+            // that enters through them also leaves.
+            let held = awaitingSwitch.withLock { a -> Bool in
+                guard point.inProximity || !a.isEmpty else { return false }
+                if a.count == 512 { a.removeFirst() }
+                a.append(point)
+                return true
+            }
+            // A device that isn't driving the cursor still owes apps the
+            // exit for a pen it brought into range. Here, not on main:
+            // the injector's state belongs to this thread.
+            if !held && !point.inProximity && injector.lastProximity {
+                injector.inject(point: point, settings: context.settings)
+            }
+            needsHop = point.inProximity  // proximity-enter → context switch
+        }
+        guard needsHop else { return }
+
+        // ── UI / context-switch path: throttled hop to main ───────────────
+        Task { @MainActor [weak manager, weak context, awaitingSwitch] in
+            guard let manager, let context else { return }
+            Self.tabletPointOnMain(
+                point, uiDue: uiDue, manager: manager, context: context, awaitingSwitch: awaitingSwitch)
+        }
+    }
+
+    @MainActor
+    private static func tabletPointOnMain(
+        _ point: TabletPoint, uiDue: Bool, manager: TabletManager, context: DeviceContext,
+        awaitingSwitch: OSAllocatedUnfairLock<[TabletPoint]>
+    ) {
+        let injector = context.injector
+
+        // Proximity-enter activates this device's context.
+        // Note: `activeContext`'s `didSet` flips `injector.isActive` for both
+        // the outgoing and incoming contexts, so we don't touch it here.
+        if point.inProximity && manager.activeContext !== context {
+            let outgoing = manager.activeContext
+            manager.activeContext = context
+            manager.penEnteredProximity()
+            // Both injects run on HIDThread, which owns injector state:
+            // from main they raced that thread's own injects of the same
+            // injectors. The outgoing pen leaves first.
+            let outgoingInjector = outgoing?.injector
+            let outgoingSettings = outgoing?.settings
+            let settings = context.settings
+            HIDThread.shared.perform {
+                if let outgoingInjector, outgoingInjector.lastProximity {
+                    let exitPoint = TabletPoint(
+                        x: 0, y: 0, maxX: 1, maxY: 1,
+                        pressure: 0, maxPressure: 1,
+                        tiltX: 0, tiltY: 0,
+                        penButton1: false, penButton2: false,
+                        eraser: false, inProximity: false, hoverDistance: 0)
+                    outgoingInjector.inject(point: exitPoint, settings: outgoingSettings)
+                }
+                // The reports that arrived before the switch, unless the
+                // fast path already injected them.
+                for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
+                    injector.inject(point: held, settings: settings)
+                }
+            }
+        }
+
+        // Only the active context updates UI.
+        guard manager.activeContext === context else { return }
+
+        // Forward raw data to calibration session if active.
+        manager.calibrationPointHandler?(point)
+
+        // ── UI state — gated + throttled ─────────────────────────────────
+        if !point.inProximity {
+            manager.penExitedProximity()
+            // Clearing livePoint/liveButtons/activeToolID while hidden made
+            // Info flash on every proximity change instead of staying put —
+            // worse than a stale frame. Leave the fields as they were; they
+            // get reconciled by resyncLiveStateForVisibility() the moment
+            // Info becomes visible again, or by the next real report.
+            guard manager.appIsFrontmost && manager.infoViewVisible else { return }
+            context.activeToolID = nil
+            context.activeToolCode = 0
+            context.liveButtons = context.liveButtons.withPenReleased()
+            context.mouseWheelTurning = false
+            context.livePoint = nil
+            return
+        }
+
+        // Pen is in proximity. Re-arm the latency assertion if it was dropped during
+        // an idle period (covers the same-context re-entry path not caught by the
+        // context-switch block above).
+        manager.penEnteredProximity()
+
+        // Skip UI updates when MockTab is in the background or the Info/Buttons
+        // tab isn't visible. This eliminates every @Published write during
+        // normal drawing use, including when MockTab is backgrounded.
+        guard manager.appIsFrontmost && manager.infoViewVisible else { return }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        if point.mouseWheelDelta != 0 { context.mouseWheelLastStep = now }
+
+        // About 16 Hz: the pen thread marked this report due.
+        guard uiDue else { return }
+
+        let toolIsMouse = context.activeToolIsMouse
+        // Must match the injection path exactly — run the raw reading
+        // through the same tool LUT (dead zone + curve) before testing the
+        // floor. Comparing the raw value here would light the Info pane's
+        // tip indicator inside a user-configured Click Threshold, where no
+        // click is actually being injected.
+        let tipDown =
+            toolIsMouse
+            ? point.penButton1
+            : InputInjector.curvedPressure(
+                point.normalizedPressure, lut: context.settings.activeTool.pressureLUT)
+                > InputInjector.tipPressureThreshold
+        let newButtons = LiveButtonState(
+            tipDown: tipDown && !point.eraser,
+            eraserDown: tipDown && point.eraser,
+            button1Down: point.penButton1,
+            button2Down: point.penButton2,
+            // A mouse's middle button stands in the third slot, which mice leave empty.
+            button3Down: point.penButton3 || (toolIsMouse && point.mouseMiddleButton),
+            button4Down: point.penButton4,
+            button5Down: point.penButton5,
+            expressKeys: context.liveButtons.expressKeys,
+            bezelButtons: context.liveButtons.bezelButtons,
+            touchRingActive: context.liveButtons.touchRingActive,
+            touchRingButtonDown: context.liveButtons.touchRingButtonDown,
+            touchRing2Active: context.liveButtons.touchRing2Active,
+            touchRing2ButtonDown: context.liveButtons.touchRing2ButtonDown,
+            touchStrip1Active: context.liveButtons.touchStrip1Active,
+            touchStrip2Active: context.liveButtons.touchStrip2Active
+        )
+        // Only assign when values changed — avoids spurious objectWillChange.
+        if newButtons != context.liveButtons { context.liveButtons = newButtons }
+        // Lit from a step until the wheel has been still a moment; a mouse
+        // in range keeps reporting, so the next update turns it off.
+        let wheelTurning = toolIsMouse && now - context.mouseWheelLastStep < 0.35
+        if wheelTurning != context.mouseWheelTurning { context.mouseWheelTurning = wheelTurning }
+        context.livePoint = point
+    }
+
     /// A tool came into range, or its identity arrived after it did. The
     /// injector's tool fields change here; the panes' copy hops to main.
     func toolEntered(_ identity: ToolIdentity) {
@@ -410,4 +604,22 @@ private final class PadUISentState: @unchecked Sendable {
         sent = summary
         return true
     }
+}
+
+/// Counts one tablet's reports on HIDThread, so live UI state updates about
+/// 16 times a second without waking main for the reports in between.
+/// HIDThread-confined.
+private final class UIUpdateThrottle: @unchecked Sendable {
+    /// Every 8th report: about 16 Hz at 133 Hz.
+    private static let interval = 8
+    private var count = 0
+
+    func isDue() -> Bool {
+        count += 1
+        guard count >= Self.interval else { return false }
+        count = 0
+        return true
+    }
+
+    func reset() { count = 0 }
 }
