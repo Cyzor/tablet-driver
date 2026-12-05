@@ -4,6 +4,7 @@
 
 import Foundation
 import os
+import TabletKit
 
 /// One tablet session's callbacks. Each method runs on HIDThread, where
 /// `SessionDriver` delivers the tablet's reports, and hops to main only for
@@ -15,6 +16,34 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     init(contextHandle: DriverContextHandle, manager: TabletManager) {
         self.contextHandle = contextHandle
         self.manager = manager
+    }
+
+    private let padUI = PadUISentState()
+
+    /// ExpressKeys, rings, and strips. `injectAux` runs inline: it reads
+    /// `injectionSnapshot` and posts CGEvents, both safe here. The panes'
+    /// state hops to main.
+    func pad(_ aux: PadState) {
+        ThreadContract.expectPenThread()
+        guard let context = contextHandle.context else { return }
+        context.injector.injectAux(pad: aux, settings: context.settings)
+        // HID-thread gate: hop only when the keys or the touch flags
+        // change. Ring scrubbing streams aux reports at ~100 Hz, but the
+        // panes show only touch and release. Changes go to main even with
+        // no pane watching, so a key released meanwhile never stays lit.
+        let shown = PadUISummary(aux)
+        guard padUI.changes(to: shown) else { return }
+        Task { @MainActor [weak context] in
+            guard let context else { return }
+            Self.padOnMain(context: context, shown: shown)
+        }
+    }
+
+    @MainActor
+    private static func padOnMain(context: DeviceContext, shown: PadUISummary) {
+        var buttons = context.liveButtons
+        shown.apply(to: &buttons)
+        if buttons != context.liveButtons { context.liveButtons = buttons }
     }
 
     private struct BatteryReading: Equatable {
@@ -65,5 +94,54 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         ThreadContract.expectPenThread()
         guard let context = contextHandle.context else { return }
         context.injector.injectMouseButtons(mask: mask, settings: context.settings)
+    }
+}
+
+/// What the Info and Buttons panes show from one pad report: keys, and
+/// whether each ring and strip is touched, not where. Bits, so comparing
+/// one per report allocates nothing.
+private struct PadUISummary: Equatable, Sendable {
+    /// Express keys in bits 0–15, bezel buttons from bit 16.
+    let keys: UInt32
+    /// Ring 1 and 2 touched, ring 1 and 2 buttons, strip 1 and 2 touched.
+    let touch: UInt8
+
+    init(_ aux: PadState) {
+        var keys: UInt32 = 0
+        for i in 0..<(16 + ControlTarget.bezelSlotCount) where aux.button(i) { keys |= 1 << i }
+        self.keys = keys
+        let ring1 = aux.rings.first, ring2 = aux.rings.dropFirst().first
+        var touch: UInt8 = 0
+        if ring1?.position != nil { touch |= 1 }
+        if ring2?.position != nil { touch |= 2 }
+        if ring1?.buttonDown == true { touch |= 4 }
+        if ring2?.buttonDown == true { touch |= 8 }
+        if aux.strips.first?.position != nil { touch |= 16 }
+        if aux.strips.dropFirst().first?.position != nil { touch |= 32 }
+        self.touch = touch
+    }
+
+    func apply(to buttons: inout LiveButtonState) {
+        buttons.expressKeys = (0..<16).map { keys & (1 << $0) != 0 }
+        buttons.bezelButtons = (16..<(16 + ControlTarget.bezelSlotCount)).map { keys & (1 << $0) != 0 }
+        buttons.touchRingActive = touch & 1 != 0
+        buttons.touchRing2Active = touch & 2 != 0
+        buttons.touchRingButtonDown = touch & 4 != 0
+        buttons.touchRing2ButtonDown = touch & 8 != 0
+        buttons.touchStrip1Active = touch & 16 != 0
+        buttons.touchStrip2Active = touch & 32 != 0
+    }
+}
+
+/// The pad summary last sent to main, so unchanged reports aren't.
+/// HIDThread-confined.
+private final class PadUISentState: @unchecked Sendable {
+    private var sent: PadUISummary?
+
+    /// Whether `summary` differs from what was sent, recording it if so.
+    func changes(to summary: PadUISummary) -> Bool {
+        guard summary != sent else { return false }
+        sent = summary
+        return true
     }
 }

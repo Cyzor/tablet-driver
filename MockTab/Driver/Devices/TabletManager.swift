@@ -1068,28 +1068,7 @@ final class TabletManager: ObservableObject {
             } // end Task @MainActor
         }
 
-        // ── Express key closure ──────────────────────────────────────────────
-        // Called on HIDThread. injectAux runs inline (it reads from injectionSnapshot
-        // and posts CGEvents — both thread-safe). UI state mutations hop to main.
-        let padUI = PadUISentState()
-        let onAux: @Sendable (PadState) -> Void = { [contextHandle] aux in
-            ThreadContract.expectPenThread()
-            guard let context = contextHandle.context else { return }
-            context.injector.injectAux(pad: aux, settings: context.settings)
-            // HID-thread gate: hop only when the keys or the touch flags
-            // change. Ring scrubbing streams aux reports at ~100 Hz, but the
-            // panes show only touch and release. Changes go to main even with
-            // no pane watching, so a key released meanwhile never stays lit.
-            let shown = PadUISummary(aux)
-            guard padUI.changes(to: shown) else { return }
-            Task { @MainActor [weak context] in
-            guard let context else { return }
-            var buttons = context.liveButtons
-            shown.apply(to: &buttons)
-            if buttons != context.liveButtons { context.liveButtons = buttons }
-            } // end Task @MainActor
-        }
-
+        let onAux: @Sendable (PadState) -> Void = { handlers.pad($0) }
         let onBattery: @Sendable (Int?, Bool) -> Void = { handlers.battery(percent: $0, charging: $1) }
         let onWirelessLink: @Sendable (Bool) -> Void = { handlers.wirelessLink($0) }
         let onMouseButton: @Sendable (UInt8) -> Void = { handlers.mouseButtons($0) }
@@ -1823,55 +1802,6 @@ private final class UIUpdateThrottle: @unchecked Sendable {
     }
 
     func reset() { count = 0 }
-}
-
-/// What the Info and Buttons panes show from one pad report: keys, and
-/// whether each ring and strip is touched, not where. Bits, so comparing
-/// one per report allocates nothing.
-private struct PadUISummary: Equatable, Sendable {
-    /// Express keys in bits 0–15, bezel buttons from bit 16.
-    let keys: UInt32
-    /// Ring 1 and 2 touched, ring 1 and 2 buttons, strip 1 and 2 touched.
-    let touch: UInt8
-
-    init(_ aux: PadState) {
-        var keys: UInt32 = 0
-        for i in 0..<(16 + ControlTarget.bezelSlotCount) where aux.button(i) { keys |= 1 << i }
-        self.keys = keys
-        let ring1 = aux.rings.first, ring2 = aux.rings.dropFirst().first
-        var touch: UInt8 = 0
-        if ring1?.position != nil { touch |= 1 }
-        if ring2?.position != nil { touch |= 2 }
-        if ring1?.buttonDown == true { touch |= 4 }
-        if ring2?.buttonDown == true { touch |= 8 }
-        if aux.strips.first?.position != nil { touch |= 16 }
-        if aux.strips.dropFirst().first?.position != nil { touch |= 32 }
-        self.touch = touch
-    }
-
-    func apply(to buttons: inout LiveButtonState) {
-        buttons.expressKeys = (0..<16).map { keys & (1 << $0) != 0 }
-        buttons.bezelButtons = (16..<(16 + ControlTarget.bezelSlotCount)).map { keys & (1 << $0) != 0 }
-        buttons.touchRingActive = touch & 1 != 0
-        buttons.touchRing2Active = touch & 2 != 0
-        buttons.touchRingButtonDown = touch & 4 != 0
-        buttons.touchRing2ButtonDown = touch & 8 != 0
-        buttons.touchStrip1Active = touch & 16 != 0
-        buttons.touchStrip2Active = touch & 32 != 0
-    }
-}
-
-/// The pad summary last sent to main, so unchanged reports aren't.
-/// HIDThread-confined.
-private final class PadUISentState: @unchecked Sendable {
-    private var sent: PadUISummary?
-
-    /// Whether `summary` differs from what was sent, recording it if so.
-    func changes(to summary: PadUISummary) -> Bool {
-        guard summary != sent else { return false }
-        sent = summary
-        return true
-    }
 }
 
 extension LiveButtonState {
