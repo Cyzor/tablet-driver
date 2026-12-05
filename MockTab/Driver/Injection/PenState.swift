@@ -22,6 +22,11 @@ struct PenState {
         var rawPressure: Int
         /// The larger of the two tilts, each -1...1.
         var tilt: Double
+        /// Tablet counts.
+        var x: Int
+        var y: Int
+        /// Uptime of the report.
+        var time: Double
     }
 
     // MARK: Flat eraser
@@ -48,5 +53,67 @@ struct PenState {
             }
         }
         return flatEraserIgnored
+    }
+
+    // MARK: Weak signal
+
+    /// Weak frames alone keep the pen in range this long at most: sparse
+    /// ones can trickle in after the pen has gone.
+    static let weakSignalLimit = 1.0
+
+    /// A pen without an eraser end that the tablet senses continuously, but
+    /// never calls in range, is the pen hovering a little too high: a CTL-x100
+    /// kept up such a stream at its full rate for 19 s while the cursor sat
+    /// still. Weak frames no more than `weakStreamGap` apart for
+    /// `weakStreamSpan`, having moved `weakStreamTravel` tablet counts, bring
+    /// that pen in, and keep it in while they last. Pens with an eraser keep
+    /// `weakSignalLimit`: a sideways one sends weak streams that lead astray.
+    static let weakStreamGap = 0.03
+    static let weakStreamSpan = 0.15
+    static let weakStreamTravel = 100
+
+    /// Uptime of the last report with the pen fully in range.
+    private(set) var lastStrongAt = 0.0
+    private var weakStreamSince = 0.0
+    private var lastWeakAt = 0.0
+    /// Path traveled by the stream, counting only steps a pen could take:
+    /// the jump to where a stream resumes doesn't count.
+    private var weakStreamLast = (x: 0, y: 0)
+    private var weakStreamTraveled = 0
+
+    /// Tracks the run of weak frames, given one; true once the run has lasted
+    /// `weakStreamSpan` and moved `weakStreamTravel`. Steps over `maxStep`
+    /// add no travel. Whether the pen lacks an eraser end is the caller's
+    /// check.
+    mutating func noteWeakStream(_ sample: Sample, maxStep: Int) -> Bool {
+        if sample.time - lastWeakAt > Self.weakStreamGap {
+            weakStreamSince = sample.time
+            weakStreamTraveled = 0
+        } else {
+            let step = Swift.max(abs(sample.x - weakStreamLast.x), abs(sample.y - weakStreamLast.y))
+            if step <= maxStep { weakStreamTraveled += step }
+        }
+        weakStreamLast = (sample.x, sample.y)
+        lastWeakAt = sample.time
+        return sample.time - weakStreamSince >= Self.weakStreamSpan
+            && weakStreamTraveled >= Self.weakStreamTravel
+    }
+
+    enum Admission: Equatable {
+        /// A weak frame with the pen out: ignore it.
+        case outOfRange
+        case proceed
+        /// Weak frames only, for longer than `weakSignalLimit`: the pen has left.
+        case leaveWeakOnly
+    }
+
+    /// Whether a report goes on. A weak frame follows a pen already in
+    /// (`wasIn`), for `weakSignalLimit` at most, unless it's part of a
+    /// steady stream, which also brings the pen in.
+    mutating func admit(_ sample: Sample, steadyStream: Bool, wasIn: Bool) -> Admission {
+        if sample.weak && !steadyStream && !wasIn { return .outOfRange }
+        if sample.inRange && (!sample.weak || steadyStream) { lastStrongAt = sample.time }
+        if sample.weak && sample.time - lastStrongAt > Self.weakSignalLimit { return .leaveWeakOnly }
+        return .proceed
     }
 }

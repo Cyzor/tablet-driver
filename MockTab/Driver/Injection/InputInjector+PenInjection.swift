@@ -20,18 +20,21 @@ extension InputInjector {
         rearmWatchdog()
         lastPenInjectCallAt = ProcessInfo.processInfo.systemUptime
         TouchPipelineProbe.note { $0.framesPenDelivered += 1 }
-        if ignoresFlatEraser(point) { return }
-        // A weak frame follows a pen already in, for `weakSignalLimit` at most,
-        // unless it's part of a steady stream from a pen without an eraser,
-        // which also brings that pen in.
-        let steadyStream = point.weakSignal && noteWeakStream(point)
-        if point.weakSignal && !steadyStream && !lastProximity { return }
-        if point.inProximity && (!point.weakSignal || steadyStream) { lastStrongPenAt = lastPenInjectCallAt }
+        let sample = PenState.Sample(
+            inRange: point.inProximity, weak: point.weakSignal, eraser: point.eraser,
+            rawPressure: point.pressure, tilt: Swift.max(abs(point.tiltX), abs(point.tiltY)),
+            x: point.x, y: point.y, time: lastPenInjectCallAt)
+        if ignoresFlatEraser(sample) { return }
+        let steadyStream = point.weakSignal
+            && pen.noteWeakStream(sample, maxStep: EdgeOfRange.senseBandMaxStep)
+            && ToolCatalog.spec(forToolCode: activeToolCode)?.hasEraserVariant == false
+        let admission = pen.admit(sample, steadyStream: steadyStream, wasIn: lastProximity)
+        if admission == .outOfRange { return }
         armWeakSignalExit(point.inProximity && point.weakSignal)
         // Seeded before any report arrives; the guard is a backstop.
         guard let snap = injectionSnapshot else { return }
-        if point.weakSignal, lastPenInjectCallAt - lastStrongPenAt > Self.weakSignalLimit {
-            FlightRecorder.shared.note(String(format: "pen leaves range: weak signal only for %.1f s (0x%04X)", Self.weakSignalLimit, deviceProductID))
+        if admission == .leaveWeakOnly {
+            FlightRecorder.shared.note(String(format: "pen leaves range: weak signal only for %.1f s (0x%04X)", PenState.weakSignalLimit, deviceProductID))
             commitProximityExit(snap: snap)
             return
         }
@@ -771,34 +774,12 @@ extension InputInjector {
 
     /// True for a hovering eraser end lying flat, which leaves range if it
     /// was in. Weak frames keep the decision as it stands.
-    private func ignoresFlatEraser(_ point: TabletPoint) -> Bool {
-        let sample = PenState.Sample(
-            inRange: point.inProximity, weak: point.weakSignal, eraser: point.eraser,
-            rawPressure: point.pressure, tilt: Swift.max(abs(point.tiltX), abs(point.tiltY)))
+    private func ignoresFlatEraser(_ sample: PenState.Sample) -> Bool {
         guard pen.isFlatEraser(sample, limit: Self.eraserFlatTilt) else { return false }
         if lastProximity, let snap = injectionSnapshot {
             FlightRecorder.shared.note(String(format: "pen leaves range: eraser end lying flat (0x%04X)", deviceProductID))
             commitProximityExit(snap: snap)
         }
-        return true
-    }
-
-    /// Tracks the run of weak frames; true once it's a steady, moving stream
-    /// from a pen without an eraser end. See `weakStreamGap`.
-    private func noteWeakStream(_ point: TabletPoint) -> Bool {
-        let now = lastPenInjectCallAt
-        if now - lastWeakAt > Self.weakStreamGap {
-            weakStreamSince = now
-            weakStreamTraveled = 0
-        } else {
-            let step = Swift.max(abs(point.x - weakStreamLast.x), abs(point.y - weakStreamLast.y))
-            if step <= EdgeOfRange.senseBandMaxStep { weakStreamTraveled += step }
-        }
-        weakStreamLast = (point.x, point.y)
-        lastWeakAt = now
-        guard now - weakStreamSince >= Self.weakStreamSpan, weakStreamTraveled >= Self.weakStreamTravel,
-              ToolCatalog.spec(forToolCode: activeToolCode)?.hasEraserVariant == false
-        else { return false }
         return true
     }
 
