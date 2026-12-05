@@ -95,6 +95,52 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         guard let context = contextHandle.context else { return }
         context.injector.injectMouseButtons(mask: mask, settings: context.settings)
     }
+
+    private typealias DialActivity = (lastStep: [Double], lit: [Bool])
+    /// When each dial last stepped, and whether the pane shows it turning.
+    /// Written here, read by `watchDial` on main.
+    private let dialActivity = OSAllocatedUnfairLock<DialActivity>(
+        initialState: (lastStep: [0.0, 0.0], lit: [false, false]))
+
+    /// A PTK-x70 dial stepped. `injectWheel` runs inline, like `injectAux`.
+    func wheel(index: Int, delta: Int) {
+        ThreadContract.expectPenThread()
+        guard let context = contextHandle.context else { return }
+        context.injector.injectWheel(index: index, delta: delta, settings: context.settings)
+        // No hop while no pane is watching. Only the step that starts a
+        // turn hops; later steps just move the time.
+        guard index < 2, manager?.appIsFrontmost == true && manager?.infoViewVisible == true else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let starts = dialActivity.withLock { a -> Bool in
+            a.lastStep[index] = now
+            guard !a.lit[index] else { return false }
+            a.lit[index] = true
+            return true
+        }
+        guard starts else { return }
+        Task { @MainActor [weak context, dialActivity] in
+            guard let context else { return }
+            await Self.watchDial(index, context: context, activity: dialActivity)
+        }
+    }
+
+    /// Shows the dial turning until it has been still for a third of a second.
+    @MainActor
+    private static func watchDial(
+        _ index: Int, context: DeviceContext, activity: OSAllocatedUnfairLock<DialActivity>
+    ) async {
+        context.dialsTurning[index] = true
+        while true {
+            try? await Task.sleep(for: .milliseconds(150))
+            let still = activity.withLock { a -> Bool in
+                guard ProcessInfo.processInfo.systemUptime - a.lastStep[index] > 0.35 else { return false }
+                a.lit[index] = false
+                return true
+            }
+            if still { break }
+        }
+        context.dialsTurning[index] = false
+    }
 }
 
 /// What the Info and Buttons panes show from one pad report: keys, and
