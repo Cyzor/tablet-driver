@@ -347,6 +347,47 @@ struct PenState {
         return .oweUntilLift
     }
 
+    // MARK: Exit
+
+    /// The first of the exit's state changes: an exit owes the front app
+    /// nothing.
+    mutating func beginExit() {
+        proximityOwedToFrontApp = false
+    }
+
+    enum TipExit: Equatable {
+        case none
+        /// The contact posted no mouse down, so its up goes unposted too.
+        case swallowed
+        /// Post the tip's mouse up.
+        case release
+    }
+
+    /// The tip at exit, which leaves it up.
+    mutating func releaseTipForExit() -> TipExit {
+        guard lastTipDown else { return .none }
+        lastTipDown = false
+        guard tipClickSwallowed else { return .release }
+        tipClickSwallowed = false
+        return .swallowed
+    }
+
+    enum ButtonExit: Equatable {
+        case none
+        /// A mouse tool's button 1 pressed as the tip, so it has no up of its own.
+        case silent
+        /// Release the binding.
+        case dispatchUp
+    }
+
+    /// A barrel button at exit, which leaves it up. Unlike button 1, a mouse
+    /// tool's button 3 presses like a pen's, so it releases the same way.
+    mutating func releaseForExit(_ slot: Slot) -> ButtonExit {
+        guard isDown(slot) else { return .none }
+        setButton(slot, false)
+        return slot == .one && toolIsMouse ? .silent : .dispatchUp
+    }
+
     // MARK: Touch gate
 
     /// How long proximity must last before touch treats the pen as in use:

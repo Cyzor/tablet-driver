@@ -361,4 +361,72 @@ do {
     expect(pen.contactDeferredButtons == 0 && pen.contactFiredButtons == 0, "and the deferrals")
 }
 
+// MARK: Exit
+
+/// Leaves range in `commitProximityExit`'s order.
+func exit(_ pen: inout PenState) -> (tip: PenState.TipExit, buttons: [PenState.ButtonExit]) {
+    pen.eraser = false
+    pen.beginExit()
+    let tip = pen.releaseTipForExit()
+    pen.leaveRange(now: 0)
+    pen.inRange = false
+    let buttons = PenState.Slot.allCases.map { pen.releaseForExit($0) }
+    pen.clearButtonDeferrals()
+    return (tip, buttons)
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    _ = contact(&pen)
+    _ = press(&pen, .two)
+    let out = exit(&pen)
+    expect(out.tip == .release, "lost proximity releases the tip")
+    expect(out.buttons == [.none, .dispatchUp, .none], "and the held button alone")
+    expect(!pen.lastTipDown && !pen.isDown(.two) && !pen.inRange, "leaving everything clear")
+    expect(exit(&pen) == (PenState.TipExit.none, [.none, .none, .none]), "a second exit releases nothing")
+}
+
+do {
+    var pen = PenState()
+    _ = contact(&pen, .none)
+    expect(exit(&pen).tip == .swallowed, "a swallowed contact posts no up at exit")
+    expect(!pen.tipClickSwallowed, "and clears the swallow")
+    _ = contact(&pen)
+    expect(exit(&pen).tip == .release, "so the next contact releases normally")
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    _ = pen.frontAppChanged(tipDown: true)
+    _ = exit(&pen)
+    expect(!pen.proximityOwedToFrontApp, "an exit owes the front app nothing")
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    _ = press(&pen)
+    expect(exit(&pen).buttons == [.dispatchUp, .none, .none], "a button held across the exit releases")
+    pen.inRange = true
+    expect(pen.updateBarrel(.one, down: true), "re-entering with it held is a new press")
+    _ = pen.route(.one, down: true, isEraserBinding: false, requiresContact: false)
+    pen.inRange = true
+    _ = press(&pen, .two, eraser: true)
+    _ = pen.syncBarrelEraser()
+    _ = exit(&pen)
+    expect(!pen.barrelEraserActive && pen.barrelEraserButtons == 0, "an Eraser held at exit clears")
+    expect(!pen.isDown(.one) && !pen.isDown(.two) && !pen.isDown(.three), "every bit clear")
+}
+
+do {
+    var pen = PenState()
+    pen.setTool(code: 0x0007, serial: 0, isMouse: true)
+    pen.inRange = true
+    for slot in PenState.Slot.allCases { _ = pen.updateBarrel(slot, down: true) }
+    expect(exit(&pen).buttons == [.silent, .dispatchUp, .dispatchUp],
+           "a mouse's button 1 leaves silently; 2 and 3 release")
+}
+
 finish()

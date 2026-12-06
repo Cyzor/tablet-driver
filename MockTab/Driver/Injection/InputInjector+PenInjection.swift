@@ -811,24 +811,20 @@ extension InputInjector {
                 entering: false, at: smoother.smoothedPoint, eraser: activeToolIsEraser)
         }
         activeToolIsEraser = false
-        pen.proximityOwedToFrontApp = false
+        pen.beginExit()
         // The release below supersedes it.
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         tipUpDebounceTimer = nil
         let exitPoint = smoother.smoothedPoint
         // Lifting the pen away ends Click Lock.
         releaseClickLock(at: exitPoint, snapshot: snap)
-        if pen.lastTipDown && pen.tipClickSwallowed {
-            pen.tipClickSwallowed = false
-            pen.lastTipDown = false
-        } else if pen.lastTipDown {
+        if pen.releaseTipForExit() == .release {
             // A held tap releases where it touched down, as on a lift. What
             // it withheld is discarded: the pen has already left.
             postMouseUp(
                 button: activeButton, at: touchdownHeld ? tipDownOrigin : exitPoint,
                 clickCount: activeClickCount,
                 snapshot: snap)
-            pen.lastTipDown = false
         }
         touchdownHeld = false
         touchdownWithheld.removeAll(keepingCapacity: true)
@@ -875,33 +871,23 @@ extension InputInjector {
 
         // Release barrel buttons now, cancelling pending debounce timers.
         let exitScreenPoint = smoother.smoothedPoint
-        button1UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-        button1UpDebounceTimer = nil
-        if pen.isDown(.one) {
-            pen.setButton(.one, false)
-            if !pen.toolIsMouse {
-                dispatchBarrelButton(
-                    .one, snap.activeTool.penButton1Binding, down: false, at: exitScreenPoint,
-                    snap: snap, settings: nil)
+        for slot in PenState.Slot.allCases {
+            let binding: ButtonBinding
+            switch slot {
+            case .one:
+                button1UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
+                binding = snap.activeTool.penButton1Binding
+            case .two:
+                button2UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
+                binding = snap.activeTool.penButton2Binding
+            case .three:
+                button3UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
+                binding = snap.activeTool.penButton3Binding
             }
-        }
-        button2UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-        button2UpDebounceTimer = nil
-        if pen.isDown(.two) {
-            pen.setButton(.two, false)
+            setBarrelButtonTimer(slot, nil)
+            guard pen.releaseForExit(slot) == .dispatchUp else { continue }
             dispatchBarrelButton(
-                .two, snap.activeTool.penButton2Binding, down: false, at: exitScreenPoint,
-                snap: snap, settings: nil)
-        }
-        button3UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-        button3UpDebounceTimer = nil
-        // Unlike button 1, a mouse tool's button 3 presses like a pen's, so
-        // it releases the same way.
-        if pen.isDown(.three) {
-            pen.setButton(.three, false)
-            dispatchBarrelButton(
-                .three, snap.activeTool.penButton3Binding, down: false, at: exitScreenPoint,
-                snap: snap, settings: nil)
+                slot, binding, down: false, at: exitScreenPoint, snap: snap, settings: nil)
         }
         pen.clearButtonDeferrals()
     }
