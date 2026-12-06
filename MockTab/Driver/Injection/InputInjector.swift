@@ -64,25 +64,26 @@ final class SharedPanScrollState {
 ///
 /// Release funnels: **proximity exit** (`commitProximityExit`), **tool change
 /// and disconnect** (`releaseHeldStateForToolChange`), and **deinit**, which
-/// invalidates every timer.
+/// invalidates every timer. Rows named `pen.` live in `PenState`, whose
+/// methods decide each release and leave the posting to the injector.
 ///
 /// | State | Armed by | Released by | Leaks if stuck |
 /// |---|---|---|---|
 /// | `groundTruthSyntheticFlags` | barrel binding posting a modifier | `releaseAllSyntheticModifiers` via proximity exit, 0.4s idle `watchdogTimer`, 1Hz `leakWatchdogTimer`, app switch (`releaseOnAppSwitch`) | Modifier stuck down system-wide |
 /// | `heldKeyComboRefCounts` | pen binding posting a plain (non-modifier) `.keyCombo` key | `releaseAllHeldKeyComboKeys` via the same four paths as `groundTruthSyntheticFlags` above | Letter/number key stuck down system-wide until the app quits |
 /// | `heldAuxKeyComboRefCounts`, `SharedAuxModifierState` | aux binding posting a key/modifier | matching captured binding release, disconnect, quit; watchdogs when no control is held | Aux shortcut stuck down across devices |
-/// | `lastTipDown` | curved pressure ≥ `tipPressureThreshold`, subject to `tipUpDebounceTimer` on release | tip-up in `inject` (debounce-confirmed), proximity exit (incl. the 1Hz watchdog's forced exit — the only release on an unplug with the tip down) | Stroke never ends; button reads held |
+/// | `pen.lastTipDown` | curved pressure ≥ `tipPressureThreshold`, subject to `tipUpDebounceTimer` on release | tip-up in `inject` (debounce-confirmed), proximity exit (incl. the 1Hz watchdog's forced exit — the only release on an unplug with the tip down) | Stroke never ends; button reads held |
 /// | `hoverDragButton` | click binding down, or Click Lock | binding up edge, proximity exit, `releaseBindingHeldButton` on tool change/disconnect | Movement posts drags instead of hover |
 /// | `clickLocked` | Click Lock press, or a Click Lock tip's first contact | next press or tip contact, proximity exit (`releaseClickLock`), tool change/disconnect | Left button stuck down |
-/// | `tipClickSwallowed` | tip contact with the tip set to None, while Click Lock holds, during Pan View, or firing a contact-deferred button | tip lift, proximity exit, next tip contact | Next lift posts no mouseUp |
+/// | `pen.tipClickSwallowed` | tip contact with the tip set to None, while Click Lock holds, during Pan View, or firing a contact-deferred button | tip lift, proximity exit, next tip contact | Next lift posts no mouseUp |
 /// | `touchdownHeld` / `touchdownWithheld` | tip contact with Drag Threshold on | travel past its radius or its hold time passed (replays the samples), tip lift (posts them at the touchdown point, then the release there), no room to hold more, proximity exit, next tip contact | Pointer pinned at the touchdown point; a later contact replays stale samples |
-/// | `contactDeferredButtons` / `contactFiredButtons` | Require Contact: barrel button with a checked action pressed while hovering / its tip contact | button release, proximity exit; the fired bits also tip lift and tool change | Button's action held, or a later release posts an up nothing pressed |
-/// | `barrelEraserButtons` / `barrelEraserActive` | barrel button set to Eraser pressed / the switch to the eraser it causes | button release (the switch back waits for tip lift), proximity exit | Pen stays the eraser |
+/// | `pen.contactDeferredButtons` / `pen.contactFiredButtons` | Require Contact: barrel button with a checked action pressed while hovering / its tip contact | button release, proximity exit; the fired bits also tip lift and tool change | Button's action held, or a later release posts an up nothing pressed |
+/// | `pen.barrelEraserButtons` / `pen.barrelEraserActive` | barrel button set to Eraser pressed / the switch to the eraser it causes | button release (the switch back waits for tip lift), proximity exit | Pen stays the eraser |
 /// | `lastMiddleDown`, `lastUSBMouseMask` / `usbMouseLeftHeld` | puck/KC-100 mouse button down | `releaseHeldPointerButtons` — proximity exit and tool change/disconnect | Mouse button stuck down |
 /// | `pendingMouseUp` (timer) | tip-up while still moving, tip-up assist enabled | tip re-down and proximity exit post it early (`flushPendingMouseUp`); deinit | mouseUp never posted — stroke stays open |
 /// | `panScroll` (PanScrollTracker) | `.scrollDrag` binding engaged | binding release edge; deliberately **survives** proximity blips (`suspend()`), `cancelPanScrollSafetyNet` + `panScrollSafetyNetTimer` backstop | Pen motion scrolls instead of moving cursor |
-/// | `button1/2/3UpDebounceTimer` | Xencelabs barrel-button up edge | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
-/// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0` | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
+/// | `button1/2/3UpDebounceTimer`, `pen.lastButton1/2/3Down` | Xencelabs barrel-button up edge | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
+/// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0` | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `pen.lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
 /// | `proximityExitDebounceTimer` | Xencelabs range loss | pen returning in range, timer fire → `commitProximityExit`, deinit | Exit cleanup never runs |
 /// | `watchdogTimer` | rearmed on every inject/injectAux/injectMouseButtons | fires after 0.4s idle → releases synthetic flags; deinit | (Safety net; see leak watchdog) |
 /// | `leakWatchdogTimer` (1Hz) | `init`, runs continuously | deinit only — by design, it must outlive quiescence | Backstop absent for the rows above |
@@ -144,7 +145,7 @@ final class InputInjector: @unchecked Sendable {
     /// and proximity exit clears it.
     var activeToolIsEraser: Bool {
         get { pen.eraser }
-        set { pen.eraser = newValue; _eraserForMain.withLock { $0 = newValue } }
+        set { pen.setEraser(newValue); _eraserForMain.withLock { $0 = newValue } }
     }
     /// `activeToolIsEraser` for main, which the Scratchpad reads on each stroke.
     private let _eraserForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
@@ -343,12 +344,20 @@ final class InputInjector: @unchecked Sendable {
 
     var lastProximity: Bool {
         get { pen.inRange }
-        set { pen.inRange = newValue; _proximityForMain.withLock { $0 = newValue } }
+        set { pen.setInRange(newValue); _proximityForMain.withLock { $0 = newValue } }
     }
     /// `lastProximity` for main, which reads it on every proximity exit and
     /// shouldn't wait on the pen thread to do so.
     private let _proximityForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
     var proximityForMain: Bool { _proximityForMain.withLock { $0 } }
+    /// Debug builds stop if a write bypassed `lastProximity` or
+    /// `activeToolIsEraser` and left main reading a stale copy.
+    func checkPenMirrors() {
+        assert(
+            _proximityForMain.withLock { $0 } == pen.inRange
+                && _eraserForMain.withLock { $0 } == pen.eraser,
+            "pen state and its main-thread copies differ")
+    }
     /// True while a Click Lock binding holds the left button. Released by the
     /// next press, proximity exit, tool change, or disconnect.
     var clickLocked = false

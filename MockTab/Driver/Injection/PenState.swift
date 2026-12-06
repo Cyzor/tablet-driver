@@ -9,8 +9,8 @@ import Foundation
 /// allocates, and free of AppKit and TabletKit so the checks in
 /// tools/tests/pen-state-tests can compile it.
 ///
-/// The injector owns the only instance and reads and writes it on the pen
-/// thread.
+/// The injector owns the only instance and uses it on the pen thread.
+/// Every field is `private(set)`: only these methods change it.
 struct PenState {
     /// What a decision needs from one pen report.
     struct Sample {
@@ -31,12 +31,15 @@ struct PenState {
 
     // MARK: Range
 
-    /// The pen is in range. The injector's `lastProximity` reads and writes
-    /// this, and mirrors it for main; write it only through that.
-    var inRange = false
+    /// The pen is in range. The injector's `lastProximity` reads this and
+    /// sets it through `setInRange`, mirroring it for main.
+    private(set) var inRange = false
     /// The eraser end is in use. The injector's `activeToolIsEraser` reads
-    /// and writes this, and mirrors it for main; write it only through that.
-    var eraser = false
+    /// this and sets it through `setEraser`, mirroring it for main.
+    private(set) var eraser = false
+
+    mutating func setInRange(_ value: Bool) { inRange = value }
+    mutating func setEraser(_ value: Bool) { eraser = value }
     /// The end the reports named at entry or the last flip, apart from
     /// `eraser`, which a tool identity or a barrel Eraser can also set.
     private var lastEraserMode = false
@@ -101,11 +104,13 @@ struct PenState {
     // MARK: Tip
 
     /// The tip is down, after the release debounce.
-    var lastTipDown = false
+    private(set) var lastTipDown = false
     /// The current contact posted no mouse down, so it posts no drag or
     /// mouse up either: the tip set to None, Click Lock holding or ending,
     /// Pan View, or a Require Contact action firing instead.
-    var tipClickSwallowed = false
+    private(set) var tipClickSwallowed = false
+
+    mutating func setTip(down: Bool) { lastTipDown = down }
 
     /// What the tip's binding does with a contact, as far as these decisions
     /// care.
@@ -312,7 +317,10 @@ struct PenState {
     private(set) var toolIsMouse = false
     /// The front app changed mid-stroke, so the pen's proximity still has to
     /// reach it; sent at tip-up.
-    var proximityOwedToFrontApp = false
+    private(set) var proximityOwedToFrontApp = false
+
+    /// The re-announce went out, so nothing is owed.
+    mutating func reannounced() { proximityOwedToFrontApp = false }
 
     /// Whether an identity names another tool than the current one, by code
     /// or serial. A new tool in range leaves as the old one and re-enters:

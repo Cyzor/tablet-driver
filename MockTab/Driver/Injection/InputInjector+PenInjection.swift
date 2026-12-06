@@ -16,7 +16,7 @@ extension InputInjector {
     func inject(point: TabletPoint, settings: TabletSettings?) {
         ThreadContract.expectPenThread()
         let signpost = PipelineSignposts.begin("Inject")
-        defer { PipelineSignposts.end("Inject", signpost) }
+        defer { PipelineSignposts.end("Inject", signpost); checkPenMirrors() }
         rearmWatchdog()
         lastPenInjectCallAt = ProcessInfo.processInfo.systemUptime
         TouchPipelineProbe.note { $0.framesPenDelivered += 1 }
@@ -116,7 +116,7 @@ extension InputInjector {
         postTipOrMovement(
             tipDown: tipDown, at: screenPoint, pressure: pressure, point: point, pose: pose,
             snap: snap, settings: settings, tool: tool)
-        pen.lastTipDown = tipDown
+        pen.setTip(down: tipDown)
         if !tipDown { syncBarrelEraser(at: screenPoint) }
         if !tipDown, pen.proximityOwedToFrontApp { reannounceProximity() }
 
@@ -890,6 +890,7 @@ extension InputInjector {
                 slot, binding, down: false, at: exitScreenPoint, snap: snap, settings: nil)
         }
         pen.clearButtonDeferrals()
+        checkPenMirrors()
     }
 
     /// Force-close a pan whose button release was lost.
@@ -1015,7 +1016,7 @@ extension InputInjector {
 
     /// Timer-fired debounced release, at the last known point.
     private func commitDebouncedTipUp(snap: InjectionSnapshot) {
-        pen.lastTipDown = false
+        pen.setTip(down: false)
         guard let pt = shimLastPoint else { return }
         if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
             postTabletPointerEvent(

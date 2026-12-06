@@ -46,7 +46,7 @@ tablet ─► TabletSession ─► TabletInput ─► TransportEventHandler ─�
 1. TabletKit's `TabletSession` owns every connected tablet's interfaces. Each report arrives on `HIDThread` and goes to the tablet's `TabletInput`, which runs the decoder its registry entry names.
 2. The decoder returns a list of events: pen positions, a tool coming into range, button presses, and battery level. The session hands them to the app's `TransportEventHandler`, which `TabletManager` set up at connect time.
 3. The handler passes each event to its callback, which hands positions to `InputInjector`, making this tablet the active one first if needed. Bluetooth tablets often pack several positions into one report, and `BatchFramePacer` spreads them out so the cursor glides.
-4. `InputInjector+PenInjection.swift` smooths pressure, handles range and the eraser, smooths position, handles panning, then handles the tip and buttons. `InputInjector+CGEvents.swift` posts the events. Each movement posts both a tablet event and a mouse event carrying pressure, because drawing apps read one or the other.
+4. `InputInjector+PenInjection.swift` smooths pressure, handles range and the eraser, smooths position, handles panning, then handles the tip and buttons. `InputInjector+CGEvents.swift` posts the events. Each movement posts both a tablet event and a mouse event carrying pressure, because drawing apps read one or the other. The pen's state between reports lives in `PenState`, a value type whose methods decide what each report means, such as a range entry, a click, or a release at exit, and return that as a case for the injector to post. `tools/tests/pen-state-tests` checks those decisions without a tablet.
 
 ## Following a Settings Change
 

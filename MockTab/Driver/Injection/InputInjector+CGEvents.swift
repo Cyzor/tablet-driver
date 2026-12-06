@@ -219,7 +219,7 @@ extension InputInjector {
     /// Leaves and re-enters proximity in place, so the frontmost app learns
     /// which pen end is in range.
     func reannounceProximity() {
-        pen.proximityOwedToFrontApp = false
+        pen.reannounced()
         let eraser = shimLastPoint?.eraser ?? activeToolIsEraser
         postProximityEvent(entering: false, at: shimLastScreen, eraser: eraser)
         postProximityEvent(entering: true, at: shimLastScreen, eraser: eraser)

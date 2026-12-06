@@ -57,7 +57,7 @@ do {
 
 /// Sets whether the pen was in, as the injector's accessor would, then asks.
 func admit(_ pen: inout PenState, _ s: PenState.Sample, steady: Bool = false, wasIn: Bool) -> PenState.Admission {
-    pen.inRange = wasIn
+    pen.setInRange(wasIn)
     return pen.admit(s, steadyStream: steady)
 }
 
@@ -123,9 +123,9 @@ do {
 func range(_ pen: inout PenState, _ s: PenState.Sample, tip: Bool = false) -> PenState.RangeChange {
     let change = pen.applyRange(s, rawTipDown: tip, now: s.time)
     switch change {
-    case .enter(let eraser): pen.eraser = eraser; pen.inRange = true
-    case .leave: pen.inRange = false; pen.eraser = false; pen.leaveRange(now: s.time)
-    case .flipEnd(let eraser): pen.eraser = eraser
+    case .enter(let eraser): pen.setEraser(eraser); pen.setInRange(true)
+    case .leave: pen.setInRange(false); pen.setEraser(false); pen.leaveRange(now: s.time)
+    case .flipEnd(let eraser): pen.setEraser(eraser)
     case .none: break
     }
     return change
@@ -141,7 +141,7 @@ do {
     expect(range(&pen, sample(eraser: true, at: 11)) == .enter(eraser: true), "entering on the eraser")
     expect(range(&pen, sample(at: 11.01)) == .flipEnd(toEraser: false), "a turn in range flips the end")
     expect(range(&pen, sample(eraser: true, at: 11.02)) == .flipEnd(toEraser: true), "and back")
-    pen.eraser = false  // a tool identity says tip
+    pen.setEraser(false)  // a tool identity says tip
     expect(range(&pen, sample(eraser: true, at: 11.03)) == .none, "the reports' own end decides a flip")
 }
 
@@ -194,13 +194,13 @@ do {
 do {
     var pen = PenState()
     expect(pen.frontAppChanged(tipDown: false) == .nothing, "out of range: nothing")
-    pen.inRange = true
+    pen.setInRange(true)
     expect(pen.frontAppChanged(tipDown: false) == .reannounce, "hovering: re-announce now")
     expect(!pen.proximityOwedToFrontApp, "with nothing owed")
     expect(pen.frontAppChanged(tipDown: true) == .oweUntilLift, "mid-stroke: owe it")
     expect(pen.proximityOwedToFrontApp, "until the lift")
     var mouse = PenState()
-    mouse.inRange = true
+    mouse.setInRange(true)
     mouse.setTool(code: 0x0806, serial: 0, isMouse: true)
     expect(mouse.frontAppChanged(tipDown: false) == .nothing, "a mouse: nothing")
 }
@@ -213,12 +213,12 @@ func contact(
     fired: Bool = false, panning: Bool = false, locked: Bool = false
 ) -> PenState.TipContact {
     let decision = pen.tipContact(binding, firedContactAction: fired, panning: panning, clickLocked: locked)
-    pen.lastTipDown = true
+    pen.setTip(down: true)
     return decision
 }
 
 func lift(_ pen: inout PenState, locked: Bool = false) -> PenState.TipLift {
-    pen.lastTipDown = false
+    pen.setTip(down: false)
     return pen.tipLift(clickLocked: locked)
 }
 
@@ -294,7 +294,7 @@ do {
     expect(press(&pen, .two, contact: true) == .deferUntilContact, "a second deferred press")
     expect(press(&pen, .two, down: false) == .nothingToRelease, "released before contact releases nothing")
     expect(pen.takeContactPending() == 0, "and contact then fires nothing")
-    pen.lastTipDown = true
+    pen.setTip(down: true)
     expect(press(&pen, .three, contact: true) == .fire, "a press with the tip down fires at once")
     expect(press(&pen, .three, down: false) == .fire, "and so does its release")
 }
@@ -308,28 +308,28 @@ do {
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     expect(press(&pen, .two, eraser: true) == .eraserSwitch, "an Eraser press switches ends")
     expect(pen.syncBarrelEraser() == .swap(toEraser: true), "to the eraser")
-    pen.eraser = true
+    pen.setEraser(true)
     expect(pen.syncBarrelEraser() == .none, "once")
-    pen.lastTipDown = true
+    pen.setTip(down: true)
     expect(press(&pen, .two, down: false) == .eraserSwitch, "its release switches back")
     expect(pen.syncBarrelEraser() == .none, "but not mid-stroke")
-    pen.lastTipDown = false
+    pen.setTip(down: false)
     expect(pen.syncBarrelEraser() == .swap(toEraser: false), "at the lift")
-    pen.eraser = false
+    pen.setEraser(false)
     expect(pen.syncBarrelEraser() == .none, "once")
 }
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     _ = press(&pen, eraser: true)
     _ = pen.syncBarrelEraser()
-    pen.eraser = false  // a late tool identity resets the end
+    pen.setEraser(false)  // a late tool identity resets the end
     expect(pen.syncBarrelEraser() == .swap(toEraser: true), "a reset end switches back while held")
-    pen.inRange = false
+    pen.setInRange(false)
     _ = press(&pen, down: false)
     expect(pen.syncBarrelEraser() == .none, "out of range, nothing to announce")
 }
@@ -337,10 +337,10 @@ do {
 do {
     var pen = PenState()
     _ = pen.applyRange(sample(), rawTipDown: false, now: 0)
-    pen.inRange = true
+    pen.setInRange(true)
     _ = press(&pen, eraser: true)
     expect(pen.syncBarrelEraser() == .swap(toEraser: true), "a barrel Eraser switches")
-    pen.eraser = true
+    pen.setEraser(true)
     expect(pen.applyRange(sample(eraser: true), rawTipDown: false, now: 1) == .flipEnd(toEraser: true),
            "a real flip to the eraser")
     expect(!pen.barrelEraserActive, "takes over from the barrel Eraser")
@@ -350,7 +350,7 @@ do {
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     _ = press(&pen, eraser: true)
     _ = pen.syncBarrelEraser()
     _ = press(&pen, .two, contact: true)
@@ -365,11 +365,11 @@ do {
 
 /// Leaves range in `commitProximityExit`'s order.
 func exit(_ pen: inout PenState) -> (tip: PenState.TipExit, buttons: [PenState.ButtonExit]) {
-    pen.eraser = false
+    pen.setEraser(false)
     pen.beginExit()
     let tip = pen.releaseTipForExit()
     pen.leaveRange(now: 0)
-    pen.inRange = false
+    pen.setInRange(false)
     let buttons = PenState.Slot.allCases.map { pen.releaseForExit($0) }
     pen.clearButtonDeferrals()
     return (tip, buttons)
@@ -377,7 +377,7 @@ func exit(_ pen: inout PenState) -> (tip: PenState.TipExit, buttons: [PenState.B
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     _ = contact(&pen)
     _ = press(&pen, .two)
     let out = exit(&pen)
@@ -398,7 +398,7 @@ do {
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     _ = pen.frontAppChanged(tipDown: true)
     _ = exit(&pen)
     expect(!pen.proximityOwedToFrontApp, "an exit owes the front app nothing")
@@ -406,13 +406,13 @@ do {
 
 do {
     var pen = PenState()
-    pen.inRange = true
+    pen.setInRange(true)
     _ = press(&pen)
     expect(exit(&pen).buttons == [.dispatchUp, .none, .none], "a button held across the exit releases")
-    pen.inRange = true
+    pen.setInRange(true)
     expect(pen.updateBarrel(.one, down: true), "re-entering with it held is a new press")
     _ = pen.route(.one, down: true, isEraserBinding: false, requiresContact: false)
-    pen.inRange = true
+    pen.setInRange(true)
     _ = press(&pen, .two, eraser: true)
     _ = pen.syncBarrelEraser()
     _ = exit(&pen)
@@ -423,7 +423,7 @@ do {
 do {
     var pen = PenState()
     pen.setTool(code: 0x0007, serial: 0, isMouse: true)
-    pen.inRange = true
+    pen.setInRange(true)
     for slot in PenState.Slot.allCases { _ = pen.updateBarrel(slot, down: true) }
     expect(exit(&pen).buttons == [.silent, .dispatchUp, .dispatchUp],
            "a mouse's button 1 leaves silently; 2 and 3 release")
