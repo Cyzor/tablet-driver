@@ -167,7 +167,7 @@ extension InputInjector {
             } else if lastProximity && proximityExitDebounceTimer == nil {
                 // A held button gets the long safety-net delay instead.
                 let anyButtonHeld =
-                    pen.lastTipDown || lastButton1Down || lastButton2Down || lastButton3Down
+                    pen.lastTipDown || pen.lastButton1Down || pen.lastButton2Down || pen.lastButton3Down
                     || lastMiddleDown || usbMouseLeftHeld || lastUSBMouseMask != 0
                 let delay = anyButtonHeld
                     ? proximityExitHeldButtonSafetyInterval : proximityExitDebounceInterval
@@ -231,7 +231,6 @@ extension InputInjector {
             // Re-announce proximity so apps pick up the new pointer type.
             postProximityEvent(entering: false, at: rawPoint, eraser: !toEraser)
             activeToolIsEraser = toEraser
-            barrelEraserActive = false
             postProximityEvent(entering: true, at: rawPoint, eraser: toEraser)
         }
         if case .enter = change { return true }
@@ -531,15 +530,13 @@ extension InputInjector {
                     slot: .three, down: point.penButton3, binding: btn3,
                     at: screenPoint, snap: snap, settings: settings)
             } else {
-                lastButton1Down = point.penButton1
+                pen.setButton(.one, point.penButton1)
             }
             handleXencelabsBarrelButton(
                 slot: .two, down: point.penButton2, binding: btn2,
                 at: screenPoint, snap: snap, settings: settings)
         } else {
-            if point.penButton1 != lastButton1Down {
-                // Update first so fireButtonAction's quiescent check sees the new state.
-                lastButton1Down = point.penButton1
+            if pen.updateBarrel(.one, down: point.penButton1) {
                 // A mouse tool's button1 already clicked as the tip.
                 if !pen.toolIsMouse {
                     noteButtonForCapture(1, down: point.penButton1, binding: btn1)
@@ -547,14 +544,12 @@ extension InputInjector {
                                      snap: snap, settings: settings)
                 }
             }
-            if point.penButton2 != lastButton2Down {
-                lastButton2Down = point.penButton2
+            if pen.updateBarrel(.two, down: point.penButton2) {
                 noteButtonForCapture(2, down: point.penButton2, binding: btn2)
                 dispatchBarrelButton(.two, btn2, down: point.penButton2, at: screenPoint,
                                  snap: snap, settings: settings)
             }
-            if point.penButton3 != lastButton3Down {
-                lastButton3Down = point.penButton3
+            if pen.updateBarrel(.three, down: point.penButton3) {
                 noteButtonForCapture(3, down: point.penButton3, binding: btn3)
                 dispatchBarrelButton(.three, btn3, down: point.penButton3, at: screenPoint,
                                  snap: snap, settings: settings)
@@ -816,7 +811,6 @@ extension InputInjector {
                 entering: false, at: smoother.smoothedPoint, eraser: activeToolIsEraser)
         }
         activeToolIsEraser = false
-        barrelEraserActive = false
         pen.proximityOwedToFrontApp = false
         // The release below supersedes it.
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
@@ -883,8 +877,8 @@ extension InputInjector {
         let exitScreenPoint = smoother.smoothedPoint
         button1UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button1UpDebounceTimer = nil
-        if lastButton1Down {
-            lastButton1Down = false
+        if pen.isDown(.one) {
+            pen.setButton(.one, false)
             if !pen.toolIsMouse {
                 dispatchBarrelButton(
                     .one, snap.activeTool.penButton1Binding, down: false, at: exitScreenPoint,
@@ -893,8 +887,8 @@ extension InputInjector {
         }
         button2UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button2UpDebounceTimer = nil
-        if lastButton2Down {
-            lastButton2Down = false
+        if pen.isDown(.two) {
+            pen.setButton(.two, false)
             dispatchBarrelButton(
                 .two, snap.activeTool.penButton2Binding, down: false, at: exitScreenPoint,
                 snap: snap, settings: nil)
@@ -903,15 +897,13 @@ extension InputInjector {
         button3UpDebounceTimer = nil
         // Unlike button 1, a mouse tool's button 3 presses like a pen's, so
         // it releases the same way.
-        if lastButton3Down {
-            lastButton3Down = false
+        if pen.isDown(.three) {
+            pen.setButton(.three, false)
             dispatchBarrelButton(
                 .three, snap.activeTool.penButton3Binding, down: false, at: exitScreenPoint,
                 snap: snap, settings: nil)
         }
-        contactDeferredButtons = 0
-        contactFiredButtons = 0
-        barrelEraserButtons = 0
+        pen.clearButtonDeferrals()
     }
 
     /// Force-close a pan whose button release was lost.
@@ -1048,45 +1040,29 @@ extension InputInjector {
         releaseTip(at: lastPostedPoint, pressure: lastPostedPressure, point: pt, snap: snap)
     }
 
-    /// Names a barrel button for timer handlers, which can't capture `inout`.
-    private enum BarrelButtonSlot: CaseIterable {
-        case one, two, three
-
-        var bit: UInt8 {
-            switch self {
-            case .one: 1
-            case .two: 2
-            case .three: 4
-            }
-        }
-
-        func binding(in snap: InjectionSnapshot) -> ButtonBinding {
-            switch self {
-            case .one: snap.activeTool.penButton1Binding
-            case .two: snap.activeTool.penButton2Binding
-            case .three: snap.activeTool.penButton3Binding
-            }
-        }
-    }
-
     /// The binding a held button pressed with; the current one if it isn't held.
-    private func pressBinding(_ slot: BarrelButtonSlot, _ snap: InjectionSnapshot) -> ButtonBinding {
-        barrelPressBindings[slot.bit] ?? slot.binding(in: snap)
+    private func pressBinding(_ slot: PenState.Slot, _ snap: InjectionSnapshot) -> ButtonBinding {
+        if let held = barrelPressBindings[slot.bit] { return held }
+        switch slot {
+        case .one: return snap.activeTool.penButton1Binding
+        case .two: return snap.activeTool.penButton2Binding
+        case .three: return snap.activeTool.penButton3Binding
+        }
     }
 
     /// Xencelabs barrel buttons: presses fire at once; releases wait
     /// `buttonUpDebounceInterval` so a flicker never reads as a re-press.
     private func handleXencelabsBarrelButton(
-        slot: BarrelButtonSlot, down: Bool,
+        slot: PenState.Slot, down: Bool,
         binding: ButtonBinding, at location: CGPoint,
         snap: InjectionSnapshot, settings: TabletSettings?
     ) {
-        let wasDown: Bool
+        let wasDown = pen.isDown(slot)
         let pendingTimer: CFRunLoopTimer?
         switch slot {
-        case .one: wasDown = lastButton1Down; pendingTimer = button1UpDebounceTimer
-        case .two: wasDown = lastButton2Down; pendingTimer = button2UpDebounceTimer
-        case .three: wasDown = lastButton3Down; pendingTimer = button3UpDebounceTimer
+        case .one: pendingTimer = button1UpDebounceTimer
+        case .two: pendingTimer = button2UpDebounceTimer
+        case .three: pendingTimer = button3UpDebounceTimer
         }
 
         if down {
@@ -1096,7 +1072,7 @@ extension InputInjector {
                 setBarrelButtonTimer(slot, nil)
             }
             if !wasDown {
-                setBarrelButtonDown(slot, true)
+                pen.setButton(slot, true)
                 dispatchBarrelButton(slot, binding, down: true, at: location, snap: snap, settings: settings)
             }
             return
@@ -1117,14 +1093,8 @@ extension InputInjector {
         ) { [weak self] _ in
             guard let self else { return }
             self.setBarrelButtonTimer(slot, nil)
-            let stillDown: Bool
-            switch slot {
-            case .one: stillDown = self.lastButton1Down
-            case .two: stillDown = self.lastButton2Down
-            case .three: stillDown = self.lastButton3Down
-            }
-            guard stillDown else { return }
-            self.setBarrelButtonDown(slot, false)
+            guard self.pen.isDown(slot) else { return }
+            self.pen.setButton(slot, false)
             // Tell Pan View's momentum how late this release is.
             self.pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - physicalReleaseTime
             self.dispatchBarrelButton(slot, binding, down: false, at: location, snap: snap, settings: settings)
@@ -1134,15 +1104,7 @@ extension InputInjector {
         setBarrelButtonTimer(slot, timer)
     }
 
-    private func setBarrelButtonDown(_ slot: BarrelButtonSlot, _ down: Bool) {
-        switch slot {
-        case .one: lastButton1Down = down
-        case .two: lastButton2Down = down
-        case .three: lastButton3Down = down
-        }
-    }
-
-    private func setBarrelButtonTimer(_ slot: BarrelButtonSlot, _ timer: CFRunLoopTimer?) {
+    private func setBarrelButtonTimer(_ slot: PenState.Slot, _ timer: CFRunLoopTimer?) {
         switch slot {
         case .one: button1UpDebounceTimer = timer
         case .two: button2UpDebounceTimer = timer
@@ -1157,7 +1119,7 @@ extension InputInjector {
     /// while hovering, waits for tip contact; its release fires only if
     /// contact fired the press.
     private func dispatchBarrelButton(
-        _ slot: BarrelButtonSlot, _ current: ButtonBinding, down: Bool,
+        _ slot: PenState.Slot, _ current: ButtonBinding, down: Bool,
         at location: CGPoint, snap: InjectionSnapshot, settings: TabletSettings?
     ) {
         let binding: ButtonBinding
@@ -1168,38 +1130,30 @@ extension InputInjector {
             binding = pressBinding(slot, snap)
             barrelPressBindings[slot.bit] = nil
         }
-        if !pen.toolIsMouse,
-            down ? binding.kind == .eraser : barrelEraserButtons & slot.bit != 0
+        switch pen.route(
+            slot, down: down, isEraserBinding: binding.kind == .eraser,
+            requiresContact: down && snap.requireContact.includes(binding.kind))
         {
-            if down { barrelEraserButtons |= slot.bit } else { barrelEraserButtons &= ~slot.bit }
+        case .eraserSwitch:
             syncBarrelEraser(at: location)
-            return
-        }
-        if down {
-            if !pen.lastTipDown, !pen.toolIsMouse, snap.requireContact.includes(binding.kind) {
-                contactDeferredButtons |= slot.bit
-                return
-            }
-        } else if contactDeferredButtons & slot.bit != 0 {
-            contactDeferredButtons &= ~slot.bit
-            guard contactFiredButtons & slot.bit != 0 else { return }
-            contactFiredButtons &= ~slot.bit
+        case .deferUntilContact, .nothingToRelease:
+            break
+        case .releaseContactAction:
             fireButtonAction(
                 Self.contactAction(binding), down: false, at: location, snapshot: snap,
                 settings: settings)
-            return
+        case .fire:
+            fireButtonAction(binding, down: down, at: location, snapshot: snap, settings: settings)
         }
-        fireButtonAction(binding, down: down, at: location, snapshot: snap, settings: settings)
     }
 
     /// Tip contact fires every deferred button still held. True if any fired.
     private func fireContactDeferredButtons(
         at location: CGPoint, snap: InjectionSnapshot, settings: TabletSettings?
     ) -> Bool {
-        let pending = contactDeferredButtons & ~contactFiredButtons
+        let pending = pen.takeContactPending()
         guard pending != 0 else { return false }
-        for slot in BarrelButtonSlot.allCases where pending & slot.bit != 0 {
-            contactFiredButtons |= slot.bit
+        for slot in PenState.Slot.allCases where pending & slot.bit != 0 {
             fireButtonAction(
                 Self.contactAction(pressBinding(slot, snap)), down: true, at: location,
                 snapshot: snap, settings: settings)
@@ -1212,26 +1166,19 @@ extension InputInjector {
     private func releaseContactFiredButtons(
         at location: CGPoint, snap: InjectionSnapshot, settings: TabletSettings?
     ) {
-        guard contactFiredButtons != 0 else { return }
-        let fired = contactFiredButtons
-        contactFiredButtons = 0
-        for slot in BarrelButtonSlot.allCases where fired & slot.bit != 0 {
+        let fired = pen.takeContactFired()
+        guard fired != 0 else { return }
+        for slot in PenState.Slot.allCases where fired & slot.bit != 0 {
             fireButtonAction(
                 Self.contactAction(pressBinding(slot, snap)), down: false, at: location,
                 snapshot: snap, settings: settings)
         }
     }
 
-    /// Announces the pen as its eraser end while a barrel button set to Eraser
-    /// is held, and as the pen again once none is. Waits out a stroke so it
-    /// keeps its tool. Runs every hovering report, so a late tool identity
-    /// that resets the pen is switched back.
+    /// Switches ends for a barrel Eraser; see `PenState.syncBarrelEraser`.
     private func syncBarrelEraser(at location: CGPoint) {
-        let toEraser = barrelEraserButtons != 0 && !activeToolIsEraser
-        let toPen = barrelEraserButtons == 0 && barrelEraserActive
-        guard lastProximity, !pen.lastTipDown, toEraser || toPen else { return }
+        guard case .swap(let toEraser) = pen.syncBarrelEraser() else { return }
         postProximityEvent(entering: false, at: location, eraser: activeToolIsEraser)
-        barrelEraserActive = toEraser
         activeToolIsEraser = toEraser
         postProximityEvent(entering: true, at: location, eraser: toEraser)
     }

@@ -51,13 +51,13 @@ extension InputInjector {
         // No snapshot yet means no held buttons either.
         guard let snap = injectionSnapshot else { return [] }
         var flags = CGEventFlags()
-        if lastButton1Down {
+        if pen.lastButton1Down {
             flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton1Binding.modifierFlags))
         }
-        if lastButton2Down {
+        if pen.lastButton2Down {
             flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton2Binding.modifierFlags))
         }
-        if lastButton3Down {
+        if pen.lastButton3Down {
             flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton3Binding.modifierFlags))
         }
         return flags
@@ -646,8 +646,8 @@ extension InputInjector {
         // reports no barrel buttons.
         let buttons: Int64 =
             (pressure > InputInjector.tipPressureThreshold ? 1 : 0)
-            | (point.penButton1 && barrelEraserButtons & 1 == 0 ? 2 : 0)
-            | (point.penButton2 && barrelEraserButtons & 2 == 0 ? 4 : 0)
+            | (point.penButton1 && pen.barrelEraserButtons & 1 == 0 ? 2 : 0)
+            | (point.penButton2 && pen.barrelEraserButtons & 2 == 0 ? 4 : 0)
             | (activeToolIsEraser && pressure > InputInjector.tipPressureThreshold ? 8 : 0)
         e.setIntegerValueField(.tabletEventPointButtons, value: buttons)
         e.flags = moveSafeEventFlags

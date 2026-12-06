@@ -264,4 +264,101 @@ do {
     expect(!up.tipClickSwallowed, "a lock ended with the tip up swallows nothing")
 }
 
+// MARK: Barrel
+
+/// Routes an edge for a binding of no special kind, unless told otherwise.
+func press(_ pen: inout PenState, _ slot: PenState.Slot = .one, down: Bool = true,
+           eraser: Bool = false, contact: Bool = false) -> PenState.BarrelRoute {
+    _ = pen.updateBarrel(slot, down: down)
+    return pen.route(slot, down: down, isEraserBinding: eraser, requiresContact: down && contact)
+}
+
+do {
+    var pen = PenState()
+    expect(pen.updateBarrel(.two, down: true), "a press changes")
+    expect(!pen.updateBarrel(.two, down: true), "a repeat doesn't")
+    expect(pen.isDown(.two) && !pen.isDown(.one) && !pen.isDown(.three), "only its own slot is down")
+    expect(pen.updateBarrel(.two, down: false), "the release changes")
+    expect(!pen.isDown(.two), "and clears it")
+}
+
+do {
+    var pen = PenState()
+    expect(press(&pen, contact: true) == .deferUntilContact, "a hovering Require Contact press defers")
+    expect(pen.takeContactPending() == 0b001, "contact fires it")
+    expect(pen.takeContactPending() == 0, "once per contact")
+    expect(pen.takeContactFired() == 0b001, "the lift releases it")
+    expect(pen.takeContactPending() == 0b001, "the next contact fires it again")
+    expect(press(&pen, down: false) == .releaseContactAction, "a release after contact fired releases the action")
+    expect(pen.takeContactFired() == 0, "leaving nothing for the lift")
+    expect(press(&pen, .two, contact: true) == .deferUntilContact, "a second deferred press")
+    expect(press(&pen, .two, down: false) == .nothingToRelease, "released before contact releases nothing")
+    expect(pen.takeContactPending() == 0, "and contact then fires nothing")
+    pen.lastTipDown = true
+    expect(press(&pen, .three, contact: true) == .fire, "a press with the tip down fires at once")
+    expect(press(&pen, .three, down: false) == .fire, "and so does its release")
+}
+
+do {
+    var pen = PenState()
+    pen.setTool(code: 0x0007, serial: 0, isMouse: true)
+    expect(press(&pen, .two, contact: true) == .fire, "a mouse tool never defers")
+    expect(press(&pen, .three, eraser: true) == .fire, "or switches ends")
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    expect(press(&pen, .two, eraser: true) == .eraserSwitch, "an Eraser press switches ends")
+    expect(pen.syncBarrelEraser() == .swap(toEraser: true), "to the eraser")
+    pen.eraser = true
+    expect(pen.syncBarrelEraser() == .none, "once")
+    pen.lastTipDown = true
+    expect(press(&pen, .two, down: false) == .eraserSwitch, "its release switches back")
+    expect(pen.syncBarrelEraser() == .none, "but not mid-stroke")
+    pen.lastTipDown = false
+    expect(pen.syncBarrelEraser() == .swap(toEraser: false), "at the lift")
+    pen.eraser = false
+    expect(pen.syncBarrelEraser() == .none, "once")
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    _ = press(&pen, eraser: true)
+    _ = pen.syncBarrelEraser()
+    pen.eraser = false  // a late tool identity resets the end
+    expect(pen.syncBarrelEraser() == .swap(toEraser: true), "a reset end switches back while held")
+    pen.inRange = false
+    _ = press(&pen, down: false)
+    expect(pen.syncBarrelEraser() == .none, "out of range, nothing to announce")
+}
+
+do {
+    var pen = PenState()
+    _ = pen.applyRange(sample(), rawTipDown: false, now: 0)
+    pen.inRange = true
+    _ = press(&pen, eraser: true)
+    expect(pen.syncBarrelEraser() == .swap(toEraser: true), "a barrel Eraser switches")
+    pen.eraser = true
+    expect(pen.applyRange(sample(eraser: true), rawTipDown: false, now: 1) == .flipEnd(toEraser: true),
+           "a real flip to the eraser")
+    expect(!pen.barrelEraserActive, "takes over from the barrel Eraser")
+    _ = press(&pen, down: false)
+    expect(pen.syncBarrelEraser() == .none, "so its release leaves the reported end")
+}
+
+do {
+    var pen = PenState()
+    pen.inRange = true
+    _ = press(&pen, eraser: true)
+    _ = pen.syncBarrelEraser()
+    _ = press(&pen, .two, contact: true)
+    _ = pen.takeContactPending()
+    pen.leaveRange(now: 0)
+    pen.clearButtonDeferrals()
+    expect(!pen.barrelEraserActive && pen.barrelEraserButtons == 0, "leaving clears the barrel Eraser")
+    expect(pen.contactDeferredButtons == 0 && pen.contactFiredButtons == 0, "and the deferrals")
+}
+
 finish()

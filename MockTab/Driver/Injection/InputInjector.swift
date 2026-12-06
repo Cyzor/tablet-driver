@@ -380,23 +380,9 @@ final class InputInjector: @unchecked Sendable {
     var touchdownTime: TimeInterval = 0
     /// Farthest the pen traveled while held, in points, for the capture log.
     var touchdownMaxTravel: Double = 0
-    // Named fields, not a collection: cheaper at 133 Hz and readable in a debugger.
-    var lastButton1Down = false
-    var lastButton2Down = false
-    var lastButton3Down = false
-    /// Require Contact: barrel buttons held with their action deferred until
-    /// tip contact. Bit 0 is button 1.
-    var contactDeferredButtons: UInt8 = 0
-    /// The deferred buttons whose action fired on contact; the tip's lift
-    /// releases them.
-    var contactFiredButtons: UInt8 = 0
     /// Each held barrel button's binding at press, keyed by its bit, so the
     /// release matches the press after a settings or per-app switch.
     var barrelPressBindings: [UInt8: ButtonBinding] = [:]
-    /// Barrel buttons set to Eraser, held. Bit 0 is button 1.
-    var barrelEraserButtons: UInt8 = 0
-    /// True while those buttons have the pen announced as its eraser end.
-    var barrelEraserActive = false
     var lastMiddleDown = false
     var activeButton: CGMouseButton = .left
 
@@ -800,7 +786,7 @@ final class InputInjector: @unchecked Sendable {
     /// True when no physical tablet control is held. If this holds and
     /// `groundTruthSyntheticFlags` is non-empty, the flags are a leak.
     var tabletIsQuiescent: Bool {
-        !pen.lastTipDown && !lastButton1Down && !lastButton2Down && !lastButton3Down
+        !pen.lastTipDown && !pen.lastButton1Down && !pen.lastButton2Down && !pen.lastButton3Down
             && !lastMiddleDown
             && !lastRingButtonDown && !lastRing2ButtonDown
             && lastRingPos == 0x7F && lastRing2Pos == 0x7F

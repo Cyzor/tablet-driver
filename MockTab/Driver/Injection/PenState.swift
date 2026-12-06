@@ -63,6 +63,8 @@ struct PenState {
             change = .enter(eraser: sample.eraser)
         } else if sample.inRange && sample.eraser != lastEraserMode {
             lastEraserMode = sample.eraser
+            // The reports name the end now; a held barrel Eraser re-asserts it.
+            barrelEraserActive = false
             change = .flipEnd(toEraser: sample.eraser)
         }
         // Checked every report, so a hover that outlasts the hold-off is
@@ -87,6 +89,7 @@ struct PenState {
     /// busy, so a stray finger as the pen lifts isn't taken as touch input.
     mutating func leaveRange(now: Double) {
         lastEraserMode = false
+        barrelEraserActive = false
         if touchPenConfirmedBusy {
             penProximityExitTime = now
         }
@@ -162,6 +165,137 @@ struct PenState {
     /// post a second up.
     mutating func clickLockReleased() {
         if lastTipDown { tipClickSwallowed = true }
+    }
+
+    // MARK: Barrel
+
+    /// A barrel button. Bit 0 of the masks below is button 1.
+    enum Slot: CaseIterable {
+        case one, two, three
+
+        var bit: UInt8 {
+            switch self {
+            case .one: 1
+            case .two: 2
+            case .three: 4
+            }
+        }
+    }
+
+    // Named fields, not a collection: cheaper at 133 Hz and readable in a debugger.
+    private(set) var lastButton1Down = false
+    private(set) var lastButton2Down = false
+    private(set) var lastButton3Down = false
+    /// Require Contact: barrel buttons held with their action deferred until
+    /// tip contact.
+    private(set) var contactDeferredButtons: UInt8 = 0
+    /// The deferred buttons whose action fired on contact; the tip's lift
+    /// releases them.
+    private(set) var contactFiredButtons: UInt8 = 0
+    /// Barrel buttons set to Eraser, held.
+    private(set) var barrelEraserButtons: UInt8 = 0
+    /// True while those buttons have the pen announced as its eraser end.
+    private(set) var barrelEraserActive = false
+
+    func isDown(_ slot: Slot) -> Bool {
+        switch slot {
+        case .one: lastButton1Down
+        case .two: lastButton2Down
+        case .three: lastButton3Down
+        }
+    }
+
+    mutating func setButton(_ slot: Slot, _ down: Bool) {
+        switch slot {
+        case .one: lastButton1Down = down
+        case .two: lastButton2Down = down
+        case .three: lastButton3Down = down
+        }
+    }
+
+    /// Records a button's state from a report; true if it changed. The
+    /// injector dispatches after this, so the quiescence check sees the new
+    /// state.
+    mutating func updateBarrel(_ slot: Slot, down: Bool) -> Bool {
+        guard down != isDown(slot) else { return false }
+        setButton(slot, down)
+        return true
+    }
+
+    enum BarrelRoute: Equatable {
+        /// An Eraser binding: switch ends instead of clicking; see `syncBarrelEraser`.
+        case eraserSwitch
+        /// A Require Contact press while hovering: tip contact fires it.
+        case deferUntilContact
+        /// The release of a deferred press that contact never fired.
+        case nothingToRelease
+        /// The release of a deferred press that contact fired: release its contact action.
+        case releaseContactAction
+        case fire
+    }
+
+    /// Routes a barrel edge, given the binding it pressed with. A mouse
+    /// tool's buttons never switch ends or wait for contact.
+    mutating func route(
+        _ slot: Slot, down: Bool, isEraserBinding: Bool, requiresContact: Bool
+    ) -> BarrelRoute {
+        if !toolIsMouse, down ? isEraserBinding : barrelEraserButtons & slot.bit != 0 {
+            if down { barrelEraserButtons |= slot.bit } else { barrelEraserButtons &= ~slot.bit }
+            return .eraserSwitch
+        }
+        if down {
+            if !lastTipDown, !toolIsMouse, requiresContact {
+                contactDeferredButtons |= slot.bit
+                return .deferUntilContact
+            }
+        } else if contactDeferredButtons & slot.bit != 0 {
+            contactDeferredButtons &= ~slot.bit
+            guard contactFiredButtons & slot.bit != 0 else { return .nothingToRelease }
+            contactFiredButtons &= ~slot.bit
+            return .releaseContactAction
+        }
+        return .fire
+    }
+
+    /// Tip contact: the deferred buttons not yet fired, now marked fired.
+    mutating func takeContactPending() -> UInt8 {
+        let pending = contactDeferredButtons & ~contactFiredButtons
+        contactFiredButtons |= pending
+        return pending
+    }
+
+    /// Tip lift: the buttons contact fired, to release. They stay deferred,
+    /// so the next contact fires them again.
+    mutating func takeContactFired() -> UInt8 {
+        let fired = contactFiredButtons
+        contactFiredButtons = 0
+        return fired
+    }
+
+    enum BarrelEraserSync: Equatable {
+        case none
+        /// Leave as the current end and re-enter as this one.
+        case swap(toEraser: Bool)
+    }
+
+    /// The pen is announced as its eraser end while a barrel Eraser is held,
+    /// and as the pen once none is. Waits out a stroke so it keeps its tool.
+    /// Checked every hovering report, so a late tool identity that resets
+    /// the end is switched back. The injector posts, then writes `eraser`.
+    mutating func syncBarrelEraser() -> BarrelEraserSync {
+        let toEraser = barrelEraserButtons != 0 && !eraser
+        let toPen = barrelEraserButtons == 0 && barrelEraserActive
+        guard inRange, !lastTipDown, toEraser || toPen else { return .none }
+        barrelEraserActive = toEraser
+        return .swap(toEraser: toEraser)
+    }
+
+    /// Clears the deferrals and the barrel Eraser once exit has released
+    /// every button.
+    mutating func clearButtonDeferrals() {
+        contactDeferredButtons = 0
+        contactFiredButtons = 0
+        barrelEraserButtons = 0
     }
 
     // MARK: Tool and front app
