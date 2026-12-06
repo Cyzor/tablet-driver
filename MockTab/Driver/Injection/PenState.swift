@@ -95,6 +95,75 @@ struct PenState {
         touchPenBusyHadTipSinceConfirmed = false
     }
 
+    // MARK: Tip
+
+    /// The tip is down, after the release debounce.
+    var lastTipDown = false
+    /// The current contact posted no mouse down, so it posts no drag or
+    /// mouse up either: the tip set to None, Click Lock holding or ending,
+    /// Pan View, or a Require Contact action firing instead.
+    var tipClickSwallowed = false
+
+    /// What the tip's binding does with a contact, as far as these decisions
+    /// care.
+    enum TipBinding: Equatable { case click, clickLock, none }
+
+    enum TipContact: Equatable {
+        /// A held Require Contact button's action fired in place of the click.
+        case swallowForContactAction
+        /// Pan View grabs the canvas: no click, until the lift, even if the
+        /// pan ends first.
+        case swallowForPanView
+        /// The tip is set to Click Lock and the lock holds: this contact ends it.
+        case endClickLock
+        /// Click Lock already holds the left button: move without clicking.
+        case swallowWhileClickLocked
+        /// The tip is set to None: move without clicking.
+        case swallowNoClick
+        /// A real press; a tip set to Click Lock starts the lock with it.
+        case press(startsClickLock: Bool)
+    }
+
+    /// Decides a tip contact, in priority order. Each contact decides afresh:
+    /// a swallow left from an earlier contact would swallow this one's
+    /// release.
+    mutating func tipContact(
+        _ binding: TipBinding, firedContactAction: Bool, panning: Bool, clickLocked: Bool
+    ) -> TipContact {
+        let decision: TipContact =
+            if firedContactAction { .swallowForContactAction }
+            else if panning { .swallowForPanView }
+            else if binding == .clickLock && clickLocked { .endClickLock }
+            else if clickLocked { .swallowWhileClickLocked }
+            else if binding == .none { .swallowNoClick }
+            else { .press(startsClickLock: binding == .clickLock) }
+        if case .press = decision { tipClickSwallowed = false } else { tipClickSwallowed = true }
+        return decision
+    }
+
+    enum TipLift: Equatable {
+        /// The contact posted no press, so the lift posts no release.
+        case swallowed
+        /// The tip started Click Lock: the button stays down, and hover drags.
+        case keepClickLock
+        case release
+    }
+
+    /// Decides a tip lift, ending any swallow.
+    mutating func tipLift(clickLocked: Bool) -> TipLift {
+        if tipClickSwallowed {
+            tipClickSwallowed = false
+            return .swallowed
+        }
+        return clickLocked ? .keepClickLock : .release
+    }
+
+    /// Click Lock ended: a tip still down from starting the lock must not
+    /// post a second up.
+    mutating func clickLockReleased() {
+        if lastTipDown { tipClickSwallowed = true }
+    }
+
     // MARK: Tool and front app
 
     /// The current tool's code, for proximity events and identification.

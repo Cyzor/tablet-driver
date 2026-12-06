@@ -349,10 +349,6 @@ final class InputInjector: @unchecked Sendable {
     /// shouldn't wait on the pen thread to do so.
     private let _proximityForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
     var proximityForMain: Bool { _proximityForMain.withLock { $0 } }
-    var lastTipDown = false
-    /// True while the tip is down with its binding set to None: the contact
-    /// posted no mouseDown, so it must post no drag or mouseUp either.
-    var tipClickSwallowed = false
     /// True while a Click Lock binding holds the left button. Released by the
     /// next press, proximity exit, tool change, or disconnect.
     var clickLocked = false
@@ -804,7 +800,7 @@ final class InputInjector: @unchecked Sendable {
     /// True when no physical tablet control is held. If this holds and
     /// `groundTruthSyntheticFlags` is non-empty, the flags are a leak.
     var tabletIsQuiescent: Bool {
-        !lastTipDown && !lastButton1Down && !lastButton2Down && !lastButton3Down
+        !pen.lastTipDown && !lastButton1Down && !lastButton2Down && !lastButton3Down
             && !lastMiddleDown
             && !lastRingButtonDown && !lastRing2ButtonDown
             && lastRingPos == 0x7F && lastRing2Pos == 0x7F

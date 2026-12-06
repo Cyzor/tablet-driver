@@ -71,7 +71,7 @@ extension InputInjector {
         let pressure: Double
         if rawTipDown {
             pressure = pressureSmoother.applySmoothing(
-                rawPressure: rawPressure, strokeStarting: !lastTipDown, dt: smoothingDt)
+                rawPressure: rawPressure, strokeStarting: !pen.lastTipDown, dt: smoothingDt)
         } else {
             pressure = rawPressure
             pressureSmoother.reset()
@@ -116,7 +116,7 @@ extension InputInjector {
         postTipOrMovement(
             tipDown: tipDown, at: screenPoint, pressure: pressure, point: point, pose: pose,
             snap: snap, settings: settings, tool: tool)
-        lastTipDown = tipDown
+        pen.lastTipDown = tipDown
         if !tipDown { syncBarrelEraser(at: screenPoint) }
         if !tipDown, pen.proximityOwedToFrontApp { reannounceProximity() }
 
@@ -167,7 +167,7 @@ extension InputInjector {
             } else if lastProximity && proximityExitDebounceTimer == nil {
                 // A held button gets the long safety-net delay instead.
                 let anyButtonHeld =
-                    lastTipDown || lastButton1Down || lastButton2Down || lastButton3Down
+                    pen.lastTipDown || lastButton1Down || lastButton2Down || lastButton3Down
                     || lastMiddleDown || usbMouseLeftHeld || lastUSBMouseMask != 0
                 let delay = anyButtonHeld
                     ? proximityExitHeldButtonSafetyInterval : proximityExitDebounceInterval
@@ -246,7 +246,7 @@ extension InputInjector {
         settings: TabletSettings?, tool: InjectionSnapshot.Tool
     ) {
         // ── Tip press transitions (always immediate) ───────────────────────────
-        if tipDown != lastTipDown {
+        if tipDown != pen.lastTipDown {
             if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
                 postTabletPointerEvent(
                     at: screenPoint, pressure: pressure, point: point, pose: pose,
@@ -255,37 +255,31 @@ extension InputInjector {
             let tipKind = (activeToolIsEraser ? tool.eraserBinding : tool.tipBinding).kind
             if tipDown {
                 flushPendingMouseUp()
-                // Each contact decides afresh; a flag left from an earlier
-                // contact would swallow this one's release.
-                tipClickSwallowed = false
                 touchdownHeld = false
                 touchdownWithheld.removeAll(keepingCapacity: true)
-                if fireContactDeferredButtons(at: screenPoint, snap: snap, settings: settings) {
-                    // Require Contact: contact performs the held button's
-                    // action in place of the tip's click.
-                    tipClickSwallowed = true
+                // Require Contact: contact performs a held button's action in
+                // place of the tip's click.
+                let fired = fireContactDeferredButtons(at: screenPoint, snap: snap, settings: settings)
+                let binding: PenState.TipBinding =
+                    tipKind == .clickLock ? .clickLock : tipKind == .none ? .none : .click
+                switch pen.tipContact(
+                    binding, firedContactAction: fired, panning: panScroll.isActive, clickLocked: clickLocked)
+                {
+                case .swallowForContactAction:
                     noteTipForCapture(down: true, kind: tipKind, skipped: "side button acts instead")
-                } else if panScroll.isActive {
-                    // Pan View: contact grabs the canvas, so no click. Swallowed
-                    // until lift, even if the pan ends first.
-                    tipClickSwallowed = true
+                case .swallowForPanView:
                     noteTipForCapture(down: true, kind: tipKind, skipped: "Pan View")
-                } else if tipKind == .clickLock && clickLocked {
-                    // Tip set to Click Lock: the next contact ends the lock.
+                case .endClickLock:
                     releaseClickLock(at: screenPoint, snapshot: snap)
-                    tipClickSwallowed = true
                     noteTipForCapture(down: true, kind: tipKind, skipped: "ends Click Lock")
-                } else if clickLocked || tipKind == .none {
-                    // Tip set to None, or Click Lock already holds the left
-                    // button: contact moves the cursor without clicking.
-                    tipClickSwallowed = true
-                    noteTipForCapture(
-                        down: true, kind: tipKind, skipped: clickLocked ? "Click Lock holds" : "no click")
-                } else {
+                case .swallowWhileClickLocked:
+                    noteTipForCapture(down: true, kind: tipKind, skipped: "Click Lock holds")
+                case .swallowNoClick:
+                    noteTipForCapture(down: true, kind: tipKind, skipped: "no click")
+                case .press(let startsClickLock):
                     noteTipForCapture(down: true, kind: tipKind)
-                    // Tip set to Click Lock starts the lock with a normal
-                    // press; `releaseTip` keeps the button held on lift.
-                    if tipKind == .clickLock { clickLocked = true }
+                    // `releaseTip` keeps the button held on lift.
+                    if startsClickLock { clickLocked = true }
                     let tipAction = activeToolIsEraser ? tool.eraserBinding : tool.tipBinding
                     activeButton = tipAction.mouseButton ?? .left
                     let (clickPt, count) = resolveClick(screenPoint, pen: point, snapshot: snap)
@@ -356,7 +350,7 @@ extension InputInjector {
                 && (pressure - lastPostedPressure).magnitude > Self.pressureEpsilon)
 
         // A KC-100's USB left button already posted its own mouseDown.
-        let dragging = (tipDown && !tipClickSwallowed) || (pen.toolIsMouse && usbMouseLeftHeld)
+        let dragging = (tipDown && !pen.tipClickSwallowed) || (pen.toolIsMouse && usbMouseLeftHeld)
 
         // Backlogged hover reports are dropped from both post streams.
         // Never while dragging: stroke data stays intact.
@@ -665,8 +659,7 @@ extension InputInjector {
         guard clickLocked else { return }
         clickLocked = false
         hoverDragButton = nil
-        // A tip still down from starting the lock must not post a second up.
-        if lastTipDown { tipClickSwallowed = true }
+        pen.clickLockReleased()
         postMouseUp(button: .left, at: location, clickCount: 1, snapshot: snapshot)
     }
 
@@ -831,17 +824,17 @@ extension InputInjector {
         let exitPoint = smoother.smoothedPoint
         // Lifting the pen away ends Click Lock.
         releaseClickLock(at: exitPoint, snapshot: snap)
-        if lastTipDown && tipClickSwallowed {
-            tipClickSwallowed = false
-            lastTipDown = false
-        } else if lastTipDown {
+        if pen.lastTipDown && pen.tipClickSwallowed {
+            pen.tipClickSwallowed = false
+            pen.lastTipDown = false
+        } else if pen.lastTipDown {
             // A held tap releases where it touched down, as on a lift. What
             // it withheld is discarded: the pen has already left.
             postMouseUp(
                 button: activeButton, at: touchdownHeld ? tipDownOrigin : exitPoint,
                 clickCount: activeClickCount,
                 snapshot: snap)
-            lastTipDown = false
+            pen.lastTipDown = false
         }
         touchdownHeld = false
         touchdownWithheld.removeAll(keepingCapacity: true)
@@ -967,7 +960,7 @@ extension InputInjector {
             return true
         }
         let window = tipUpDebounceInterval(for: tool)
-        guard lastTipDown, window > 0 else {
+        guard pen.lastTipDown, window > 0 else {
             tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
             tipUpDebounceTimer = nil
             return false
@@ -982,7 +975,7 @@ extension InputInjector {
         ) { [weak self] _ in
             guard let self else { return }
             self.tipUpDebounceTimer = nil
-            guard self.lastTipDown, let snap = self.injectionSnapshot else { return }
+            guard self.pen.lastTipDown, let snap = self.injectionSnapshot else { return }
             self.commitDebouncedTipUp(snap: snap)
         }
         CFRunLoopAddTimer(HIDThread.shared.runLoop, timer, .commonModes)
@@ -1001,14 +994,12 @@ extension InputInjector {
             noteTouchdownGuardForCapture("held the tap, \(Self.ptText(touchdownMaxTravel)) pt at most")
         }
         touchdownWithheld.removeAll(keepingCapacity: true)
-        if tipClickSwallowed {
-            tipClickSwallowed = false
-            return
-        }
-        if clickLocked {
-            // The tip started Click Lock: the button stays down, and hover drags.
+        switch pen.tipLift(clickLocked: clickLocked) {
+        case .swallowed: return
+        case .keepClickLock:
             hoverDragButton = .left
             return
+        case .release: break
         }
         let btn = activeButton
         let count = activeClickCount
@@ -1046,7 +1037,7 @@ extension InputInjector {
 
     /// Timer-fired debounced release, at the last known point.
     private func commitDebouncedTipUp(snap: InjectionSnapshot) {
-        lastTipDown = false
+        pen.lastTipDown = false
         guard let pt = shimLastPoint else { return }
         if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
             postTabletPointerEvent(
@@ -1185,7 +1176,7 @@ extension InputInjector {
             return
         }
         if down {
-            if !lastTipDown, !pen.toolIsMouse, snap.requireContact.includes(binding.kind) {
+            if !pen.lastTipDown, !pen.toolIsMouse, snap.requireContact.includes(binding.kind) {
                 contactDeferredButtons |= slot.bit
                 return
             }
@@ -1238,7 +1229,7 @@ extension InputInjector {
     private func syncBarrelEraser(at location: CGPoint) {
         let toEraser = barrelEraserButtons != 0 && !activeToolIsEraser
         let toPen = barrelEraserButtons == 0 && barrelEraserActive
-        guard lastProximity, !lastTipDown, toEraser || toPen else { return }
+        guard lastProximity, !pen.lastTipDown, toEraser || toPen else { return }
         postProximityEvent(entering: false, at: location, eraser: activeToolIsEraser)
         barrelEraserActive = toEraser
         activeToolIsEraser = toEraser

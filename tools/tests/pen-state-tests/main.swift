@@ -205,4 +205,63 @@ do {
     expect(mouse.frontAppChanged(tipDown: false) == .nothing, "a mouse: nothing")
 }
 
+// MARK: Tip
+
+/// A contact with nothing in the way, unless told otherwise.
+func contact(
+    _ pen: inout PenState, _ binding: PenState.TipBinding = .click,
+    fired: Bool = false, panning: Bool = false, locked: Bool = false
+) -> PenState.TipContact {
+    let decision = pen.tipContact(binding, firedContactAction: fired, panning: panning, clickLocked: locked)
+    pen.lastTipDown = true
+    return decision
+}
+
+func lift(_ pen: inout PenState, locked: Bool = false) -> PenState.TipLift {
+    pen.lastTipDown = false
+    return pen.tipLift(clickLocked: locked)
+}
+
+do {
+    var pen = PenState()
+    expect(contact(&pen) == .press(startsClickLock: false), "a click presses")
+    expect(lift(&pen) == .release, "and releases")
+    expect(contact(&pen, .none) == .swallowNoClick, "None posts no press")
+    expect(lift(&pen) == .swallowed, "and no release")
+    expect(contact(&pen) == .press(startsClickLock: false), "the next click contact presses")
+}
+
+do {
+    var pen = PenState()
+    expect(contact(&pen, panning: true) == .swallowForPanView, "a Pan View contact grabs")
+    expect(lift(&pen) == .swallowed, "and its lift is swallowed after the pan ends")
+    expect(contact(&pen, .none, fired: true, panning: true) == .swallowForContactAction,
+           "a Require Contact action comes first")
+    expect(contact(&pen, .clickLock, panning: true, locked: true) == .swallowForPanView,
+           "Pan View comes before Click Lock")
+    expect(contact(&pen, .clickLock, fired: true, locked: true) == .swallowForContactAction,
+           "and a Require Contact action before ending it")
+}
+
+do {
+    var pen = PenState()
+    expect(contact(&pen, .clickLock) == .press(startsClickLock: true), "Click Lock starts with a press")
+    expect(lift(&pen, locked: true) == .keepClickLock, "and holds at the lift")
+    expect(contact(&pen, .clickLock, locked: true) == .endClickLock, "the next contact ends it")
+    expect(lift(&pen) == .swallowed, "with no second release")
+    expect(contact(&pen, .click, locked: true) == .swallowWhileClickLocked, "a lock from a barrel holds a click tip")
+    expect(lift(&pen, locked: true) == .swallowed, "its lift is swallowed too")
+    expect(contact(&pen, .none, locked: true) == .swallowWhileClickLocked, "and a None tip")
+}
+
+do {
+    var pen = PenState()
+    _ = contact(&pen, .clickLock)
+    pen.clickLockReleased()
+    expect(lift(&pen) == .swallowed, "a lock ended with the tip down swallows its lift")
+    var up = PenState()
+    up.clickLockReleased()
+    expect(!up.tipClickSwallowed, "a lock ended with the tip up swallows nothing")
+}
+
 finish()

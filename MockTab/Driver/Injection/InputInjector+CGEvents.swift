@@ -209,7 +209,7 @@ extension InputInjector {
             self?.panMomentumTail.stop()
             self?.touchMomentumTail.stop()
             // The stroke's own app keeps a click that brings another forward.
-            if let self, self.pen.frontAppChanged(tipDown: self.lastTipDown) == .reannounce {
+            if let self, self.pen.frontAppChanged(tipDown: self.pen.lastTipDown) == .reannounce {
                 self.reannounceProximity()
             }
         }
