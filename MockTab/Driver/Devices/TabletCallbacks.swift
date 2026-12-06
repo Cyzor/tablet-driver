@@ -240,38 +240,11 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         ThreadContract.expectPenThread()
         let context = contextHandle.context
         // Set synchronously: pen points inject inline on this thread, so
-        // the main-actor Task below loses the race by ~6 ms.
-        // `postProximityEvent` derives `vendorPointerType` from
-        // `activeToolCode`, so losing it reported the Art Pen as a Grip
-        // Pen and apps ignored its rotation. `previousToolCode` is read
-        // first — the main-actor block needs the code this one replaced.
-        let previousToolCode = context?.injector.activeToolCode
-        if let injector = context?.injector {
-            // Identity can arrive after the pen entered range: the PTK-x70
-            // sends none in its first frame, and the identity left over is
-            // the previous pen's. Apps read capabilities such as rotation
-            // only from proximity, so leave as the old tool and re-enter.
-            let changed = identity.toolCode != injector.activeToolCode
-                || identity.serial != injector.activeToolSerial
-            let reannounce = changed && injector.lastProximity
-            if reannounce {
-                FlightRecorder.shared.note(String(
-                    format: "pen in range changed to %@ (0x%04X)",
-                    ToolCatalog.name(forToolCode: identity.toolCode), identity.toolCode))
-                injector.postProximityEvent(
-                    entering: false, at: injector.shimLastScreen,
-                    eraser: injector.activeToolIsEraser)
-            }
-            injector.activeToolCode = identity.toolCode
-            injector.activeToolSerial = identity.serial
-            injector.activeToolIsMouse = identity.isMouse
-            injector.activeToolIsEraser = identity.isEraser
-            if reannounce {
-                injector.postProximityEvent(
-                    entering: true, at: injector.shimLastScreen,
-                    eraser: injector.activeToolIsEraser)
-            }
-        }
+        // the main-actor Task below loses the race by ~6 ms, and
+        // `postProximityEvent` reads the tool code (losing it reported the Art
+        // Pen as a Grip Pen, and apps ignored its rotation). The main-actor
+        // block needs the code this one replaced.
+        let previousToolCode = context?.injector.enterTool(identity)
         // Only handed back to main.
         nonisolated(unsafe) let device = device
         Task { @MainActor [weak manager, weak context] in

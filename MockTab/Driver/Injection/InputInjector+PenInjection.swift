@@ -27,7 +27,7 @@ extension InputInjector {
         if ignoresFlatEraser(sample) { return }
         let steadyStream = point.weakSignal
             && pen.noteWeakStream(sample, maxStep: EdgeOfRange.senseBandMaxStep)
-            && ToolCatalog.spec(forToolCode: activeToolCode)?.hasEraserVariant == false
+            && ToolCatalog.spec(forToolCode: pen.toolCode)?.hasEraserVariant == false
         let admission = pen.admit(sample, steadyStream: steadyStream)
         if admission == .outOfRange { return }
         armWeakSignalExit(point.inProximity && point.weakSignal)
@@ -56,7 +56,7 @@ extension InputInjector {
         // Mouse tools click with button1. Over USB the KC-100's left button
         // arrives separately via injectMouseButtons(), so don't fire it again.
         let rawTipDown =
-            activeToolIsMouse
+            pen.toolIsMouse
             ? (usbMouseLeftHeld ? false : point.penButton1)
             : rawPressure > InputInjector.tipPressureThreshold
 
@@ -118,7 +118,7 @@ extension InputInjector {
             snap: snap, settings: settings, tool: tool)
         lastTipDown = tipDown
         if !tipDown { syncBarrelEraser(at: screenPoint) }
-        if !tipDown, proximityOwedToFrontApp { reannounceProximity() }
+        if !tipDown, pen.proximityOwedToFrontApp { reannounceProximity() }
 
         dispatchPenButtons(point: point, at: screenPoint, snap: snap, settings: settings, tool: tool)
 
@@ -216,7 +216,7 @@ extension InputInjector {
             // pen was first noticed.
             FlightRecorder.shared.note(String(
                 format: "pen enters range (0x%04X): %@ (0x%04X), hover %d", deviceProductID,
-                ToolCatalog.name(forToolCode: activeToolCode), activeToolCode, point.hoverDistance))
+                ToolCatalog.name(forToolCode: pen.toolCode), pen.toolCode, point.hoverDistance))
             postProximityEvent(entering: true, at: rawPoint, eraser: eraser)
             TouchPipelineProbe.note { $0.penProximityEnters += 1 }
             logModifierCacheMismatch()
@@ -247,7 +247,7 @@ extension InputInjector {
     ) {
         // ── Tip press transitions (always immediate) ───────────────────────────
         if tipDown != lastTipDown {
-            if !activeToolIsMouse && activeAppNeedsTabletPointerEvents {
+            if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
                 postTabletPointerEvent(
                     at: screenPoint, pressure: pressure, point: point, pose: pose,
                     snapshot: snap)
@@ -356,7 +356,7 @@ extension InputInjector {
                 && (pressure - lastPostedPressure).magnitude > Self.pressureEpsilon)
 
         // A KC-100's USB left button already posted its own mouseDown.
-        let dragging = (tipDown && !tipClickSwallowed) || (activeToolIsMouse && usbMouseLeftHeld)
+        let dragging = (tipDown && !tipClickSwallowed) || (pen.toolIsMouse && usbMouseLeftHeld)
 
         // Backlogged hover reports are dropped from both post streams.
         // Never while dragging: stroke data stays intact.
@@ -370,7 +370,7 @@ extension InputInjector {
                     screenPoint.y - lastPostedPoint.y)
                 smoother.recordMoveDelta(delta)
             }
-            if !activeToolIsMouse && activeAppNeedsTabletPointerEvents && !isStale {
+            if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents && !isStale {
                 postTabletPointerEvent(
                     at: screenPoint, pressure: pressure, point: point, pose: pose,
                     snapshot: snap)
@@ -443,7 +443,7 @@ extension InputInjector {
     /// Starts holding a contact's drags while Drag Threshold is on. Mice click
     /// with a button, so the guard leaves them alone.
     private func armTouchdownGuard(snap: InjectionSnapshot) {
-        guard !activeToolIsMouse, snap.dragThreshold > 0 else { return }
+        guard !pen.toolIsMouse, snap.dragThreshold > 0 else { return }
         touchdownHeld = true
         touchdownTime = ProcessInfo.processInfo.systemUptime
         touchdownMaxTravel = 0
@@ -528,7 +528,7 @@ extension InputInjector {
         let btn3 = tool.penButton3Binding
 
         if deviceVendorID == 0x28BD {
-            if !activeToolIsMouse {
+            if !pen.toolIsMouse {
                 handleXencelabsBarrelButton(
                     slot: .one, down: point.penButton1, binding: btn1,
                     at: screenPoint, snap: snap, settings: settings)
@@ -547,7 +547,7 @@ extension InputInjector {
                 // Update first so fireButtonAction's quiescent check sees the new state.
                 lastButton1Down = point.penButton1
                 // A mouse tool's button1 already clicked as the tip.
-                if !activeToolIsMouse {
+                if !pen.toolIsMouse {
                     noteButtonForCapture(1, down: point.penButton1, binding: btn1)
                     dispatchBarrelButton(.one, btn1, down: point.penButton1, at: screenPoint,
                                      snap: snap, settings: settings)
@@ -598,7 +598,7 @@ extension InputInjector {
         guard HIDCapture.shared.isCapturing else { return }
         HIDCapture.shared.recordNote(
             tag: "MockTab",
-            "pen button \(n) \(down ? "down" : "up") → \(binding.kind.rawValue), tool 0x\(String(format: "%04X", activeToolCode))")
+            "pen button \(n) \(down ? "down" : "up") → \(binding.kind.rawValue), tool 0x\(String(format: "%04X", pen.toolCode))")
     }
 
     /// Names the tip's action in the capture log, and why a contact posted
@@ -608,7 +608,7 @@ extension InputInjector {
         let end = activeToolIsEraser ? "eraser" : "pen tip"
         HIDCapture.shared.recordNote(
             tag: "MockTab",
-            "\(end) \(down ? "down" : "up") → \(kind.rawValue)\(skipped.map { " (\($0))" } ?? ""), tool 0x\(String(format: "%04X", activeToolCode))")
+            "\(end) \(down ? "down" : "up") → \(kind.rawValue)\(skipped.map { " (\($0))" } ?? ""), tool 0x\(String(format: "%04X", pen.toolCode))")
     }
 
     private func isStaleHoverMove() -> Bool {
@@ -751,6 +751,30 @@ extension InputInjector {
         releaseSharedAuxModifiers()
     }
 
+    /// A tool came into range, or its identity arrived after it did. Set
+    /// synchronously, since pen points inject inline on this thread, and
+    /// `postProximityEvent` reads the tool code. Returns the code it replaced.
+    func enterTool(_ identity: ToolIdentity) -> UInt16 {
+        ThreadContract.expectPenThread()
+        let previousToolCode = pen.toolCode
+        // Identity can arrive after the pen entered range: the PTK-x70 sends
+        // none in its first frame, and the identity left over is the previous
+        // pen's. Leave as the old tool, then re-enter as the new one.
+        let reenter = lastProximity && pen.isNewTool(code: identity.toolCode, serial: identity.serial)
+        if reenter {
+            FlightRecorder.shared.note(String(
+                format: "pen in range changed to %@ (0x%04X)",
+                ToolCatalog.name(forToolCode: identity.toolCode), identity.toolCode))
+            postProximityEvent(entering: false, at: shimLastScreen, eraser: activeToolIsEraser)
+        }
+        pen.setTool(code: identity.toolCode, serial: identity.serial, isMouse: identity.isMouse)
+        activeToolIsEraser = identity.isEraser
+        if reenter {
+            postProximityEvent(entering: true, at: shimLastScreen, eraser: activeToolIsEraser)
+        }
+        return previousToolCode
+    }
+
     /// True for a hovering eraser end lying flat, which leaves range if it
     /// was in. Weak frames keep the decision as it stands.
     private func ignoresFlatEraser(_ sample: PenState.Sample) -> Bool {
@@ -800,7 +824,7 @@ extension InputInjector {
         }
         activeToolIsEraser = false
         barrelEraserActive = false
-        proximityOwedToFrontApp = false
+        pen.proximityOwedToFrontApp = false
         // The release below supersedes it.
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         tipUpDebounceTimer = nil
@@ -868,7 +892,7 @@ extension InputInjector {
         button1UpDebounceTimer = nil
         if lastButton1Down {
             lastButton1Down = false
-            if !activeToolIsMouse {
+            if !pen.toolIsMouse {
                 dispatchBarrelButton(
                     .one, snap.activeTool.penButton1Binding, down: false, at: exitScreenPoint,
                     snap: snap, settings: nil)
@@ -1024,7 +1048,7 @@ extension InputInjector {
     private func commitDebouncedTipUp(snap: InjectionSnapshot) {
         lastTipDown = false
         guard let pt = shimLastPoint else { return }
-        if !activeToolIsMouse && activeAppNeedsTabletPointerEvents {
+        if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
             postTabletPointerEvent(
                 at: lastPostedPoint, pressure: lastPostedPressure, point: pt,
                 pose: resolveEffectivePose(point: pt, snapshot: snap), snapshot: snap)
@@ -1153,7 +1177,7 @@ extension InputInjector {
             binding = pressBinding(slot, snap)
             barrelPressBindings[slot.bit] = nil
         }
-        if !activeToolIsMouse,
+        if !pen.toolIsMouse,
             down ? binding.kind == .eraser : barrelEraserButtons & slot.bit != 0
         {
             if down { barrelEraserButtons |= slot.bit } else { barrelEraserButtons &= ~slot.bit }
@@ -1161,7 +1185,7 @@ extension InputInjector {
             return
         }
         if down {
-            if !lastTipDown, !activeToolIsMouse, snap.requireContact.includes(binding.kind) {
+            if !lastTipDown, !pen.toolIsMouse, snap.requireContact.includes(binding.kind) {
                 contactDeferredButtons |= slot.bit
                 return
             }

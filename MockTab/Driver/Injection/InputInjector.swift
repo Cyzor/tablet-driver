@@ -138,11 +138,7 @@ final class InputInjector: @unchecked Sendable {
     var activeToolSettings: ToolSettings? = nil {
         didSet { reconcileSyntheticFlags() }
     }
-    /// True when the active tool is a cordless mouse. Tip contact follows
-    /// penButton1 instead of pressure, and button1 isn't dispatched separately,
-    /// since it already fires the primary click.
-    var activeToolIsMouse: Bool = false
-    /// Cached eraser flag. `TabletManager.onToolEnter` sets it from
+    /// Cached eraser flag. `enterTool` sets it from
     /// `ToolIdentity.isEraser` when the tool code changes, which covers a flip
     /// without a proximity gap. Proximity entry refreshes it from `point.eraser`,
     /// and proximity exit clears it.
@@ -153,11 +149,6 @@ final class InputInjector: @unchecked Sendable {
     /// `activeToolIsEraser` for main, which the Scratchpad reads on each stroke.
     private let _eraserForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
     var eraserForMain: Bool { _eraserForMain.withLock { $0 } }
-    /// Serial number of the active tool, or 0 if unavailable. Proximity events
-    /// carry it so apps key per-tool brush memory on the right identity.
-    var activeToolSerial: UInt32 = 0
-    /// The current tool's code, for proximity events and identification.
-    var activeToolCode: UInt16 = 0x0802
 
     /// True when the frontmost app consumes `.tabletPointer` CGEvents (Qt and
     /// GTK: Krita, GIMP). Otherwise `postTabletPointerEvent` is skipped, saving
@@ -359,9 +350,6 @@ final class InputInjector: @unchecked Sendable {
     private let _proximityForMain = OSAllocatedUnfairLock<Bool>(initialState: false)
     var proximityForMain: Bool { _proximityForMain.withLock { $0 } }
     var lastTipDown = false
-    /// The front app changed mid-stroke, so the pen's proximity still has to
-    /// reach it; sent at tip-up.
-    var proximityOwedToFrontApp = false
     /// True while the tip is down with its binding set to None: the contact
     /// posted no mouseDown, so it must post no drag or mouseUp either.
     var tipClickSwallowed = false

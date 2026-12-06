@@ -95,6 +95,55 @@ struct PenState {
         touchPenBusyHadTipSinceConfirmed = false
     }
 
+    // MARK: Tool and front app
+
+    /// The current tool's code, for proximity events and identification.
+    private(set) var toolCode: UInt16 = 0x0802
+    /// Serial number of the current tool, or 0 if unavailable. Proximity
+    /// events carry it so apps key per-tool brush memory on the right
+    /// identity.
+    private(set) var toolSerial: UInt32 = 0
+    /// The current tool is a cordless mouse. Tip contact follows its first
+    /// button instead of pressure, and that button isn't dispatched
+    /// separately, since it already fires the primary click.
+    private(set) var toolIsMouse = false
+    /// The front app changed mid-stroke, so the pen's proximity still has to
+    /// reach it; sent at tip-up.
+    var proximityOwedToFrontApp = false
+
+    /// Whether an identity names another tool than the current one, by code
+    /// or serial. A new tool in range leaves as the old one and re-enters:
+    /// apps read capabilities such as rotation only from proximity.
+    func isNewTool(code: UInt16, serial: UInt32) -> Bool {
+        code != toolCode || serial != toolSerial
+    }
+
+    /// Takes on a tool's identity. The eraser end goes through the injector's
+    /// `activeToolIsEraser`, which mirrors it for main.
+    mutating func setTool(code: UInt16, serial: UInt32, isMouse: Bool) {
+        toolCode = code
+        toolSerial = serial
+        toolIsMouse = isMouse
+    }
+
+    enum FrontAppAction: Equatable {
+        case nothing
+        /// Leave and re-enter in place, so the new front app sees the pen.
+        case reannounce
+        /// Mid-stroke: the stroke's own app keeps it, so re-announce at the lift.
+        case oweUntilLift
+    }
+
+    /// Proximity goes to the frontmost app, so one brought forward with the
+    /// pen already in range never saw it arrive, and paints the pen as a
+    /// mouse, or with the other end's brush, until it leaves and returns.
+    mutating func frontAppChanged(tipDown: Bool) -> FrontAppAction {
+        guard inRange, !toolIsMouse else { return .nothing }
+        guard tipDown else { return .reannounce }
+        proximityOwedToFrontApp = true
+        return .oweUntilLift
+    }
+
     // MARK: Touch gate
 
     /// How long proximity must last before touch treats the pen as in use:

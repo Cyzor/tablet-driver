@@ -175,4 +175,34 @@ do {
     expect(!flap.touchPenConfirmedBusy, "the hold-off restarts at each entry")
 }
 
+// MARK: Tool change
+
+do {
+    var pen = PenState()
+    expect(!pen.isNewTool(code: 0x0802, serial: 0), "the starting tool isn't new")
+    expect(pen.isNewTool(code: 0x0804, serial: 0), "a new code is a new tool")
+    pen.setTool(code: 0x0804, serial: 7, isMouse: false)
+    expect(pen.toolCode == 0x0804 && pen.toolSerial == 7 && !pen.toolIsMouse, "setting takes the identity")
+    expect(!pen.isNewTool(code: 0x0804, serial: 7), "the same code and serial aren't")
+    expect(pen.isNewTool(code: 0x0804, serial: 8), "a new serial is: two pens of one model")
+    pen.setTool(code: 0x0806, serial: 0, isMouse: true)
+    expect(pen.toolIsMouse, "a mouse")
+}
+
+// MARK: Front app
+
+do {
+    var pen = PenState()
+    expect(pen.frontAppChanged(tipDown: false) == .nothing, "out of range: nothing")
+    pen.inRange = true
+    expect(pen.frontAppChanged(tipDown: false) == .reannounce, "hovering: re-announce now")
+    expect(!pen.proximityOwedToFrontApp, "with nothing owed")
+    expect(pen.frontAppChanged(tipDown: true) == .oweUntilLift, "mid-stroke: owe it")
+    expect(pen.proximityOwedToFrontApp, "until the lift")
+    var mouse = PenState()
+    mouse.inRange = true
+    mouse.setTool(code: 0x0806, serial: 0, isMouse: true)
+    expect(mouse.frontAppChanged(tipDown: false) == .nothing, "a mouse: nothing")
+}
+
 finish()

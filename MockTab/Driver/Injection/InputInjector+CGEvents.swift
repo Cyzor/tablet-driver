@@ -208,17 +208,9 @@ extension InputInjector {
             }
             self?.panMomentumTail.stop()
             self?.touchMomentumTail.stop()
-            // Proximity goes to the frontmost app, so one brought forward with
-            // the pen already in range never saw it arrive. Rebelle then paints
-            // the pen as a mouse, or with the other end's brush, until it leaves
-            // and returns. A click that brings the app forward is mid-stroke, and
-            // the stroke's own app keeps it, so that one waits for tip-up.
-            if let self, self.lastProximity, !self.activeToolIsMouse {
-                if self.lastTipDown {
-                    self.proximityOwedToFrontApp = true
-                } else {
-                    self.reannounceProximity()
-                }
+            // The stroke's own app keeps a click that brings another forward.
+            if let self, self.pen.frontAppChanged(tipDown: self.lastTipDown) == .reannounce {
+                self.reannounceProximity()
             }
         }
         CFRunLoopWakeUp(HIDThread.shared.runLoop)
@@ -227,7 +219,7 @@ extension InputInjector {
     /// Leaves and re-enters proximity in place, so the frontmost app learns
     /// which pen end is in range.
     func reannounceProximity() {
-        proximityOwedToFrontApp = false
+        pen.proximityOwedToFrontApp = false
         let eraser = shimLastPoint?.eraser ?? activeToolIsEraser
         postProximityEvent(entering: false, at: shimLastScreen, eraser: eraser)
         postProximityEvent(entering: true, at: shimLastScreen, eraser: eraser)
@@ -725,17 +717,17 @@ extension InputInjector {
         // Wacom sends each pen's serial; both ends share it, and the unique
         // ID below tells them apart. Photoshop, Krita, and Rebelle don't key
         // tool settings on it.
-        let toolCode = Self.penCode(activeToolCode)
-        if activeToolSerial != 0 {
+        let toolCode = Self.penCode(pen.toolCode)
+        if pen.toolSerial != 0 {
             e.setIntegerValueField(
                 .tabletProximityEventVendorPointerSerialNumber,
-                value: Int64(activeToolSerial))
+                value: Int64(pen.toolSerial))
         }
         e.setIntegerValueField(.tabletProximityEventSystemTabletID, value: 0)
 
         // pointerType: 1 = pen, 2 = cursor/mouse, 3 = eraser. Wacom keeps it on
         // the leaving event too; enterProximity alone marks the direction.
-        let ptrType: Int64 = eraser ? 3 : (activeToolIsMouse ? 2 : 1)
+        let ptrType: Int64 = eraser ? 3 : (pen.toolIsMouse ? 2 : 1)
         e.setIntegerValueField(.tabletProximityEventPointerType, value: ptrType)
 
         // The pen's own tool code, as Wacom reports it. The eraser end sets
@@ -744,7 +736,7 @@ extension InputInjector {
         // unique ID, and without a serial ours would be identical.
         var vendorPtr: Int64
         let isArtPen: Bool
-        if activeToolIsMouse {
+        if pen.toolIsMouse {
             vendorPtr = 0x0006  // Intuos Mouse
             isArtPen = false
         } else {
@@ -765,7 +757,7 @@ extension InputInjector {
         // Unique per pen end: tool code above the serial, as Wacom's are built.
         e.setIntegerValueField(
             .tabletProximityEventVendorUniqueID,
-            value: vendorPtr << 32 | Int64(activeToolSerial))
+            value: vendorPtr << 32 | Int64(pen.toolSerial))
         // Wacom's mask minus abs Z (hover height), which we don't send: device
         // ID, abs X/Y, buttons, tilt X/Y, pressure, orientation; plus rotation
         // for Art Pens (Photoshop's Rotation brush control checks it). Tilt
