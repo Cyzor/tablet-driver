@@ -1016,8 +1016,9 @@ extension InputInjector {
 
     /// Timer-fired debounced release, at the last known point.
     private func commitDebouncedTipUp(snap: InjectionSnapshot) {
-        pen.setTip(down: false)
+        // Tip state changes only with the release it describes.
         guard let pt = shimLastPoint else { return }
+        pen.setTip(down: false)
         if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
             postTabletPointerEvent(
                 at: lastPostedPoint, pressure: lastPostedPressure, point: pt,
