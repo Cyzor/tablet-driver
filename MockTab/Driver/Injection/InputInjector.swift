@@ -704,11 +704,12 @@ final class InputInjector: @unchecked Sendable {
     /// an exit. A pen in range streams at 100+ Hz, so this never fires in use.
     static let stuckProximityTimeout: TimeInterval = 2.0
 
-    /// Xencelabs only: defers proximity-exit cleanup so range loss doesn't cut
-    /// a held button short. Its range tag trips sooner than Wacom's. With
-    /// nothing held, a short debounce absorbs a blip. With a button held,
-    /// cleanup waits for the pen to return, and the long interval is only a
-    /// safety net.
+    /// Xencelabs only: defers the exit for a lone out-of-range report, since
+    /// its range tag trips sooner than Wacom's. A report back in range cancels
+    /// it; a second out-of-range report exits at once. The wait is short with
+    /// nothing held and longer with a button held, but a pen that goes quiet
+    /// still leaves after `stuckProximityTimeout` through the watchdog, and
+    /// this timer then finds the pen already out and posts nothing.
     var proximityExitDebounceTimer: CFRunLoopTimer?
     let proximityExitDebounceInterval: TimeInterval = 0.15
     let proximityExitHeldButtonSafetyInterval: TimeInterval = 4.0
