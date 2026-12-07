@@ -41,10 +41,18 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     }
 
     private let uiThrottle = UIUpdateThrottle()
-    /// Reports from a pen entering range on a tablet that isn't active,
-    /// kept until main makes it active, then injected in order. Capped
-    /// in case the switch never comes.
-    private let awaitingSwitch = OSAllocatedUnfairLock<[TabletPoint]>(initialState: [])
+
+    /// The exit an outgoing tablet owes apps when this one takes over.
+    /// `@unchecked Sendable`: only the pen thread uses it, as it did when
+    /// main's queued block carried the same two values.
+    struct OwedExit: @unchecked Sendable {
+        let injector: InputInjector
+        let settings: TabletSettings?
+    }
+
+    typealias Switch = TabletSwitch<TabletPoint, OwedExit>
+    /// This tablet's side of a switch to it; see `TabletSwitch`.
+    private let switchState = OSAllocatedUnfairLock(initialState: Switch())
 
     /// A pen or mouse report.
     ///
@@ -67,11 +75,9 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // leaving range, so reading after would always equal point.inProximity.
         let wasInProximity = injector.lastProximity
         if isActive {
-            // Reports held for the switch go first, if the switch's own
-            // injection hasn't run yet.
-            for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
-                injector.inject(point: held, settings: context.settings)
-            }
+            // The switch's handoff goes first, if main's queued block
+            // hasn't taken it yet.
+            Self.completeSwitch(switchState, to: injector, settings: context.settings)
             injector.inject(point: point, settings: context.settings)
         }
 
@@ -92,14 +98,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
                 || uiDue  // UI update
                 || manager?.calibrationActive == true  // calibration sample
         } else {
-            // Held until the switch. An exit joins them, so the pen
-            // that enters through them also leaves.
-            let held = awaitingSwitch.withLock { a -> Bool in
-                guard point.inProximity || !a.isEmpty else { return false }
-                if a.count == 512 { a.removeFirst() }
-                a.append(point)
-                return true
-            }
+            let held = switchState.withLock { $0.hold(point, inRange: point.inProximity) }
             // A device that isn't driving the cursor still owes apps the
             // exit for a pen it brought into range. Here, not on main:
             // the injector's state belongs to this thread.
@@ -111,17 +110,40 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         guard needsHop else { return }
 
         // ── UI / context-switch path: throttled hop to main ───────────────
-        Task { @MainActor [weak manager, weak context, awaitingSwitch] in
+        Task { @MainActor [weak manager, weak context, switchState] in
             guard let manager, let context else { return }
             Self.tabletPointOnMain(
-                point, uiDue: uiDue, manager: manager, context: context, awaitingSwitch: awaitingSwitch)
+                point, uiDue: uiDue, manager: manager, context: context, switchState: switchState)
+        }
+    }
+
+    /// Posts the switch's handoff, if no one has yet: the outgoing pen's
+    /// exit, then this tablet's held reports. A tablet that lost the cursor
+    /// again before its handoff ran posts neither: another tablet drives
+    /// the cursor now. Pen thread.
+    private static func completeSwitch(
+        _ switchState: OSAllocatedUnfairLock<Switch>, to injector: InputInjector, settings: TabletSettings?
+    ) {
+        let handoff = switchState.withLock { $0.takeHandoff() }
+        guard injector.isActive else { return }
+        if let exit = handoff.exit, exit.injector.lastProximity {
+            let exitPoint = TabletPoint(
+                x: 0, y: 0, maxX: 1, maxY: 1,
+                pressure: 0, maxPressure: 1,
+                tiltX: 0, tiltY: 0,
+                penButton1: false, penButton2: false,
+                eraser: false, inProximity: false, hoverDistance: 0)
+            exit.injector.inject(point: exitPoint, settings: exit.settings)
+        }
+        for held in handoff.held {
+            injector.inject(point: held, settings: settings)
         }
     }
 
     @MainActor
     private static func tabletPointOnMain(
         _ point: TabletPoint, uiDue: Bool, manager: TabletManager, context: DeviceContext,
-        awaitingSwitch: OSAllocatedUnfairLock<[TabletPoint]>
+        switchState: OSAllocatedUnfairLock<Switch>
     ) {
         let injector = context.injector
 
@@ -129,30 +151,20 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // Note: `activeContext`'s `didSet` flips `injector.isActive` for both
         // the outgoing and incoming contexts, so we don't touch it here.
         if point.inProximity && manager.activeContext !== context {
-            let outgoing = manager.activeContext
+            // The owed exit is recorded before `activeContext` makes this
+            // tablet active, so whichever pen-thread path takes the handoff
+            // first posts the old pen's exit before anything new. Both
+            // injects run there, since that thread owns injector state.
+            if let outgoing = manager.activeContext {
+                switchState.withLock {
+                    $0.owe(OwedExit(injector: outgoing.injector, settings: outgoing.settings))
+                }
+            }
             manager.activeContext = context
             manager.penEnteredProximity()
-            // Both injects run on HIDThread, which owns injector state:
-            // from main they raced that thread's own injects of the same
-            // injectors. The outgoing pen leaves first.
-            let outgoingInjector = outgoing?.injector
-            let outgoingSettings = outgoing?.settings
             let settings = context.settings
             HIDThread.shared.perform {
-                if let outgoingInjector, outgoingInjector.lastProximity {
-                    let exitPoint = TabletPoint(
-                        x: 0, y: 0, maxX: 1, maxY: 1,
-                        pressure: 0, maxPressure: 1,
-                        tiltX: 0, tiltY: 0,
-                        penButton1: false, penButton2: false,
-                        eraser: false, inProximity: false, hoverDistance: 0)
-                    outgoingInjector.inject(point: exitPoint, settings: outgoingSettings)
-                }
-                // The reports that arrived before the switch, unless the
-                // fast path already injected them.
-                for held in awaitingSwitch.withLock({ a in defer { a = [] }; return a }) {
-                    injector.inject(point: held, settings: settings)
-                }
+                completeSwitch(switchState, to: injector, settings: settings)
             }
         }
 
