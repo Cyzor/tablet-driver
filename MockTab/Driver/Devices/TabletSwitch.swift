@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /// One tablet's side of a switch to it from the tablet driving the cursor:
-/// the pen reports that arrive before the switch, and the exit the outgoing
-/// tablet still owes apps. Free of AppKit and TabletKit so the checks in
-/// tools/tests/tablet-switch-tests can compile it.
+/// when its pen asks for the cursor, the reports that arrive before the
+/// switch, and the exit the outgoing tablet still owes apps. Free of AppKit
+/// and TabletKit so the checks in tools/tests/tablet-switch-tests can
+/// compile it.
 ///
 /// The owner keeps it behind a lock. Main records the owed exit before it
 /// makes this tablet active; the pen thread takes the handoff, so the old
@@ -19,15 +20,70 @@ struct TabletSwitch<Report, Exit> {
     private(set) var held: [Report] = []
     /// The outgoing tablet's exit, owed before `held` goes out.
     private(set) var owedExit: Exit?
+    /// This tablet asked main for the switch and hasn't been handed over yet.
+    private(set) var switchRequested = false
 
-    /// A report while another tablet is active. Holds it while the pen is in
-    /// range, and holds an exit after held reports, so the pen that enters
-    /// through them also leaves. False when nothing is held.
-    mutating func hold(_ report: Report, inRange: Bool) -> Bool {
-        guard inRange || !held.isEmpty else { return false }
+    /// What one report says about the pen, from its raw fields.
+    struct Reading: Equatable {
+        var inRange: Bool
+        /// A frame from the edge of range: it neither brings the pen in nor
+        /// takes it out.
+        var weak: Bool
+        /// The tip touches, or a mouse tool's first button is down.
+        var contact: Bool
+        /// Uptime of the report.
+        var time: Double
+    }
+
+    /// The pen is in range, by the last report that wasn't from the edge.
+    private var sensed = false
+    private var touching = false
+    private var lastReportAt = -Double.infinity
+
+    /// Follows the pen through every report, active or not. True when the
+    /// report starts using this tablet: the pen comes into range, or touches
+    /// down. A pen resting in range does neither, so it never takes the
+    /// cursor from another tablet. A tablet silent for `silence` counts its
+    /// pen as gone: some send no report as the pen leaves.
+    mutating func noteReport(_ r: Reading, silence: Double) -> Bool {
+        let gone = r.time - lastReportAt > silence
+        lastReportAt = r.time
+        let arrives = r.inRange && !r.weak && (!sensed || gone)
+        let touches = r.inRange && r.contact && (!touching || gone)
+        if !r.inRange {
+            sensed = false
+        } else if !r.weak {
+            sensed = true
+        }
+        touching = r.inRange && r.contact
+        return arrives || touches
+    }
+
+    enum Inactive: Equatable {
+        /// Not a start, and no switch waiting: another tablet keeps the cursor.
+        case ignore
+        /// Held for the switch already asked for.
+        case hold
+        /// Held, and the first of this tablet's reports to ask for the switch.
+        case holdAndSwitch
+    }
+
+    /// A report while another tablet is active. `starts` is `noteReport`'s
+    /// answer for it. Once a switch is asked for, every report waits for it,
+    /// an exit included, so the pen that enters through them also leaves.
+    mutating func inactiveReport(_ report: Report, starts: Bool) -> Inactive {
+        let decision: Inactive
+        if switchRequested {
+            decision = .hold
+        } else if starts {
+            switchRequested = true
+            decision = .holdAndSwitch
+        } else {
+            return .ignore
+        }
         if held.count == Self.heldLimit { held.removeFirst() }
         held.append(report)
-        return true
+        return decision
     }
 
     /// Main, as it makes this tablet active: the exit the outgoing tablet
@@ -43,6 +99,7 @@ struct TabletSwitch<Report, Exit> {
         defer {
             owedExit = nil
             held = []
+            switchRequested = false
         }
         return (owedExit, held)
     }

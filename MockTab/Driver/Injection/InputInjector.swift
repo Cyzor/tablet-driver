@@ -702,7 +702,7 @@ final class InputInjector: @unchecked Sendable {
 
     /// Idle time with `lastProximity` still true before the 1 Hz watchdog forces
     /// an exit. A pen in range streams at 100+ Hz, so this never fires in use.
-    private static let stuckProximityTimeout: TimeInterval = 2.0
+    static let stuckProximityTimeout: TimeInterval = 2.0
 
     /// Xencelabs only: defers proximity-exit cleanup so range loss doesn't cut
     /// a held button short. Its range tag trips sooner than Wacom's. With

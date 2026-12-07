@@ -61,9 +61,9 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     /// reads everything it needs from `injectionSnapshot`, which the main side
     /// pushes onto HIDThread whenever settings change.
     ///
-    /// Slow path: active-context switching (proximity-enter from a non-active
-    /// device) and per-report UI updates still hop to main. Throughput-critical
-    /// CGEvent posting never waits on either.
+    /// Slow path: active-context switching (a non-active device's pen coming
+    /// into range or touching down) and per-report UI updates still hop to
+    /// main. Throughput-critical CGEvent posting never waits on either.
     func tabletPoint(_ point: TabletPoint) {
         ThreadContract.expectPenThread()
         guard let context = contextHandle.context else { return }
@@ -74,10 +74,16 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // Read before inject(), which sets lastProximity on entering or
         // leaving range, so reading after would always equal point.inProximity.
         let wasInProximity = injector.lastProximity
+        let reading = Switch.Reading(
+            inRange: point.inProximity, weak: point.weakSignal,
+            contact: injector.pen.toolIsMouse ? point.penButton1 : point.pressure > 0,
+            time: ProcessInfo.processInfo.systemUptime)
+        let silence = InputInjector.stuckProximityTimeout
         if isActive {
             // The switch's handoff goes first, if main's queued block
             // hasn't taken it yet.
             Self.completeSwitch(switchState, to: injector, settings: context.settings)
+            _ = switchState.withLock { $0.noteReport(reading, silence: silence) }
             injector.inject(point: point, settings: context.settings)
         }
 
@@ -98,14 +104,16 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
                 || uiDue  // UI update
                 || manager?.calibrationActive == true  // calibration sample
         } else {
-            let held = switchState.withLock { $0.hold(point, inRange: point.inProximity) }
+            let decision = switchState.withLock {
+                $0.inactiveReport(point, starts: $0.noteReport(reading, silence: silence))
+            }
             // A device that isn't driving the cursor still owes apps the
             // exit for a pen it brought into range. Here, not on main:
             // the injector's state belongs to this thread.
-            if !held && !point.inProximity && injector.lastProximity {
+            if decision == .ignore && !point.inProximity && injector.lastProximity {
                 injector.inject(point: point, settings: context.settings)
             }
-            needsHop = point.inProximity  // proximity-enter → context switch
+            needsHop = decision == .holdAndSwitch  // the pen asks for the cursor
         }
         guard needsHop else { return }
 
@@ -147,7 +155,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     ) {
         let injector = context.injector
 
-        // Proximity-enter activates this device's context.
+        // A pen coming into range or touching down activates its device's context.
         // Note: `activeContext`'s `didSet` flips `injector.isActive` for both
         // the outgoing and incoming contexts, so we don't touch it here.
         if point.inProximity && manager.activeContext !== context {
