@@ -283,11 +283,10 @@ struct InfoView: View {
         openSettingsPane(Self.accessibilityAnchor)
     }
 
-    /// Ask for Input Monitoring — unlike Accessibility this genuinely
-    /// prompts in place, so Settings is a fallback for a denied request
-    /// (covers both a fresh refusal and a prior denial, where the prompt no
-    /// longer appears). `IOHIDRequestAccess` blocks until answered, so its
-    /// return value is authoritative.
+    /// Ask for Input Monitoring, then open System Settings if it isn't
+    /// granted: after a refusal, after an earlier denial, or on macOS 27.3,
+    /// which shows no alert but lists MockTab there with its switch off.
+    /// `IOHIDRequestAccess` returns only once answered, so its result holds.
     func requestInputMonitoring() {
         let granted = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
         refreshPermissions()
@@ -296,10 +295,9 @@ struct InfoView: View {
         }
     }
 
-    // Privacy & Security pane anchors, verified against the strings in
-    // macOS 27's SecurityPrivacyExtension. Note macOS 27 retitles the
-    // Accessibility pane to "Device Control and Data Access" — the anchor
-    // name is unchanged, so the link still lands correctly.
+    // Privacy & Security pane anchors, checked against macOS 27.3's
+    // SecurityPrivacyExtension. There the Accessibility anchor opens System &
+    // App Protection Override, whose + button lists apps that asked recently.
     static let inputMonitoringAnchor = "Privacy_ListenEvent"
     static let accessibilityAnchor = "Privacy_Accessibility"
 
