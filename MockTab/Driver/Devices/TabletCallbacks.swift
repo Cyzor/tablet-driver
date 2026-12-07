@@ -179,7 +179,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
             return
         }
 
-        // Pen is in proximity. Re-arm the latency assertion if it was dropped during
+        // Pen is in proximity. Re-arm the latency assertion if it lapsed during
         // an idle period (covers the same-context re-entry path not caught by the
         // context-switch block above).
         manager.penEnteredProximity()

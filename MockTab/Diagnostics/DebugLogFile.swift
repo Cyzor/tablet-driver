@@ -6,8 +6,8 @@
 import Foundation
 import os
 
-/// Debug builds only: a line log whose path a defaults key holds, for the
-/// replay rig. Lines go out about once a second, appended, and the file
+/// Debug builds only: a line log whose path a defaults key holds, for
+/// comparing replays. Lines go out about once a second, appended, and the file
 /// reopens each time, so a script can move it aside between runs.
 final class DebugLogFile: @unchecked Sendable {  // the lock guards `pending`; the rest is set once
     let path: String?

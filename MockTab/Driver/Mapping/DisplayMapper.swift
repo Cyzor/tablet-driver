@@ -11,12 +11,10 @@ private let displayMapperLog = Logger(subsystem: "com.cyzor.mocktab", category: 
 
 /// Maps tablet points and raw touch reports to screen coordinates: display
 /// selection, orientation and active-area crop, multi-point calibration, and
-/// relative (mouse-like) mode. Extracted out of `InputInjector`, where it was
-/// the most self-contained concern.
+/// relative (mouse-like) mode.
 ///
 /// `InputInjector` holds this as a `var` field and calls its mutating methods
-/// inline on the hot path, exactly as it called its own private methods
-/// before the extraction. All reads and writes happen on HIDThread.
+/// inline on the hot path. All reads and writes happen on HIDThread.
 struct DisplayMapper {
 
     /// Insets an active-area crop rect (in raw device units) so its visual

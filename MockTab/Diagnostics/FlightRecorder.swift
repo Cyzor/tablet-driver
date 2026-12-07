@@ -942,7 +942,7 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
 
     #if DEBUG
     /// Debug builds save the recording on `notifyutil -p com.mocktab.debug.save-recent`,
-    /// to ~/Library/Logs/MockTab/. For the replay rig.
+    /// to ~/Library/Logs/MockTab/, so a replay can reuse it.
     private var saveToken: Int32 = 0
     private func listenForDebugSave() {
         notify_register_dispatch("com.mocktab.debug.save-recent", &saveToken, .global(qos: .utility)) { _ in
