@@ -588,7 +588,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab das Steuern aller Apps erlauben …"
+            "value" : "MockTab das Steuern aller Apps erlauben…"
           }
         },
         "es" : {
@@ -658,7 +658,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab das Steuern des Zeigers erlauben …"
+            "value" : "MockTab das Steuern des Zeigers erlauben…"
           }
         },
         "es" : {
@@ -728,7 +728,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab das Lesen des Grafiktabletts erlauben …"
+            "value" : "MockTab das Lesen des Grafiktabletts erlauben…"
           }
         },
         "es" : {
@@ -763,7 +763,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlauben …"
+            "value" : "Erlauben…"
           }
         },
         "es" : {
@@ -909,7 +909,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa MockTab en «Monitorización de los dispositivos de entrada» y elige «Salir y volver a abrir»."
+            "value" : "Activa MockTab en «Monitorización de entrada» y elige «Salir y volver a abrir»."
           }
         },
         "fr" : {
@@ -1567,19 +1567,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Umgehen von Schutzfunktionen für System und Apps"
+            "value" : "Schutzfunktionen umgehen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anulación de las protecciones del sistema y las apps"
+            "value" : "Anulación de protecciones"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ignorer les protections du système et des apps"
+            "value" : "Ignorer les protections"
           }
         },
         "it" : {
