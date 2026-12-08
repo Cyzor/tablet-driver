@@ -8779,37 +8779,37 @@
         }
       }
     },
-    "Couldn't open this device (%@) — another tablet driver may already be using it." : {
+    "Couldn't open this device (%@). Another driver may be using it." : {
       "comment" : "Shown when IOHIDDeviceOpen fails, with the IOReturn code substituted",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Gerät (%@) ließ sich nicht öffnen – vermutlich nutzt es bereits ein anderer Grafiktablett-Treiber."
+            "value" : "Gerät (%@) ließ sich nicht öffnen. Evtl. nutzt es ein anderer Treiber."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo abrir este dispositivo (%@): puede que ya lo esté usando otro controlador de tableta."
+            "value" : "No se pudo abrir el dispositivo (%@). Puede que lo use otro controlador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’ouvrir cet appareil (%@) — un autre pilote de tablette l’utilise peut-être déjà."
+            "value" : "Impossible d’ouvrir l’appareil (%@). Un autre pilote l’utilise peut-être."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile aprire questo dispositivo (%@) — forse un altro driver per tavolette lo sta già usando."
+            "value" : "Impossibile aprire il dispositivo (%@). Forse lo usa un altro driver."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデバイス（%@）を開けませんでした。他のタブレットドライバが使用中の可能性があります。"
+            "value" : "デバイス（%@）を開けませんでした。他のドライバが使用中の可能性があります。"
           }
         }
       }

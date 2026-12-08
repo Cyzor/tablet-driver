@@ -1305,12 +1305,19 @@ extension TabletManager: TabletSessionDelegate {
         else { return }
         let ret: IOReturn
         switch failure {
-        case .permissionDenied: ret = kIOReturnNotPermitted
+        case .permissionDenied:
+            // Without Input Monitoring, macOS keeps a pen that presents as a
+            // mouse closed; the permission banner already says what to do.
+            if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) != kIOHIDAccessTypeGranted {
+                refreshPermissionState()
+                return
+            }
+            ret = kIOReturnNotPermitted
         case .openFailed(let code): ret = code
         }
         let hex = String(format: "0x%08x", ret)
         context.connectionErrorMessage = String(
-            localized: "Couldn't open this device (\(hex)) — another tablet driver may already be using it.",
+            localized: "Couldn't open this device (\(hex)). Another driver may be using it.",
             comment: "Shown when IOHIDDeviceOpen fails, with the IOReturn code substituted")
     }
 
