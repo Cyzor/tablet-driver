@@ -71,9 +71,15 @@ final class UpdateController: ObservableObject {
     private static let pendingKey = "_updateInstallPending"
     /// The system's locale in the app's language, so dates match the
     /// surrounding text and keep the user's clock and region formats.
+    /// Custom date formats from System Settings apply only to the system's
+    /// own locale, so that one serves whenever the languages agree.
     static var textLocale: Locale {
+        let app = Bundle.main.preferredLocalizations.first ?? "en"
+        if Locale.current.language.languageCode == Locale.Language(identifier: app).languageCode {
+            return .autoupdatingCurrent
+        }
         var components = Locale.Components(locale: .current)
-        var language = Locale.Language.Components(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        var language = Locale.Language.Components(identifier: app)
         language.region = Locale.current.region
         components.languageComponents = language
         return Locale(components: components)
