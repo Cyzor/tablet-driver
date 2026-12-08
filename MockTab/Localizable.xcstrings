@@ -547,6 +547,181 @@
         }
       }
     },
+    "Chosen apps only" : {
+      "comment" : "Permission status value: System & App Protection Override limits MockTab to chosen apps, which can't carry pen input",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur ausgewählte Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo apps seleccionadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps choisies uniquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo app scelte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したアプリのみ"
+          }
+        }
+      }
+    },
+    "chosen apps only" : {
+      "comment" : "Permission status: limited to chosen apps",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nur ausgewählte Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "solo apps seleccionadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apps choisies uniquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "solo app scelte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したアプリのみ"
+          }
+        }
+      }
+    },
+    "MockTab Needs Your Permission in System Settings" : {
+      "comment" : "Status menu item while Accessibility or Input Monitoring is missing; opens the Info tab",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab benötigt eine Berechtigung in den Systemeinstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab necesita permiso en Ajustes del Sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab a besoin de votre autorisation dans Réglages Système"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab ha bisogno del tuo permesso in Impostazioni di Sistema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabには、システム設定での許可が必要です"
+          }
+        }
+      }
+    },
+    "MockTab needs your permission in System Settings." : {
+      "comment" : "Status bar warning while Accessibility or Input Monitoring is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab benötigt eine Berechtigung in den Systemeinstellungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab necesita permiso en Ajustes del Sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab a besoin de votre autorisation dans Réglages Système."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab ha bisogno del tuo permesso in Impostazioni di Sistema."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabには、システム設定での許可が必要です。"
+          }
+        }
+      }
+    },
+    "MockTab, needs permission" : {
+      "comment" : "VoiceOver label for the menu bar icon while a permission is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab, Berechtigung erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab, necesita permiso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab, autorisation requise"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab, permesso necessario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab、許可が必要"
+          }
+        }
+      }
+    },
     "New to this Mac; settings apply when it connects" : {
       "comment" : "Import sheet row: the tablet isn't on this Mac yet; its settings are saved and take effect when it's first connected",
       "localizations" : {
@@ -892,6 +1067,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プロファイルを複製"
+          }
+        }
+      }
+    },
+    "Show Info" : {
+      "comment" : "Status bar button: open the Info pane, where permissions are granted",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar información"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les infos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra Info"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "情報を表示"
+          }
+        }
+      }
+    },
+    "Start Over" : {
+      "comment" : "Button on the Accessibility row when MockTab may control only chosen apps: removes that grant and opens System Settings to grant it again",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu beginnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommencer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricomincia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やり直す"
+          }
+        }
+      }
+    },
+    "The Info pane lists each permission with a button that opens its place in System Settings." : {
+      "comment" : "Tooltip for the status bar button that opens the Info pane",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich „Info“ führt jede Berechtigung mit einer Schaltfläche auf, die ihre Stelle in den Systemeinstellungen öffnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El panel Información muestra cada permiso con un botón que abre su sección en Ajustes del Sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le volet Infos présente chaque autorisation avec un bouton qui ouvre son emplacement dans Réglages Système."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il pannello Info elenca ogni permesso con un pulsante che apre la relativa sezione in Impostazioni di Sistema."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「情報」パネルには、各権限と、システム設定の該当箇所を開くボタンが表示されます。"
+          }
+        }
+      }
+    },
+    "The pen needs every app. Removes MockTab's chosen apps and opens System Settings, where you click +, choose MockTab, and then choose Override System Protections." : {
+      "comment" : "Tooltip on Start Over when MockTab may control only chosen apps",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Stift braucht alle Apps. Entfernt die für MockTab ausgewählten Apps und öffnet die Systemeinstellungen. Dort auf + klicken, MockTab auswählen und dann „Schutzfunktionen des Systems umgehen“ wählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El lápiz necesita todas las apps. Elimina las apps seleccionadas para MockTab y abre Ajustes del Sistema, donde haces clic en +, eliges MockTab y luego «Anular protecciones del sistema»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le stylet a besoin de toutes les apps. Retire les apps choisies pour MockTab et ouvre Réglages Système, où vous cliquez sur +, choisissez MockTab, puis « Ignorer les protections système »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La penna ha bisogno di tutte le app. Rimuove le app scelte per MockTab e apre Impostazioni di Sistema, dove fai clic su +, scegli MockTab e poi «Ignora protezioni di sistema»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペンはすべてのアプリで使える必要があります。MockTab用に選択したアプリを取り除いてシステム設定を開きます。そこで＋をクリックし、MockTabを選んでから「システム保護を上書き」を選んでください。"
           }
         }
       }

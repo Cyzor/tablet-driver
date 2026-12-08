@@ -36,8 +36,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 self?.refreshIcon()
             }
             .store(in: &contextCancellables)
+        TabletManager.shared.$permissionMissing
+            .removeDuplicates()
+            .sink { [weak self] missing in
+                self?.permissionMissing = missing
+                self?.refreshIcon()
+            }
+            .store(in: &contextCancellables)
     }
 
+    private var permissionMissing = false
     private var batteryLow: Int?
     private var updateOffer: UpdateController.Offer?
 
@@ -64,10 +72,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         refreshIcon()
     }
 
-    /// A low battery outranks an update.
+    /// A missing permission outranks a low battery, which outranks an update.
     private func refreshIcon() {
         guard let button = statusItem.button else { return }
-        if let batteryLow {
+        if permissionMissing {
+            let image = NSImage(named: "MenuBarIconUpdate")
+            image?.isTemplate = true
+            image?.accessibilityDescription = String(
+                localized: "MockTab, needs permission",
+                comment: "VoiceOver label for the menu bar icon while a permission is missing")
+            button.image = image
+        } else if let batteryLow {
             button.image = NSImage(systemSymbolName: BatteryIndicator.symbolName(pct: batteryLow, charging: false),
                                    accessibilityDescription: nil)
         } else {
@@ -111,6 +126,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let pwc = SettingsWindowManager.shared
         let settings = pwc.settings
 
+        if permissionMissing {
+            addItem(to: menu,
+                    title: String(
+                        localized: "MockTab Needs Your Permission in System Settings",
+                        comment: "Status menu item while Accessibility or Input Monitoring is missing; opens the Info tab"),
+                    action: #selector(showPermissions))
+            menu.addItem(.separator())
+        }
         if let offer = updateOffer {
             let ready = UpdateController.shared.phase == .ready(offer)
             addItem(to: menu,
@@ -217,6 +240,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func showPermissions() {
+        SettingsWindowManager.shared.showPermissions()
+    }
 
     @objc private func showUpdate() {
         SettingsWindowManager.shared.show()

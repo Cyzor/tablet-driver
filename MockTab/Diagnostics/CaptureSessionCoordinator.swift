@@ -403,7 +403,7 @@ final class CaptureSessionCoordinator: ObservableObject {
             let architecture = "x86_64"
         #endif
         return CaptureAppEnvironment(
-            accessibilityGranted: AXIsProcessTrusted(),
+            accessibilityGranted: TabletManager.accessibilityInEffect,
             inputMonitoringGranted:
                 IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
             installLocation: location,

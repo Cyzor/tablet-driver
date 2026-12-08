@@ -14,9 +14,12 @@ enum DockIcon {
     /// update. Neither asks for permission.
     static var batteryLow = false { didSet { refreshBadge() } }
     static var updateWaiting = false { didSet { refreshBadge() } }
+    static var permissionMissing = false {
+        didSet { if permissionMissing != oldValue { refreshBadge() } }
+    }
 
     private static func refreshBadge() {
-        NSApp.dockTile.badgeLabel = batteryLow ? "!" : updateWaiting ? "↓" : nil
+        NSApp.dockTile.badgeLabel = permissionMissing || batteryLow ? "!" : updateWaiting ? "↓" : nil
         UIStateLog.note("dockBadge", NSApp.dockTile.badgeLabel ?? "nil")
     }
 

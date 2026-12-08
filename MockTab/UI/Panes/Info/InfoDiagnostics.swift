@@ -315,7 +315,7 @@ extension InfoView {
         lines += [""]
         lines += [String(localized: "HID Manager    : \(tabletManager.hidManagerOpen ? String(localized: "open", comment: "HID Manager status") : String(localized: "some interfaces refused", comment: "HID Manager status: macOS refused at least one interface"))", comment: "Diagnostic: HID Manager status")]
         lines += [String(localized: "Input Monitor  : \(inputMonitoringGranted ? String(localized: "granted", comment: "Permission status") : String(localized: "not granted", comment: "Permission status"))", comment: "Diagnostic: Input Monitoring permission")]
-        lines += [String(localized: "Accessibility  : \(accessibilityGranted ? String(localized: "granted", comment: "Permission status") : String(localized: "not granted", comment: "Permission status"))", comment: "Diagnostic: Accessibility permission")]
+        lines += [String(localized: "Accessibility  : \(accessibilityGranted ? String(localized: "granted", comment: "Permission status") : accessibilityLimited ? String(localized: "chosen apps only", comment: "Permission status: limited to chosen apps") : String(localized: "not granted", comment: "Permission status"))", comment: "Diagnostic: Accessibility permission")]
         lines += [String(localized: "Profile        : \(profileLabel)", comment: "Diagnostic: active profile name")]
 
         lines += [""]

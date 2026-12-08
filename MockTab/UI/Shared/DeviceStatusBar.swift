@@ -160,6 +160,10 @@ struct DeviceStatusBar: View {
                 connectionErrorBar(message)
                 Divider()
             }
+            if tabletManager.permissionMissing {
+                permissionBar
+                Divider()
+            }
             HStack(spacing: 0) {
                 statusItem(symbol: "rectangle",              text: tabletName, isName: true)
                 Divider().frame(height: 12)
@@ -209,6 +213,31 @@ struct DeviceStatusBar: View {
                 .appFont(.settingsLabel)
                 .foregroundStyle(.primary)
             Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+    }
+
+    /// A missing permission, on every pane: the tablet can look alive in
+    /// the Info gauges while MockTab can't act on it.
+    private var permissionBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text(String(
+                localized: "MockTab needs your permission in System Settings.",
+                comment: "Status bar warning while Accessibility or Input Monitoring is missing"))
+                .appFont(.settingsLabel)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Button(String(localized: "Show Info", comment: "Status bar button: open the Info pane, where permissions are granted")) {
+                SettingsWindowManager.shared.showPermissions()
+            }
+            .controlSize(.small)
+            .help(String(
+                localized: "The Info pane lists each permission with a button that opens its place in System Settings.",
+                comment: "Tooltip for the status bar button that opens the Info pane"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)

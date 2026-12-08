@@ -202,17 +202,25 @@ extension InfoView {
                 String(localized: "Accessibility", comment: "Row label in Info tab status table — Accessibility permission"),
                 value: accessibilityGranted
                     ? String(localized: "Granted", comment: "Permission status value")
-                    : String(localized: "Not granted", comment: "Permission status value"),
+                    : accessibilityLimited
+                        ? String(localized: "Chosen apps only", comment: "Permission status value: System & App Protection Override limits MockTab to chosen apps, which can't carry pen input")
+                        : String(localized: "Not granted", comment: "Permission status value"),
                 ok: accessibilityGranted,
                 action: accessibilityGranted
                     ? { openSettingsPane(Self.accessibilityAnchor) }
-                    : { requestAccessibility() },
+                    : accessibilityLimited
+                        ? { startAccessibilityOver() }
+                        : { requestAccessibility() },
                 actionLabel: accessibilityGranted
                     ? String(localized: "Open System Settings", comment: "Button on a granted permission row, opens the matching Privacy & Security pane")
-                    : String(localized: "Grant…", comment: "Button that requests a system permission from the Info tab"),
+                    : accessibilityLimited
+                        ? String(localized: "Start Over", comment: "Button on the Accessibility row when MockTab may control only chosen apps: removes that grant and opens System Settings to grant it again")
+                        : String(localized: "Grant…", comment: "Button that requests a system permission from the Info tab"),
                 actionHelp: accessibilityGranted
                     ? String(localized: "Review or turn off MockTab's permission to move the pointer and press keys.", comment: "Tooltip on Open System Settings button for a granted permission")
-                    : String(localized: "Allow MockTab to move the pointer and press keys. Without this, the pen is read but moves nothing.", comment: "Tooltip on Grant button for Accessibility permission")
+                    : accessibilityLimited
+                        ? String(localized: "The pen needs every app. Removes MockTab's chosen apps and opens System Settings, where you click +, choose MockTab, and then choose Override System Protections.", comment: "Tooltip on Start Over when MockTab may control only chosen apps")
+                        : String(localized: "Allow MockTab to move the pointer and press keys. Without this, the pen is read but moves nothing.", comment: "Tooltip on Grant button for Accessibility permission")
             )
 
             row(

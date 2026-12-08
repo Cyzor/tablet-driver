@@ -1114,6 +1114,96 @@ final class TabletManager: ObservableObject {
     /// needs to open System Settings itself.
     private(set) var accessibilityPromptShown = false
 
+    /// Whether MockTab can post input everywhere. `AXIsProcessTrusted` alone
+    /// also reads true when System & App Protection Override limits MockTab
+    /// to chosen apps (macOS 27.3), where posting the pen's input fails;
+    /// only the full grant allows posting. This process's posting answer
+    /// keeps its launch value, so after a grant during the run a fresh
+    /// process answers instead (`checkPostingInFreshProcess`). Earlier
+    /// versions keep reading `AXIsProcessTrusted` alone, as before.
+    nonisolated static var accessibilityInEffect: Bool {
+        guard AXIsProcessTrusted() else { return false }
+        guard limitsToChosenApps else { return true }
+        return CGPreflightPostEventAccess() || freshPostingAnswer.withLock { $0 == true }
+    }
+
+    /// macOS 27.3 and later, where System & App Protection Override can
+    /// limit MockTab to chosen apps.
+    private nonisolated static let limitsToChosenApps: Bool = {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return (v.majorVersion, v.minorVersion) >= (27, 3)
+    }()
+
+    /// Trusted, but only for the apps chosen in System Settings.
+    nonisolated static var accessibilityLimitedToChosenApps: Bool {
+        AXIsProcessTrusted() && !accessibilityInEffect
+    }
+
+    /// Makes a copy of this app answer only the posting question and exit;
+    /// see `AppDelegate.main`.
+    nonisolated static let postCheckArgument = "--check-post-event-access"
+    private nonisolated static let freshPostingAnswer = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    private var freshCheckAt: Date?
+
+    /// Asks a new process of this app, at most every 10 s, and rereads the
+    /// permissions when its answer changes.
+    private func checkPostingInFreshProcess() {
+        if let at = freshCheckAt, Date().timeIntervalSince(at) < 10 { return }
+        freshCheckAt = Date()
+        guard let url = Bundle.main.executableURL else { return }
+        let process = Process()
+        process.executableURL = url
+        process.arguments = [Self.postCheckArgument]
+        process.terminationHandler = { done in
+            let allowed = done.terminationReason == .exit && done.terminationStatus == 0
+            let changed = Self.freshPostingAnswer.withLock { old in
+                defer { old = allowed }
+                return old != allowed
+            }
+            guard changed else { return }
+            Task { @MainActor in TabletManager.shared.refreshPermissionState() }
+        }
+        do { try process.run() } catch {
+            logger.error("Posting check couldn't start: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Whether Accessibility or Input Monitoring is missing, for the status
+    /// bar warning and the Dock badge, which show on every pane and with no
+    /// window open.
+    @Published private(set) var permissionMissing = false
+    /// Changes whenever the Accessibility reading does, so the Info pane
+    /// rereads it without waiting for its own triggers.
+    @Published private(set) var accessibilityReading = 0
+    private var lastAccessibility: (inEffect: Bool, limited: Bool)?
+    private var permissionTimer: Timer?
+
+    /// Reads both permissions. While one is missing, rereads them every few
+    /// seconds: Accessibility applies to the running app, so the warning
+    /// clears soon after the grant even if MockTab isn't in front.
+    func refreshPermissionState() {
+        let missing = !Self.accessibilityInEffect
+            || IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) != kIOHIDAccessTypeGranted
+        if Self.limitsToChosenApps, AXIsProcessTrusted(), !CGPreflightPostEventAccess() {
+            checkPostingInFreshProcess()
+        }
+        let reading = (inEffect: Self.accessibilityInEffect, limited: Self.accessibilityLimitedToChosenApps)
+        if lastAccessibility.map({ $0 != reading }) ?? true {
+            lastAccessibility = reading
+            accessibilityReading &+= 1
+        }
+        if missing != permissionMissing { permissionMissing = missing }
+        DockIcon.permissionMissing = missing
+        if missing, permissionTimer == nil {
+            permissionTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
+                MainActor.assumeIsolated { TabletManager.shared.refreshPermissionState() }
+            }
+        } else if !missing {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        }
+    }
+
     /// Show the Accessibility alert if it hasn't been shown yet this launch.
     /// Returns whether the user saw it — false means the caller is on its own
     /// for getting the user to the setting.

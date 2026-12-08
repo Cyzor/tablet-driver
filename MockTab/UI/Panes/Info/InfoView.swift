@@ -21,6 +21,8 @@ struct InfoView: View {
     // Permissions start false; `refresh()` in `onAppear` sets them before the
     // first frame. Calling the checks here repeated them on every rebuild.
     @State var accessibilityGranted = false
+    /// Trusted for chosen apps only, which can't carry the pen's input.
+    @State var accessibilityLimited = false
     /// Gates reading interfaces that present as a mouse or keyboard; denial
     /// also surfaces as "HID Manager: some interfaces refused" in the
     /// diagnostics, but this row names the cause and carries the fix.
@@ -120,6 +122,10 @@ struct InfoView: View {
                 Text(String(localized: "Diagnostics", comment: "Section header: device diagnostics and data collection"))
                     .appFont(.headline)
             }
+        }
+        .onChange(of: tabletManager.accessibilityReading) { _ in
+            accessibilityGranted = TabletManager.accessibilityInEffect
+            accessibilityLimited = TabletManager.accessibilityLimitedToChosenApps
         }
         .onAppear {
             refresh()
@@ -247,12 +253,14 @@ struct InfoView: View {
     /// failed open, so without this the row would read Granted while the
     /// tablet stayed dead.
     private func refreshPermissions() {
-        accessibilityGranted = AXIsProcessTrusted()
+        accessibilityGranted = TabletManager.accessibilityInEffect
+        accessibilityLimited = TabletManager.accessibilityLimitedToChosenApps
         inputMonitoringGranted =
             IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
         if inputMonitoringGranted {
             tabletManager.reopenIfClosed()
         }
+        tabletManager.refreshPermissionState()
     }
 
     /// Single choke point for updating `diagnosticSnapshot`, so every
@@ -281,6 +289,28 @@ struct InfoView: View {
     func requestAccessibility() {
         if tabletManager.promptForAccessibilityIfNeeded() { return }
         openSettingsPane(Self.accessibilityAnchor)
+    }
+
+    /// Undoes a grant limited to chosen apps, which System Settings won't
+    /// let the user remove (its − stays dimmed), then asks again so MockTab
+    /// is listed under Recently Requested, and opens the page.
+    func startAccessibilityOver() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        Task.detached {
+            for service in ["AccessibilityPerTarget", "Accessibility"] {
+                let reset = Process()
+                reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+                reset.arguments = ["reset", service, id]
+                try? reset.run()
+                reset.waitUntilExit()
+            }
+            await MainActor.run {
+                // The value of `kAXTrustedCheckOptionPrompt`.
+                AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as NSDictionary)
+                refreshPermissions()
+                openSettingsPane(Self.accessibilityAnchor)
+            }
+        }
     }
 
     /// Ask for Input Monitoring, then open System Settings if it isn't

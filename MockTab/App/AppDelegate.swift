@@ -12,6 +12,10 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     static func main() {
+        // Asked by a running copy, whose own answer can lag a grant.
+        if CommandLine.arguments.dropFirst().first == TabletManager.postCheckArgument {
+            exit(CGPreflightPostEventAccess() ? 0 : 1)
+        }
         if handedOffToRunningCopy() { return }
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -118,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppMenuController.shared.setup(settings: settings)
         UIStateLog.watch(TabletManager.shared)
         TabletManager.shared.start()
+        TabletManager.shared.refreshPermissionState()
         AppWatcher.shared.start()
         UpdateController.shared.start()
         // After the driver starts, so the pen works while windows build.
@@ -155,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted {
             TabletManager.shared.reopenIfClosed()
         }
+        TabletManager.shared.refreshPermissionState()
     }
 
     @objc
