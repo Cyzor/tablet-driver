@@ -547,6 +547,251 @@
         }
       }
     },
+    "Allow MockTab to control all apps, not just chosen ones." : {
+      "comment" : "Status bar notice while System & App Protection Override limits MockTab to chosen apps",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube MockTab, alle Apps zu steuern, nicht nur ausgewählte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que MockTab controle todas las apps, no solo las seleccionadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez MockTab à contrôler toutes les apps, pas seulement celles choisies."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di controllare tutte le app, non solo quelle scelte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したアプリだけでなく、すべてのアプリの操作をMockTabに許可してください。"
+          }
+        }
+      }
+    },
+    "Allow MockTab to Control All Apps…" : {
+      "comment" : "Status menu item while System & App Protection Override limits MockTab to chosen apps",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab das Steuern aller Apps erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir que MockTab controle todas las apps…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser MockTab à contrôler toutes les apps…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di controllare tutte le app…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabにすべてのアプリの操作を許可…"
+          }
+        }
+      }
+    },
+    "Allow MockTab to control the pointer." : {
+      "comment" : "Status bar notice while Accessibility or System & App Protection Override is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube MockTab, den Zeiger zu steuern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que MockTab controle el puntero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez MockTab à contrôler le pointeur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di controllare il puntatore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabにポインタの操作を許可してください。"
+          }
+        }
+      }
+    },
+    "Allow MockTab to Control the Pointer…" : {
+      "comment" : "Status menu item while Accessibility or System & App Protection Override is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab das Steuern des Zeigers erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir que MockTab controle el puntero…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser MockTab à contrôler le pointeur…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di controllare il puntatore…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabにポインタの操作を許可…"
+          }
+        }
+      }
+    },
+    "Allow MockTab to read your tablet." : {
+      "comment" : "Status bar notice while Input Monitoring is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube MockTab, dein Grafiktablett zu lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que MockTab lea tu tableta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez MockTab à lire votre tablette."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di leggere la tavoletta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabにタブレットの読み取りを許可してください。"
+          }
+        }
+      }
+    },
+    "Allow MockTab to Read Your Tablet…" : {
+      "comment" : "Status menu item while Input Monitoring is missing",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab das Lesen des Grafiktabletts erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir que MockTab lea la tableta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser MockTab à lire la tablette…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti a MockTab di leggere la tavoletta…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabにタブレットの読み取りを許可…"
+          }
+        }
+      }
+    },
+    "Allow…" : {
+      "comment" : "Button that asks for a system permission and opens its page in System Settings",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可…"
+          }
+        }
+      }
+    },
     "Chosen apps only" : {
       "comment" : "Permission status value: System & App Protection Override limits MockTab to chosen apps, which can't carry pen input",
       "localizations" : {
@@ -617,72 +862,107 @@
         }
       }
     },
-    "MockTab Needs Your Permission in System Settings" : {
-      "comment" : "Status menu item while Accessibility or Input Monitoring is missing; opens the Info tab",
+    "Click +, add MockTab, choose Override System Protections, then enable each request." : {
+      "comment" : "Permission banner line and tooltip on Allow for System & App Protection Override on macOS 27.3; Override System Protections is a button of the sheet System Settings shows; each request is a switch System Settings then lists",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab benötigt eine Berechtigung in den Systemeinstellungen"
+            "value" : "Klicke auf +, füge MockTab hinzu, wähle „Schutzfunktionen des Systems umgehen“ und aktiviere dann jede Anfrage."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab necesita permiso en Ajustes del Sistema"
+            "value" : "Haz clic en +, añade MockTab, elige «Anular protecciones del sistema» y activa cada solicitud."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab a besoin de votre autorisation dans Réglages Système"
+            "value" : "Cliquez sur +, ajoutez MockTab, choisissez « Ignorer les protections système », puis activez chaque demande."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab ha bisogno del tuo permesso in Impostazioni di Sistema"
+            "value" : "Fai clic su +, aggiungi MockTab, scegli «Ignora protezioni di sistema», poi attiva ogni richiesta."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTabには、システム設定での許可が必要です"
+            "value" : "＋をクリックしてMockTabを追加し、「システム保護を上書き」を選んでから、各リクエストを有効にしてください。"
           }
         }
       }
     },
-    "MockTab needs your permission in System Settings." : {
-      "comment" : "Status bar warning while Accessibility or Input Monitoring is missing",
+    "Enable MockTab within Input Monitoring, then choose Quit & Reopen." : {
+      "comment" : "Permission banner line and tooltip on Allow for Input Monitoring on macOS 27.3, where MockTab is listed with its switch off",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab benötigt eine Berechtigung in den Systemeinstellungen."
+            "value" : "Aktiviere MockTab unter „Eingabeüberwachung“ und wähle dann „Beenden & erneut öffnen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab necesita permiso en Ajustes del Sistema."
+            "value" : "Activa MockTab en «Monitorización de los dispositivos de entrada» y elige «Salir y volver a abrir»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab a besoin de votre autorisation dans Réglages Système."
+            "value" : "Activez MockTab dans « Surveillance de l’entrée », puis choisissez « Quitter et rouvrir »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab ha bisogno del tuo permesso in Impostazioni di Sistema."
+            "value" : "Attiva MockTab in «Monitoraggio input», poi scegli «Esci e riapri»."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTabには、システム設定での許可が必要です。"
+            "value" : "「入力監視」でMockTabを有効にしてから、「終了して再度開く」を選んでください。"
+          }
+        }
+      }
+    },
+    "Input Monitoring takes effect once MockTab opens again." : {
+      "comment" : "Permission banner line and tooltip on Reopen for Input Monitoring",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Eingabeüberwachung wirkt, sobald MockTab erneut geöffnet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La monitorización de entrada se aplica al volver a abrir MockTab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La surveillance de l’entrée s’applique dès que MockTab est rouvert."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il monitoraggio input si applica alla riapertura di MockTab."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力監視はMockTabを開き直すと有効になります。"
           }
         }
       }
@@ -1071,43 +1351,148 @@
         }
       }
     },
-    "Show Info" : {
-      "comment" : "Status bar button: open the Info pane, where permissions are granted",
+    "Reopen" : {
+      "comment" : "Button that quits MockTab and opens it again, so a granted permission applies",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Info zeigen"
+            "value" : "Erneut öffnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar información"
+            "value" : "Volver a abrir"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher les infos"
+            "value" : "Rouvrir"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra Info"
+            "value" : "Riapri"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "情報を表示"
+            "value" : "開き直す"
+          }
+        }
+      }
+    },
+    "Reopen MockTab to Finish Setup" : {
+      "comment" : "Status menu item: Input Monitoring is granted but applies only after a relaunch",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab erneut öffnen, um die Einrichtung abzuschließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a abrir MockTab para terminar la configuración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouvrir MockTab pour terminer la configuration"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riapri MockTab per completare la configurazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTabを開き直して設定を完了"
+          }
+        }
+      }
+    },
+    "Reopen MockTab to finish setup." : {
+      "comment" : "Status bar notice: Input Monitoring is granted but applies only after a relaunch",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne MockTab erneut, um die Einrichtung abzuschließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a abrir MockTab para terminar la configuración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouvrez MockTab pour terminer la configuration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riapri MockTab per completare la configurazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を完了するにはMockTabを開き直してください。"
+          }
+        }
+      }
+    },
+    "Reopen to finish" : {
+      "comment" : "Permission status value: granted in System Settings, applies once MockTab opens again",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Abschließen erneut öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a abrir para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouvrir pour terminer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riapri per completare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開き直して完了"
           }
         }
       }
     },
     "Start Over" : {
-      "comment" : "Button on the Accessibility row when MockTab may control only chosen apps: removes that grant and opens System Settings to grant it again",
+      "comment" : "Button when MockTab may control only chosen apps: removes that grant and opens System Settings to grant it again",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1141,72 +1526,72 @@
         }
       }
     },
-    "The Info pane lists each permission with a button that opens its place in System Settings." : {
-      "comment" : "Tooltip for the status bar button that opens the Info pane",
+    "Start over, then add MockTab again with Override System Protections and enable each request." : {
+      "comment" : "Permission banner line and tooltip on Start Over when MockTab may control only chosen apps",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Bereich „Info“ führt jede Berechtigung mit einer Schaltfläche auf, die ihre Stelle in den Systemeinstellungen öffnet."
+            "value" : "Beginne neu, füge MockTab mit „Schutzfunktionen des Systems umgehen“ wieder hinzu und aktiviere jede Anfrage."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El panel Información muestra cada permiso con un botón que abre su sección en Ajustes del Sistema."
+            "value" : "Empieza de nuevo, vuelve a añadir MockTab con «Anular protecciones del sistema» y activa cada solicitud."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le volet Infos présente chaque autorisation avec un bouton qui ouvre son emplacement dans Réglages Système."
+            "value" : "Recommencez, rajoutez MockTab avec « Ignorer les protections système » et activez chaque demande."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il pannello Info elenca ogni permesso con un pulsante che apre la relativa sezione in Impostazioni di Sistema."
+            "value" : "Ricomincia, aggiungi di nuovo MockTab con «Ignora protezioni di sistema» e attiva ogni richiesta."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「情報」パネルには、各権限と、システム設定の該当箇所を開くボタンが表示されます。"
+            "value" : "やり直してから「システム保護を上書き」でMockTabを再度追加し、各リクエストを有効にしてください。"
           }
         }
       }
     },
-    "The pen needs every app. Removes MockTab's chosen apps and opens System Settings, where you click +, choose MockTab, and then choose Override System Protections." : {
-      "comment" : "Tooltip on Start Over when MockTab may control only chosen apps",
+    "System & App Protection Override" : {
+      "comment" : "Row label in Info tab status table on macOS 27.3 and later — the Privacy & Security page that replaces Accessibility for MockTab",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Stift braucht alle Apps. Entfernt die für MockTab ausgewählten Apps und öffnet die Systemeinstellungen. Dort auf + klicken, MockTab auswählen und dann „Schutzfunktionen des Systems umgehen“ wählen."
+            "value" : "Umgehen von Schutzfunktionen für System und Apps"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El lápiz necesita todas las apps. Elimina las apps seleccionadas para MockTab y abre Ajustes del Sistema, donde haces clic en +, eliges MockTab y luego «Anular protecciones del sistema»."
+            "value" : "Anulación de las protecciones del sistema y las apps"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le stylet a besoin de toutes les apps. Retire les apps choisies pour MockTab et ouvre Réglages Système, où vous cliquez sur +, choisissez MockTab, puis « Ignorer les protections système »."
+            "value" : "Ignorer les protections du système et des apps"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La penna ha bisogno di tutte le app. Rimuove le app scelte per MockTab e apre Impostazioni di Sistema, dove fai clic su +, scegli MockTab e poi «Ignora protezioni di sistema»."
+            "value" : "Ignora protezioni di sistema e app"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ペンはすべてのアプリで使える必要があります。MockTab用に選択したアプリを取り除いてシステム設定を開きます。そこで＋をクリックし、MockTabを選んでから「システム保護を上書き」を選んでください。"
+            "value" : "システムとアプリの保護の上書き"
           }
         }
       }
@@ -14038,47 +14423,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「ボタン」パネルでディスプレイ切り替えをトリガーするボタンを割り当てます。"
-          }
-        }
-      }
-    },
-    "Grant…" : {
-      "comment" : "Button that requests a system permission from the Info tab",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlauben…"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grant…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conceder…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autoriser…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consenti…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "許可…"
           }
         }
       }

@@ -12,9 +12,10 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     static func main() {
-        // Asked by a running copy, whose own answer can lag a grant.
-        if CommandLine.arguments.dropFirst().first == TabletManager.postCheckArgument {
-            exit(CGPreflightPostEventAccess() ? 0 : 1)
+        // Asked by a running copy, whose own answers can lag a grant.
+        if CommandLine.arguments.dropFirst().first == TabletManager.permissionCheckArgument {
+            let reading = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+            exit((CGPreflightPostEventAccess() ? 1 : 0) | (reading ? 2 : 0))
         }
         if handedOffToRunningCopy() { return }
         let app = NSApplication.shared

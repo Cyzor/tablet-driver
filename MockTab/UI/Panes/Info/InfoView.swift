@@ -123,7 +123,7 @@ struct InfoView: View {
                     .appFont(.headline)
             }
         }
-        .onChange(of: tabletManager.accessibilityReading) { _ in
+        .onChange(of: tabletManager.permissionNeeds) { _ in
             accessibilityGranted = TabletManager.accessibilityInEffect
             accessibilityLimited = TabletManager.accessibilityLimitedToChosenApps
         }
@@ -280,62 +280,6 @@ struct InfoView: View {
         await HIDThread.shared.value { [injector = tabletManager.activeContext?.injector] in
             PenThreadReadings(injector: injector, probe: .shared)
         }
-    }
-
-    /// Ask for Accessibility: the system alert when it can still appear,
-    /// System Settings when it can't (the alert only shows on an app's
-    /// first ask, silent forever after — its own button already covers the
-    /// Settings route, so calling both would stack redundant windows).
-    func requestAccessibility() {
-        if tabletManager.promptForAccessibilityIfNeeded() { return }
-        openSettingsPane(Self.accessibilityAnchor)
-    }
-
-    /// Undoes a grant limited to chosen apps, which System Settings won't
-    /// let the user remove (its − stays dimmed), then asks again so MockTab
-    /// is listed under Recently Requested, and opens the page.
-    func startAccessibilityOver() {
-        guard let id = Bundle.main.bundleIdentifier else { return }
-        Task.detached {
-            for service in ["AccessibilityPerTarget", "Accessibility"] {
-                let reset = Process()
-                reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
-                reset.arguments = ["reset", service, id]
-                try? reset.run()
-                reset.waitUntilExit()
-            }
-            await MainActor.run {
-                // The value of `kAXTrustedCheckOptionPrompt`.
-                AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as NSDictionary)
-                refreshPermissions()
-                openSettingsPane(Self.accessibilityAnchor)
-            }
-        }
-    }
-
-    /// Ask for Input Monitoring, then open System Settings if it isn't
-    /// granted: after a refusal, after an earlier denial, or on macOS 27.3,
-    /// which shows no alert but lists MockTab there with its switch off.
-    /// `IOHIDRequestAccess` returns only once answered, so its result holds.
-    func requestInputMonitoring() {
-        let granted = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
-        refreshPermissions()
-        if !granted {
-            openSettingsPane(Self.inputMonitoringAnchor)
-        }
-    }
-
-    // Privacy & Security pane anchors, checked against macOS 27.3's
-    // SecurityPrivacyExtension. There the Accessibility anchor opens System &
-    // App Protection Override, whose + button lists apps that asked recently.
-    static let inputMonitoringAnchor = "Privacy_ListenEvent"
-    static let accessibilityAnchor = "Privacy_Accessibility"
-
-    func openSettingsPane(_ anchor: String) {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
-        else { return }
-        NSWorkspace.shared.open(url)
     }
 
     // MARK: - Conflict detection

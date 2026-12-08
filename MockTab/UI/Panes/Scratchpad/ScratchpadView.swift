@@ -34,6 +34,10 @@ struct ScratchpadView: View {
     var body: some View {
         let _ = BodyCounter.note("Scratchpad")
         VStack(spacing: 0) {
+            if !tabletManager.permissionNeeds.isEmpty {
+                PermissionBanner(needs: tabletManager.permissionNeeds)
+                    .padding([.horizontal, .top])
+            }
             mainContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()

@@ -130,7 +130,14 @@ struct SettingsPane<Content: View>: View {
                 Divider()
             }
             ScrollViewReader { proxy in
-                Form { content() }
+                Form {
+                    if !tabletManager.permissionNeeds.isEmpty {
+                        Section {
+                            PermissionBanner(needs: tabletManager.permissionNeeds, fillsRow: true)
+                        }
+                    }
+                    content()
+                }
                     .formStyle(.grouped)
                     .scrollContentBackground(.hidden)
                     .environment(\.scrollPaneTo, ScrollPaneAction { id in
