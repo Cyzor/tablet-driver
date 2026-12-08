@@ -76,7 +76,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func refreshIcon() {
         guard let button = statusItem.button else { return }
         if !permissionNeeds.isEmpty {
-            let image = NSImage(named: "MenuBarIconUpdate")
+            let image = NSImage(named: "MenuBarIconWarning")
             image?.isTemplate = true
             image?.accessibilityDescription = String(
                 localized: "MockTab, needs permission",
