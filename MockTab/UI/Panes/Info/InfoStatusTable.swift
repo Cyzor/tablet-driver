@@ -205,7 +205,7 @@ extension InfoView {
 
             row(
                 PermissionSetup.overridePage
-                    ? String(localized: "System & App Protection Override", comment: "Row label in Info tab status table on macOS 27.3 and later — the Privacy & Security page that replaces Accessibility for MockTab")
+                    ? String(localized: "Pointer Control", comment: "Row label in Info tab status table on macOS 27.3 and later — the permission set on the System & App Protection Override page, which replaces Accessibility for MockTab")
                     : String(localized: "Accessibility", comment: "Row label in Info tab status table — Accessibility permission"),
                 value: accessibilityGranted
                     ? String(localized: "Granted", comment: "Permission status value")

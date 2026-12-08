@@ -1561,41 +1561,6 @@
         }
       }
     },
-    "System & App Protection Override" : {
-      "comment" : "Row label in Info tab status table on macOS 27.3 and later — the Privacy & Security page that replaces Accessibility for MockTab",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schutzfunktionen umgehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anulación de protecciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ignorer les protections"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ignora protezioni di sistema e app"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "システムとアプリの保護の上書き"
-          }
-        }
-      }
-    },
     "“Once,” said the Mock Turtle at last, with a deep sigh, “I was a real Turtle.”" : {
       "comment" : "A quote attributed to a literary character in the \"About\" view.",
       "localizations" : {
@@ -23384,6 +23349,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ポインタ"
+          }
+        }
+      }
+    },
+    "Pointer Control" : {
+      "comment" : "Row label in Info tab status table on macOS 27.3 and later — the permission set on the System & App Protection Override page, which replaces Accessibility for MockTab",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigersteuerung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control del puntero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôle du pointeur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo del puntatore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポインタの操作"
           }
         }
       }
