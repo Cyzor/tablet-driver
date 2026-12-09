@@ -1114,28 +1114,42 @@ final class TabletManager: ObservableObject {
 
     /// Whether MockTab can post input everywhere. `AXIsProcessTrusted` alone
     /// also reads true when System & App Protection Override limits MockTab
-    /// to chosen apps (macOS 27.3), where posting the pen's input fails;
-    /// only the full grant allows posting. This process's posting answer
+    /// to one or more chosen apps (macOS 27.3), where posting the pen's input
+    /// fails; with none chosen it reads false, as with no grant. Only the
+    /// full grant allows posting. This process's posting answer
     /// keeps its launch value, so after a grant during the run a fresh
     /// process answers instead (`checkInFreshProcess`). Earlier versions
     /// keep reading `AXIsProcessTrusted` alone, as before.
     nonisolated static var accessibilityInEffect: Bool {
-        guard AXIsProcessTrusted() else { return false }
+        guard processTrusted else { return false }
         guard PermissionSetup.overridePage else { return true }
         return CGPreflightPostEventAccess() || freshAnswer.withLock { $0?.posting == true }
     }
 
     /// Trusted, but only for the apps chosen in System Settings.
     nonisolated static var accessibilityLimitedToChosenApps: Bool {
-        AXIsProcessTrusted() && !accessibilityInEffect
+        processTrusted && !accessibilityInEffect
+    }
+
+    /// `AXIsProcessTrusted`, or on macOS 27.3 a fresh process's answer: this
+    /// process can keep reading false after the override grants it.
+    nonisolated static var processTrusted: Bool {
+        AXIsProcessTrusted()
+            || PermissionSetup.overridePage && freshAnswer.withLock { $0?.trusted == true }
+    }
+
+    /// Clears the fresh answer after removing a grant, so it can't vouch
+    /// for the grant until a new process answers.
+    nonisolated static func forgetFreshAnswer() {
+        freshAnswer.withLock { $0 = nil }
     }
 
     /// Makes a copy of this app report its permissions and exit; see
     /// `AppDelegate.main`. Exit status bit 0: posting allowed; bit 1: Input
-    /// Monitoring granted.
+    /// Monitoring granted; bit 2: `AXIsProcessTrusted`.
     nonisolated static let permissionCheckArgument = "--check-permissions"
     private nonisolated static let freshAnswer =
-        OSAllocatedUnfairLock<(posting: Bool, reading: Bool)?>(initialState: nil)
+        OSAllocatedUnfairLock<(posting: Bool, reading: Bool, trusted: Bool)?>(initialState: nil)
     private var freshCheckAt: Date?
 
     /// Asks a new process of this app, at most every 10 s, and rereads the
@@ -1149,7 +1163,8 @@ final class TabletManager: ObservableObject {
         process.arguments = [Self.permissionCheckArgument]
         process.terminationHandler = { done in
             guard done.terminationReason == .exit else { return }
-            let answer = (posting: done.terminationStatus & 1 != 0, reading: done.terminationStatus & 2 != 0)
+            let status = done.terminationStatus
+            let answer = (posting: status & 1 != 0, reading: status & 2 != 0, trusted: status & 4 != 0)
             let changed = Self.freshAnswer.withLock { old in
                 defer { old = answer }
                 return old.map { $0 != answer } ?? true
@@ -1172,9 +1187,9 @@ final class TabletManager: ObservableObject {
     /// seconds, so a notice clears soon after the grant even if MockTab
     /// isn't in front.
     func refreshPermissionState() {
-        let trusted = AXIsProcessTrusted()
+        let trusted = Self.processTrusted
         let reading = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
-        if !reading || (PermissionSetup.overridePage && trusted && !CGPreflightPostEventAccess()) {
+        if !reading || (PermissionSetup.overridePage && !Self.accessibilityInEffect) {
             checkInFreshProcess()
         }
         let needs = PermissionNeeds(

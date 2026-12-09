@@ -126,7 +126,11 @@ enum PermissionSetup {
     /// The system alert when it can still appear, System Settings when it
     /// can't: it shows only on an app's first ask, and on macOS 27.3 only
     /// with the entitlement. Asking also lists MockTab under Recently Requested.
+    /// On macOS 27.3, a per-app grant with no apps chosen reads exactly like
+    /// no grant, and System Settings won't remove it, so this starts over;
+    /// with no grant to remove, starting over just asks and opens the page.
     static func allowControl() {
+        if overridePage { return startOver() }
         if TabletManager.shared.promptForAccessibilityIfNeeded() { return }
         openSettings(accessibilityAnchor)
     }
@@ -143,6 +147,7 @@ enum PermissionSetup {
                 try? reset.run()
                 reset.waitUntilExit()
             }
+            TabletManager.forgetFreshAnswer()
             await MainActor.run {
                 // The value of `kAXTrustedCheckOptionPrompt`.
                 AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as NSDictionary)

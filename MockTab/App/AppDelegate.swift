@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Asked by a running copy, whose own answers can lag a grant.
         if CommandLine.arguments.dropFirst().first == TabletManager.permissionCheckArgument {
             let reading = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
-            exit((CGPreflightPostEventAccess() ? 1 : 0) | (reading ? 2 : 0))
+            exit((CGPreflightPostEventAccess() ? 1 : 0) | (reading ? 2 : 0) | (AXIsProcessTrusted() ? 4 : 0))
         }
         if handedOffToRunningCopy() { return }
         let app = NSApplication.shared
