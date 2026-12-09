@@ -441,8 +441,9 @@ final class UpdateController: ObservableObject {
         let version = line["version"] as? String ?? "?"
         guard line["channel"] as? String == "snapshot", let date = (line["date"] as? String).flatMap(parseFeedDate)
         else { return version }
-        return String(localized: "\(version) pre-release, \(date.formatted(.dateTime.month(.abbreviated).day().locale(Self.textLocale)))",
-                      comment: "Update offer for a pre-release build: version and build date, e.g. '0.6.1 pre-release, Nov 11'")
+        // Numeric is the one date style that follows the Date format chosen in System Settings.
+        return String(localized: "\(version) pre-release, \(date.formatted(Date.FormatStyle(date: .numeric, time: .omitted).locale(Self.textLocale)))",
+                      comment: "Update offer for a pre-release build: version and build date, e.g. '0.6.1 pre-release, 11/11/2026'")
     }
 
     private static func offer(from line: [String: Any]) -> Offer {
