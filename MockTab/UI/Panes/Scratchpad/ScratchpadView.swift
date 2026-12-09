@@ -33,38 +33,34 @@ struct ScratchpadView: View {
 
     var body: some View {
         let _ = BodyCounter.note("Scratchpad")
-        VStack(spacing: 0) {
-            if !tabletManager.permissionNeeds.isEmpty {
-                PermissionBanner(needs: tabletManager.permissionNeeds)
-                    .padding([.horizontal, .top])
-            }
+        PaneShell(
+            settings: settings, tabletManager: tabletManager, registry: registry,
+            instanceKey: instanceKey
+        ) {
+            StandalonePermissionBanner(needs: tabletManager.permissionNeeds)
             mainContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
-
-            DeviceStatusBar(
-                settings: settings,
-                tabletManager: tabletManager,
-                registry: registry,
-                instanceKey: instanceKey
-            )
-            .layoutPriority(1)
         }
     }
 
     private var mainContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Test Area")
-                .appFont(.headline)
+            // Inset like a grouped Form's section header over its section.
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Test Area")
+                    .appFont(.headline)
 
-            Text(
-                String(
-                    localized: "Draw on the canvas to verify pressure and click behavior.",
-                    comment: "Description of the scratchpad drawing area"
+                Text(
+                    String(
+                        localized: "Draw on the canvas to verify pressure and click behavior.",
+                        comment: "Description of the scratchpad drawing area"
+                    )
                 )
-            )
-            .appFont(.settingsLabel)
-            .foregroundStyle(.secondary)
+                .appFont(.settingsLabel)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
 
             ScratchpadCanvas(
                 clearID: clearID,
@@ -83,7 +79,10 @@ struct ScratchpadView: View {
 
             buttonRow
         }
-        .padding()
+        // A grouped Form's side margin, so the column lines up with the
+        // banner and with every other pane; the canvas still fills the rest.
+        .padding(.horizontal, 20)
+        .padding(.vertical)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

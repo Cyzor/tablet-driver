@@ -7,29 +7,21 @@ import SwiftUI
 /// Missing permissions, atop every pane: the tablet can look alive in the
 /// Info gauges while MockTab can't act on it. Each need gets its own
 /// numbered heading, line of steps, and button, so two read as two
-/// tasks, not a choice.
+/// tasks, not a choice. A grouped Form's section supplies the shape and
+/// the fill; see `PermissionBannerSection`.
 struct PermissionBanner: View {
     let needs: PermissionNeeds
-    /// In a Form row, which supplies the shape and the fill.
-    var fillsRow = false
 
     var body: some View {
         let all = needs.all
         if !all.isEmpty {
-            let requests = VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(all.enumerated()), id: \.element) { index, need in
                     if index > 0 { Divider() }
                     request(need, number: all.count > 1 ? index + 1 : nil)
                 }
             }
-            if fillsRow {
-                requests.padding(.vertical, 6)
-            } else {
-                requests
-                    .padding(12)
-                    .background(.quaternary)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
+            .padding(.vertical, 6)
         }
     }
 
@@ -54,6 +46,34 @@ struct PermissionBanner: View {
             }
             Spacer(minLength: 10)
             Button(need.buttonTitle) { need.perform() }
+        }
+    }
+}
+
+/// The banner as a grouped-Form section, so it takes the same shape, fill,
+/// and margins as the sections beneath it.
+struct PermissionBannerSection: View {
+    let needs: PermissionNeeds
+
+    var body: some View {
+        if !needs.isEmpty {
+            Section { PermissionBanner(needs: needs) }
+        }
+    }
+}
+
+/// The banner atop a pane with no Form of its own: a grouped Form that
+/// holds only the banner's section and stays as tall as its content.
+struct StandalonePermissionBanner: View {
+    let needs: PermissionNeeds
+
+    var body: some View {
+        if !needs.isEmpty {
+            Form { PermissionBannerSection(needs: needs) }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .scrollDisabled(true)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

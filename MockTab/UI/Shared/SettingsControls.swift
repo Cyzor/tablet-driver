@@ -117,25 +117,15 @@ struct SettingsPane<Content: View>: View {
 
     var body: some View {
         let _ = BodyCounter.note("SettingsPane")
-        VStack(spacing: 0) {
-            if let overrideKeys {
-                AppOverrideBar(
-                    settings: settings, domainKeys: overrideKeys,
-                    productID: instanceKey?.productID,
-                    onResetToDefaults: onResetToDefaults,
-                    onResetAppOverride: onResetAppOverride)
-            } else {
-                // Keeps the form from scrolling under the toolbar, so every
-                // pane's toolbar stays solid.
-                Divider()
-            }
+        PaneShell(
+            settings: settings, tabletManager: tabletManager, registry: registry,
+            instanceKey: instanceKey, overrideKeys: overrideKeys,
+            onResetToDefaults: onResetToDefaults,
+            onResetAppOverride: onResetAppOverride
+        ) {
             ScrollViewReader { proxy in
                 Form {
-                    if !tabletManager.permissionNeeds.isEmpty {
-                        Section {
-                            PermissionBanner(needs: tabletManager.permissionNeeds, fillsRow: true)
-                        }
-                    }
+                    PermissionBannerSection(needs: tabletManager.permissionNeeds)
                     content()
                 }
                     .formStyle(.grouped)
@@ -147,9 +137,42 @@ struct SettingsPane<Content: View>: View {
                         }
                     })
             }
+        }
+    }
+}
+
+// MARK: - PaneShell
+
+/// Every pane's frame: the app-override chip bar or a divider on top, the
+/// pane's body, and the live device status bar pinned beneath.
+struct PaneShell<Content: View>: View {
+    @ObservedObject var settings: TabletSettings
+    @ObservedObject var tabletManager: TabletManager
+    @ObservedObject var registry: DeviceRegistry
+    var instanceKey: DeviceInstanceKey?
+    var overrideKeys: Set<String>? = nil
+    var onResetToDefaults: (() -> Void)? = nil
+    var onResetAppOverride: ((String) -> Void)? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let overrideKeys {
+                AppOverrideBar(
+                    settings: settings, domainKeys: overrideKeys,
+                    productID: instanceKey?.productID,
+                    onResetToDefaults: onResetToDefaults,
+                    onResetAppOverride: onResetAppOverride)
+            } else {
+                // Keeps content from scrolling under the toolbar, so every
+                // pane's toolbar stays solid.
+                Divider()
+            }
+            content()
             DeviceStatusBar(
                 settings: settings, tabletManager: tabletManager, registry: registry,
                 instanceKey: instanceKey)
+            .layoutPriority(1)
         }
     }
 }
