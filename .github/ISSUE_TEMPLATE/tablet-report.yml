@@ -1,0 +1,67 @@
+name: Tablet report
+description: Tell us how MockTab works with your tablet, even if everything works
+title: "Tablet report: "
+labels: ["tablet-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying MockTab with your tablet. Use it for a while first: pen, buttons, and touch if your tablet has it. Then choose **Help › Collect Device Data…** in MockTab and attach the zip below.
+
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: "e.g. Intuos5 touch M (PTH-650)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - USB
+        - Bluetooth
+        - USB wireless dongle
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "e.g. 27.2"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      description: Leave a box unchecked if your tablet doesn't have that part or you didn't try it.
+      options:
+        - label: Pen movement
+        - label: Pressure
+        - label: Tilt
+        - label: Pen buttons and eraser
+        - label: ExpressKeys or other tablet keys
+        - label: Touch rings, strips, or dials
+        - label: Finger touch
+
+  - type: textarea
+    id: problems
+    attributes:
+      label: Anything that didn't work
+      description: What you tried and what happened. Leave it empty if everything worked.
+    validations:
+      required: false
+
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture
+      description: The zip from Collect Device Data. It shows us the tablet working, which is how its row on the hardware page changes to Works. Drag it into this box and wait for its link to appear.
+      placeholder: Drag the zip here.
+    validations:
+      required: true
