@@ -898,6 +898,7 @@ extension InputInjector {
         panScrollSafetyNetTimer = nil
         FlightRecorder.shared.note("Pan View ended by its safety net; its release never came")
         postPanScroll(panScroll.disengage())
+        panAnchor = nil
         if SharedPanScrollState.shared.driver === self {
             SharedPanScrollState.shared.driver = nil
         }

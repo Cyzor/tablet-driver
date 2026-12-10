@@ -35,8 +35,9 @@ final class SharedPanScrollState {
         didSet {
             let engaged = driver != nil
             guard engaged != (oldValue != nil) else { return }
+            let pointer = driver?.panAnchor
             DispatchQueue.main.async {
-                if engaged { PanIndicator.shared.show() } else { PanIndicator.shared.hide() }
+                if engaged { PanIndicator.shared.show(at: pointer) } else { PanIndicator.shared.hide() }
             }
         }
     }
@@ -629,6 +630,11 @@ final class InputInjector: @unchecked Sendable {
     /// Whether a Pan View release coasts, captured at engage from the tool's
     /// Momentum setting. The pan itself always carries scroll phases.
     var panScrollCoasts = false
+    /// Where the pointer rests during a pan: where MockTab last sent it, taken
+    /// at engage. The pan's scrolls and its badge use it; nil reads the
+    /// pointer instead. macOS moves the pointer to a scroll event's location,
+    /// and under load its reading can lag a frame behind MockTab's last move.
+    var panAnchor: CGPoint?
 
     var lastPostedPoint: CGPoint = .zero
     /// Where the last pointer event went, or nil to read the pointer. Pan

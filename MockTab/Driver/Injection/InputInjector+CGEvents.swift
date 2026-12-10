@@ -1106,6 +1106,7 @@ extension InputInjector {
         let driver = Self.resolvePanScrollDriver(preferring: self)
         if down {
             FlightRecorder.shared.note(String(format: "Pan View engaged by 0x%04X, moving 0x%04X", deviceProductID, driver.deviceProductID))
+            driver.panAnchor = driver.lastDeltaOrigin
             SharedPanScrollState.shared.driver = driver
             driver.panScrollCoasts = snapshot.activeTool.panScrollMomentum
             // A fresh grab halts any coasting tail from the previous
@@ -1123,6 +1124,7 @@ extension InputInjector {
             // from `active`.
             active.postPanScroll(
                 active.panScroll.disengage(backdate: pendingButtonUpBackdate))
+            active.panAnchor = nil
             if active.panScrollCoasts {
                 active.panMomentumTail.start(velocity: active.panScroll.releaseVelocity)
             }
@@ -1353,7 +1355,7 @@ extension InputInjector {
         // Read once and reuse below — the wheel event and its companion
         // gesture event describe the same instant, so a second WindowServer
         // round-trip a few microseconds later gains nothing.
-        let loc = currentCursorPosition()
+        let loc = panAnchor ?? currentCursorPosition()
         // See postTouchScrollGesture (InputInjector+Touch.swift) for why this
         // companion event exists and why it's posted before the wheel event.
         postPanScrollGesture(dx: dx, dy: dy, phase: phase, location: loc)

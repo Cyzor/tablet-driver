@@ -115,7 +115,10 @@ final class PanIndicator {
         }
     }
 
-    func show() {
+    /// Shows the badge beside `pointer`, where MockTab last sent the pointer
+    /// (global display coordinates, origin top left), or beside the pointer
+    /// as macOS reports it when MockTab hasn't moved it.
+    func show(at pointer: CGPoint?) {
         // Re-read per engage so pointer changes apply without a relaunch.
         let current = Style.current()
         if current != style {
@@ -126,7 +129,10 @@ final class PanIndicator {
             logger.info("PanIndicator: pointer scale \(current.scale, privacy: .public), customized colors \(current.fill != .black || current.outline != .white, privacy: .public)")
         }
         let size = Self.baseSize * current.scale
-        let mouse = NSEvent.mouseLocation
+        var mouse = NSEvent.mouseLocation
+        if let pointer, let primary = NSScreen.screens.first {
+            mouse = NSPoint(x: pointer.x, y: primary.frame.maxY - pointer.y)
+        }
         panel.setFrameOrigin(NSPoint(
             x: mouse.x + Self.baseCenterOffset.x * current.scale - size / 2,
             y: mouse.y + Self.baseCenterOffset.y * current.scale - size / 2))
