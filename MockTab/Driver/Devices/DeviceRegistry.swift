@@ -322,6 +322,15 @@ final class DeviceRegistry: ObservableObject {
             return toolID
         }
 
+        // A misread serial belongs to the pen it was read from.
+        if let knownID = PenSerialMatch.pen(
+            forSerial: identity.serial, toolCode: identity.toolCode,
+            among: list.map { ($0.id, $0.serial, $0.toolCode) })
+        {
+            commitTools(list, for: key)
+            return knownID
+        }
+
         // For serial=0 (IntuosV1) devices: if multiple pens with the same toolCode are recorded,
         // append a counter to distinguish them (e.g., "stylus-0x0832-1", "stylus-0x0832-2").
         if identity.serial == 0 {
@@ -769,7 +778,28 @@ final class DeviceRegistry: ObservableObject {
             let list = try? JSONDecoder().decode([KnownTablet].self, from: data)
         else { return }
         knownTablets = list
+        removeSavedMisreads()
         rebuildAllTools()
+    }
+
+    /// Removes pens saved from misread serials before `recordTool` knew
+    /// them. Their settings stay stored, as with Remove from List.
+    private func removeSavedMisreads() {
+        for tablet in knownTablets {
+            let key = tablet.instanceKey
+            var list = tools(for: key)
+            let misreads = PenSerialMatch.misreads(among: list.map { ($0.id, $0.serial, $0.toolCode) })
+            guard !misreads.isEmpty else { continue }
+            list.removeAll { misreads[$0.id] != nil }
+            if let data = try? JSONEncoder().encode(list) { ud.set(data, forKey: toolsKey(key)) }
+            // The panes open on the last pen's settings; make that the real pen.
+            let lastToolKey = prefix(for: normalizedKey(key)) + "_lastToolID"
+            if let last = ud.string(forKey: lastToolKey), let pen = misreads[last] {
+                ud.set(pen, forKey: lastToolKey)
+            }
+            logger.info(
+                "DeviceRegistry: removed \(misreads.count, privacy: .public) misread pen(s) for \(tablet.id, privacy: .public)")
+        }
     }
 
     private func saveTablets() {
