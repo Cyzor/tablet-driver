@@ -58,7 +58,9 @@ enum PostedEventLog {
         case .tabletProximity:
             fields += ["enter=\(i(.tabletProximityEventEnterProximity))",
                        "pointer=\(i(.tabletProximityEventPointerType))",
-                       "serial=\(i(.tabletProximityEventPointerID))"]
+                       "serial=\(i(.tabletProximityEventPointerID))",
+                       "pen=\(i(.tabletProximityEventVendorPointerSerialNumber))",
+                       "uid=\(i(.tabletProximityEventVendorUniqueID))"]
         case .scrollWheel:
             fields += ["dy=\(i(.scrollWheelEventPointDeltaAxis1))", "dx=\(i(.scrollWheelEventPointDeltaAxis2))",
                        "lines=\(i(.scrollWheelEventDeltaAxis1)),\(i(.scrollWheelEventDeltaAxis2))",
