@@ -388,6 +388,8 @@ final class InputInjector: @unchecked Sendable {
     static let touchdownWithheldCapacity = 64
     /// When the tip touched down.
     var touchdownTime: TimeInterval = 0
+    /// The held contact's radius in points; see `TouchdownGuard.radius`.
+    var touchdownRadius: Double = 0
     /// Farthest the pen traveled while held, in points, for the capture log.
     var touchdownMaxTravel: Double = 0
     /// Each held barrel button's binding at press, keyed by its bit, so the

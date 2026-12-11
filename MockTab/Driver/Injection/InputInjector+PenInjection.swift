@@ -369,7 +369,7 @@ extension InputInjector {
                     snapshot: snap)
             }
             if dragging {
-                updateTouchdownGuard(at: screenPoint, snap: snap)
+                updateTouchdownGuard(at: screenPoint)
                 if touchdownHeld, touchdownWithheld.count >= Self.touchdownWithheldCapacity {
                     touchdownHeld = false
                     noteTouchdownGuardForCapture("lets go with no room to hold more")
@@ -440,19 +440,23 @@ extension InputInjector {
         touchdownHeld = true
         touchdownTime = ProcessInfo.processInfo.systemUptime
         touchdownMaxTravel = 0
+        touchdownRadius = TouchdownGuard.radius(
+            setting: snap.dragThreshold,
+            screenPointsPerMM: displayMapper.screenPointsPerMM(deviceProductID: deviceProductID))
     }
 
     /// Lets the drags go once the pen travels past the guard's radius or the
     /// hold time runs out.
-    private func updateTouchdownGuard(at screenPoint: CGPoint, snap: InjectionSnapshot) {
+    private func updateTouchdownGuard(at screenPoint: CGPoint) {
         guard touchdownHeld else { return }
         let travel = Double(hypot(screenPoint.x - tipDownOrigin.x, screenPoint.y - tipDownOrigin.y))
         touchdownMaxTravel = Swift.max(touchdownMaxTravel, travel)
         let elapsed = ProcessInfo.processInfo.systemUptime - touchdownTime
-        guard !TouchdownGuard(radius: snap.dragThreshold).holds(elapsed: elapsed, travel: travel)
+        guard !TouchdownGuard(radius: touchdownRadius).holds(elapsed: elapsed, travel: travel)
         else { return }
         touchdownHeld = false
-        noteTouchdownGuardForCapture("lets go after \(Int(elapsed * 1000)) ms, \(Self.ptText(travel)) pt")
+        noteTouchdownGuardForCapture(
+            "lets go after \(Int(elapsed * 1000)) ms, \(Self.ptText(travel)) of \(Self.ptText(touchdownRadius)) pt")
     }
 
     private static func ptText(_ pt: Double) -> String { String(format: "%.1f", pt) }

@@ -165,7 +165,7 @@ struct PenFeelView: View {
                         "Movement before a tap becomes a drag."
                 )
                 .help(
-                    "Absorbs tremor and pressure jitter as the tip touches down. Drag to Off to disable.")
+                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
             }
         }
     }
@@ -505,10 +505,18 @@ struct PenFeelView: View {
             : String(localized: "\(Int(delay)) ms", comment: "Delay in milliseconds, e.g. '80 ms'")
     }
 
+    /// Words, not points: dense mappings grow the radius past the setting.
+    /// Low (1–4 pt) ends at or before AppKit's 4 pt drag start, so wobble
+    /// can still turn clicks into drags.
     static func dragThresholdLabel(_ distance: Double) -> String {
-        distance < 1
-            ? String(localized: "Off", comment: "Feature disabled — drag threshold slider at minimum value")
-            : String(localized: "\(Int(distance)) pt", comment: "Distance in points, e.g. '3 pt'")
+        switch distance {
+        case ..<1:
+            return String(localized: "Off", comment: "Feature disabled — drag threshold slider at minimum value")
+        case ..<5: return String(localized: "Low", comment: "Drag threshold label")
+        case ..<9: return String(localized: "Medium", comment: "Drag threshold label")
+        case ..<15: return String(localized: "High", comment: "Drag threshold label")
+        default: return String(localized: "Max", comment: "Drag threshold label — maximum value")
+        }
     }
 
     static func pressureThresholdLabel(_ threshold: Double) -> String {

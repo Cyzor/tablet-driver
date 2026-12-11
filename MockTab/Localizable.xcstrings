@@ -1404,41 +1404,6 @@
         }
       }
     },
-    "%lld pt" : {
-      "comment" : "Distance in points, e.g. '3 pt'",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        }
-      }
-    },
     "%lld setting" : {
       "comment" : "Count of overridden settings in a profile",
       "extractionState" : "manual",
@@ -2410,36 +2375,36 @@
         }
       }
     },
-    "Absorbs tremor and pressure jitter as the tip touches down. Drag to Off to disable." : {
+    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fängt Handzittern und Druckschwankungen beim Aufsetzen der Spitze ab. Zum Deaktivieren auf Aus ziehen."
+            "value" : "Fängt Handzittern und Druckschwankungen beim Aufsetzen der Spitze ab. Wird größer, wenn ein kleines Tablet einem großen Bildschirm zugeordnet ist. Zum Deaktivieren auf Aus ziehen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Absorbe el temblor y las fluctuaciones de presión al apoyar la punta. Arrastra a Desactivado para desactivarlo."
+            "value" : "Absorbe el temblor y las fluctuaciones de presión al apoyar la punta. Aumenta cuando una tableta pequeña se asigna a una pantalla grande. Arrastra a Desactivado para desactivarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Absorbe les tremblements et les variations de pression quand la pointe se pose. Faites glisser jusqu’à Désactivé pour l’arrêter."
+            "value" : "Absorbe les tremblements et les variations de pression quand la pointe se pose. Augmente quand une petite tablette est associée à un grand écran. Faites glisser jusqu’à Désactivé pour l’arrêter."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Assorbe tremiti e sbalzi di pressione quando la punta si appoggia. Trascina su Disattivato per disattivarlo."
+            "value" : "Assorbe tremiti e sbalzi di pressione quando la punta si appoggia. Aumenta quando una tavoletta piccola è mappata su uno schermo grande. Trascina su Disattivato per disattivarlo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ペン先を下ろした瞬間の手ぶれや筆圧の揺れを吸収します。無効にするには「オフ」までドラッグしてください。"
+            "value" : "ペン先を下ろした瞬間の手ぶれや筆圧の揺れを吸収します。小さいタブレットを大きいディスプレイに割り当てると範囲が広がります。無効にするには「オフ」までドラッグしてください。"
           }
         }
       }
@@ -14634,7 +14599,7 @@
       }
     },
     "High" : {
-      "comment" : "Double-click distance label\nPressure smoothing strength label\nRing speed level: fast\nSteadiness strength label",
+      "comment" : "Double-click distance label\nDrag threshold label\nPressure smoothing strength label\nRing speed level: fast\nSteadiness strength label",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17516,7 +17481,7 @@
       }
     },
     "Low" : {
-      "comment" : "Double-click distance label\nPressure smoothing strength label\nRing speed level: slow\nSteadiness strength label",
+      "comment" : "Double-click distance label\nDrag threshold label\nPressure smoothing strength label\nRing speed level: slow\nSteadiness strength label",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18107,7 +18072,7 @@
       }
     },
     "Max" : {
-      "comment" : "Double-click distance label — maximum value\nPressure smoothing strength label — maximum value\nRing speed level: fastest\nSteadiness strength label — maximum value",
+      "comment" : "Double-click distance label — maximum value\nDrag threshold label — maximum value\nPressure smoothing strength label — maximum value\nRing speed level: fastest\nSteadiness strength label — maximum value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18148,7 +18113,7 @@
       }
     },
     "Medium" : {
-      "comment" : "Double-click distance label\nPressure smoothing strength label\nQuick Keys screen brightness level\nRing speed level: medium\nSteadiness strength label\nText Size submenu: second-smallest",
+      "comment" : "Double-click distance label\nDrag threshold label\nPressure smoothing strength label\nQuick Keys screen brightness level\nRing speed level: medium\nSteadiness strength label\nText Size submenu: second-smallest",
       "localizations" : {
         "de" : {
           "stringUnit" : {
