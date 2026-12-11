@@ -214,12 +214,20 @@ final class TabletManager: ObservableObject {
     /// at touch-frame rate, which was the dominant CPU cost under a palm.
     nonisolated let liveTouch = LiveTouchPublisher()
 
-    private var hidDeviceMap: [IOHIDDevice: DeviceContext] = [:]
+    /// A map key for one interface. Holds the interface, so the identity it
+    /// hashes can't be reused while it's a key.
+    private struct InterfaceKey: Hashable {
+        let interface: any HIDInterface
+        static func == (a: Self, b: Self) -> Bool { a.interface === b.interface }
+        func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(interface)) }
+    }
+
+    private var hidDeviceMap: [InterfaceKey: DeviceContext] = [:]
     /// Raw (transport-specific) PID each registered interface belongs to —
     /// the slot key in that interface's context. Needed on disconnect:
     /// `hidDeviceMap` only gets you back to the context, and owner-aware
     /// teardown has to know which transport slot just departed.
-    private var deviceRawProductID: [IOHIDDevice: Int] = [:]
+    private var deviceRawProductID: [InterfaceKey: Int] = [:]
     /// Live ACK-40401 dongles, keyed by the dongle's own instance. Pairing
     /// moves a dongle's driver slot onto its tablet's context; this tracks
     /// where it went so late interfaces, re-pairing and teardown can follow.
@@ -506,7 +514,7 @@ final class TabletManager: ObservableObject {
         return VendorDeviceRegistry.drivableSpec(forVendorID: vendorID, productID: productID)
     }
 
-    /// Everything connecting needs to know about one `IOHIDDevice`
+    /// Everything connecting needs to know about one HID interface
     /// before it touches any mutable state — pure property reads plus
     /// canonicalization, no side effects. Split out so the two steps read as
     /// what they are: figure out what this interface is, then decide what to
@@ -534,26 +542,23 @@ final class TabletManager: ObservableObject {
     /// comments in `beginConnecting` for the serial/locationID
     /// trust caveats this bakes in.
     private static func probeIdentity(
-        _ device: IOHIDDevice, rawProductID: Int, vendorID: Int
+        _ interface: any HIDInterface, rawProductID: Int, vendorID: Int
     ) -> DeviceIdentityProbe {
         let productID = WacomDeviceRegistry.vendorIDs.contains(vendorID)
             ? WacomDeviceRegistry.canonicalProductID(for: rawProductID)
             : VendorDeviceRegistry.canonicalProductID(for: rawProductID)
-        let usagePage = hidIntProperty(device, kIOHIDPrimaryUsagePageKey)
-        let usage = hidIntProperty(device, kIOHIDPrimaryUsageKey)
-        let maxRptSize = hidIntProperty(device, kIOHIDMaxInputReportSizeKey)
-        let transport =
-            IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String ?? ""
-        let productString =
-            IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? ""
+        let usagePage = interface.usagePage
+        let usage = interface.usage
+        let maxRptSize = interface.maxInputReportSize
+        let transport = interface.transport
+        let productString = interface.productName ?? ""
         let isBLE = transport.lowercased().contains("bluetooth")
         // kIOHIDSerialNumberKey is only trusted for instance identity on
         // non-Bluetooth transports — see the doc comment at the
         // comment in `beginConnecting` for why BT serial is untrusted here.
-        let rawSerialProbe =
-            IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String
+        let rawSerialProbe = interface.serialNumber
         let usbSerial = isBLE ? nil : rawSerialProbe
-        let locationID = hidIntProperty(device, kIOHIDLocationIDKey)
+        let locationID = interface.locationID
         // Instance identity: token is serial-only for now — the locationID
         // fallback stays off until confirmed live; see the comment above
         // `DeviceInstanceKey` construction at the call site.
@@ -593,15 +598,15 @@ final class TabletManager: ObservableObject {
     /// The context a connecting interface joins, set up for connecting.
     /// `joining` is the context the interface's tablet already has, if any.
     private func beginConnecting(
-        _ device: IOHIDDevice, joining: DeviceContext? = nil
+        _ interface: any HIDInterface, joining: DeviceContext? = nil
     ) -> (context: DeviceContext, probe: DeviceIdentityProbe, rawProductID: Int, vendorID: Int) {
         // Connect-phase work stalls report delivery; keep those episodes out
         // of the steady-state latency stats. The probe belongs to the pen thread.
         HIDThread.shared.perform {
             LatencyProbe.shared.noteDeviceConnected()
         }
-        let vendorID = hidIntProperty(device, kIOHIDVendorIDKey)
-        let rawProductID = hidIntProperty(device, kIOHIDProductIDKey)
+        let vendorID = interface.vendorID
+        let rawProductID = interface.productID
         Self.lastSeenVendorID[rawProductID] = vendorID
 
         // Transport variants fold into one identity: the context, settings
@@ -609,7 +614,7 @@ final class TabletManager: ObservableObject {
         // trusted for identity only off Bluetooth, whose stack reports a
         // different one for the same tablet; that split a PTH-660 into
         // separate USB and Bluetooth contexts.
-        let probe = Self.probeIdentity(device, rawProductID: rawProductID, vendorID: vendorID)
+        let probe = Self.probeIdentity(interface, rawProductID: rawProductID, vendorID: vendorID)
         let productID = probe.productID
         Self.lastSeenVendorID[productID] = vendorID
         let pidStr =
@@ -638,10 +643,11 @@ final class TabletManager: ObservableObject {
     /// Installs a driver into its context's slot for its transport and
     /// finishes connecting the context.
     private func installDriver(
-        _ driver: any TabletDevice, device: IOHIDDevice, context: DeviceContext,
+        _ driver: any TabletDevice, interface: any HIDInterface, context: DeviceContext,
         contextHandle: DriverContextHandle, probe: DeviceIdentityProbe,
         rawProductID: Int, vendorID: Int, delivers: Bool
     ) {
+        let device = (interface as? IOKitHIDInterface)?.device
         let productID = probe.productID
         let instanceKey = probe.instanceKey
         let hadNoDriverYet = !context.hasAnyDriverSlot
@@ -651,13 +657,13 @@ final class TabletManager: ObservableObject {
             dongleTransports[instanceKey] = DongleTransport(handle: contextHandle, home: context)
         }
         // Only the first driver interface claims `hidDevice`; see its doc comment.
-        if !context.firstDriverInterfaceClaimed {
+        if !context.firstDriverInterfaceClaimed, let device {
             context.firstDriverInterfaceClaimed = true
             context.hidDevice = device
         }
         Self.offerForCapture(device, usagePage: probe.usagePage, on: context, delivers: delivers)
-        hidDeviceMap[device] = context
-        deviceRawProductID[device] = rawProductID
+        hidDeviceMap[InterfaceKey(interface: interface)] = context
+        deviceRawProductID[InterfaceKey(interface: interface)] = rawProductID
         if hadNoDriverYet {
             // Set before the open, since the pen thread reads it from the
             // first report on. Read the key when pressed: a restored window's
@@ -789,9 +795,9 @@ final class TabletManager: ObservableObject {
     /// mode switch does. An interface nobody listened to would read zero for
     /// a reason that has nothing to do with the hardware.
     private static func offerForCapture(
-        _ device: IOHIDDevice, usagePage: Int, on context: DeviceContext, delivers: Bool
+        _ device: IOHIDDevice?, usagePage: Int, on context: DeviceContext, delivers: Bool
     ) {
-        guard delivers else { return }
+        guard delivers, let device else { return }
         guard !context.captureInterfaces.contains(where: { $0.device === device }) else { return }
         context.captureInterfaces.append(
             CaptureInterfaceCandidate(device: device, usagePage: usagePage))
@@ -799,15 +805,18 @@ final class TabletManager: ObservableObject {
 
 
     /// Drops one interface from the maps and from its context.
-    private func forgetInterface(_ device: IOHIDDevice, of context: DeviceContext) {
-        hidDeviceMap.removeValue(forKey: device)
-        deviceRawProductID.removeValue(forKey: device)
+    private func forgetInterface(_ interface: any HIDInterface, of context: DeviceContext) {
+        hidDeviceMap.removeValue(forKey: InterfaceKey(interface: interface))
+        deviceRawProductID.removeValue(forKey: InterfaceKey(interface: interface))
         // Only the interface `hidDevice` points to clears it; see its doc comment.
-        if context.hidDevice === device {
-            context.hidDevice = nil
-            context.firstDriverInterfaceClaimed = false
+        if let device = (interface as? IOKitHIDInterface)?.device {
+            if context.hidDevice === device {
+                context.hidDevice = nil
+                context.firstDriverInterfaceClaimed = false
+            }
+            context.captureInterfaces.removeAll { $0.device === device }
         }
-        context.captureInterfaces.removeAll { $0.device == nil || $0.device === device }
+        context.captureInterfaces.removeAll { $0.device == nil }
     }
 
     /// Removes one transport's driver slot. A context can have more than one
@@ -914,7 +923,7 @@ final class TabletManager: ObservableObject {
     }
 
     private func refreshConnectedIDs(mostRecent: Int?) {
-        // hidDeviceMap has one entry per IOHIDDevice interface, and a
+        // hidDeviceMap has one entry per HID interface, and a
         // multi-interface tablet's siblings all point at the same
         // DeviceContext (see registerDevice/the `.driver` case above) — dedupe
         // by context identity, not just productID, so two genuinely separate
@@ -969,9 +978,10 @@ final class TabletManager: ObservableObject {
             handle.context = target
         }
 
-        for (device, context) in hidDeviceMap
-        where context === source && deviceRawProductID[device] == rawPID {
-            hidDeviceMap[device] = target
+        for (key, context) in hidDeviceMap
+        where context === source && deviceRawProductID[key] == rawPID {
+            hidDeviceMap[key] = target
+            guard let device = (key.interface as? IOKitHIDInterface)?.device else { continue }
             if let candidate = source.captureInterfaces.first(where: { $0.device === device }) {
                 source.captureInterfaces.removeAll { $0 === candidate }
                 target.captureInterfaces.append(candidate)
@@ -1270,14 +1280,14 @@ extension TabletSpec {
 extension TabletManager: TabletSessionDelegate {
     func session(_ session: TabletSession, didAttach transport: TabletTransport, to tablet: ConnectedTablet) {
         FlightRecorder.shared.note(String(format: "tablet attached: 0x%04X%@", transport.rawProductID, transport.isBluetooth ? " over Bluetooth" : ""))
-        guard let device = (transport.primary as? IOKitHIDInterface)?.device else { return }
-        let (context, probe, rawProductID, vendorID) = beginConnecting(device, joining: tabletContexts[tablet.id])
+        let (context, probe, rawProductID, vendorID) = beginConnecting(transport.primary, joining: tabletContexts[tablet.id])
         tabletContexts[tablet.id] = context
         // The callbacks reach their context through this handle, so a
         // dongle's transport can move onto its tablet's context.
         let handle = DriverContextHandle(context)
         let callbacks = TabletCallbacks(
-            contextHandle: handle, manager: self, device: device, productID: probe.productID
+            contextHandle: handle, manager: self,
+            device: (transport.primary as? IOKitHIDInterface)?.device, productID: probe.productID
         ).makeCallbacks()
         let driver = SessionDriver(transport, callbacks: callbacks)
         sessionDrivers[transport.id] = driver
@@ -1286,7 +1296,7 @@ extension TabletManager: TabletSessionDelegate {
         logger.info("\(transport.spec.name, privacy: .public) connected")
         let delivers = transport.spec.format != .xencelabs || probe.usagePage == 0xFF0A
         installDriver(
-            driver, device: device, context: context, contextHandle: handle, probe: probe,
+            driver, interface: transport.primary, context: context, contextHandle: handle, probe: probe,
             rawProductID: rawProductID, vendorID: vendorID, delivers: delivers)
     }
 
@@ -1295,21 +1305,20 @@ extension TabletManager: TabletSessionDelegate {
     }
 
     func session(_ session: TabletSession, didAdd interface: any HIDInterface, to transport: TabletTransport) {
-        guard let device = (interface as? IOKitHIDInterface)?.device,
-            let context = self.context(of: transport),
+        guard let context = self.context(of: transport),
             let handler = sessionDrivers[transport.id]?.handler
         else { return }
         HIDThread.shared.perform {
             LatencyProbe.shared.noteDeviceConnected()
             handler.siblingCount += 1
         }
-        hidDeviceMap[device] = context
-        deviceRawProductID[device] = transport.rawProductID
+        hidDeviceMap[InterfaceKey(interface: interface)] = context
+        deviceRawProductID[InterfaceKey(interface: interface)] = transport.rawProductID
         // A touch sensor is the interface a touch problem needs in the file,
         // and an interface that arrives early is just as capturable as one
         // that arrives late.
         Self.offerForCapture(
-            device, usagePage: interface.usagePage, on: context,
+            (interface as? IOKitHIDInterface)?.device, usagePage: interface.usagePage, on: context,
             delivers: transport.deliveringInterfaces.contains { $0 === interface })
         refreshConnectedIDs(mostRecent: nil)
     }
@@ -1363,8 +1372,8 @@ extension TabletManager: TabletSessionDelegate {
         if tablet.transports.isEmpty { tabletContexts.removeValue(forKey: tablet.id) }
         guard let context else { return }
         let rawPID = transport.rawProductID
-        for (device, owner) in hidDeviceMap where owner === context && deviceRawProductID[device] == rawPID {
-            forgetInterface(device, of: context)
+        for (key, owner) in hidDeviceMap where owner === context && deviceRawProductID[key] == rawPID {
+            forgetInterface(key.interface, of: context)
         }
         releaseSlot(rawPID, of: context)
     }

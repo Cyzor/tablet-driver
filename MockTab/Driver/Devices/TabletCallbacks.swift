@@ -14,9 +14,10 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
     private let contextHandle: DriverContextHandle
     private weak var manager: TabletManager?
     /// The interface the session reads, for the capture engine.
-    private let device: IOHIDDevice
+    /// Nil for an interface with no IOKit device behind it.
+    private let device: IOHIDDevice?
 
-    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice, productID: Int) {
+    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice?, productID: Int) {
         self.contextHandle = contextHandle
         self.manager = manager
         self.device = device
@@ -275,7 +276,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
 
     @MainActor
     private static func toolEnteredOnMain(
-        _ identity: ToolIdentity, previousToolCode: UInt16?, context: DeviceContext, device: IOHIDDevice
+        _ identity: ToolIdentity, previousToolCode: UInt16?, context: DeviceContext, device: IOHIDDevice?
     ) {
         // A different tool just came into range, so the previous one is off
         // the tablet and anything it was holding must come up. Hop to
@@ -299,7 +300,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         if context.activeToolCode != identity.toolCode { context.activeToolCode = identity.toolCode }
         if context.lastKnownToolCode != identity.toolCode { context.lastKnownToolCode = identity.toolCode }
         // Propagate tool code to calibration session so tool changes are tracked.
-        CaptureEngine.updateToolCode(identity.toolCode, device: device)
+        if let device { CaptureEngine.updateToolCode(identity.toolCode, device: device) }
         let toolID = DeviceRegistry.shared.recordTool(
             identity: identity, forDevice: context.instanceKey)
         // An eraser end uses its pen's settings, so flipping the pen over
