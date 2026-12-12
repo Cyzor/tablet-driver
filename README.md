@@ -40,11 +40,10 @@ Other tablets may not work yet.  For support, file an issue with the data from *
 
 1. Download the latest `.dmg` from [Releases](https://github.com/Cyzor/tablet-driver/releases). [Snapshots](https://github.com/Cyzor/tablet-driver/releases/tag/snapshot) are newer but may be incomplete.
 2. Drag `MockTab.app` to Applications and launch it.
-3. Grant **Accessibility** if asked.
-4. Grant **Input Monitoring** if asked.
-5. Plug in or pair your tablet.
+3. Grant the permissions MockTab's banner lists.
+4. Plug in or pair your tablet.
 
-If a permission has no effect, remove MockTab from the list and add it again. Moving or reinstalling the app can undo earlier permissions.
+See [Configuration](https://mocktab.org/configuration.html#permissions) for the steps. Moving or reinstalling the app can undo earlier permissions.
 
 ***
 
