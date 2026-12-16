@@ -53,23 +53,6 @@ extension HIDThread {
         CFRunLoopWakeUp(runLoop)
     }
 
-    /// Runs `body` on the pen thread and returns its result, for main-thread
-    /// readers of pen-thread state, such as the diagnostics text. Waits about
-    /// as long as one report takes to handle. The pen thread never waits on
-    /// main, so this can't deadlock; from the pen thread itself it runs inline.
-    func performAndWait<T>(_ body: @escaping @Sendable () -> T) -> T {
-        if CFRunLoopGetCurrent() === runLoop { return body() }
-        var result: T?
-        let done = DispatchSemaphore(value: 0)
-        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
-            result = body()
-            done.signal()
-        }
-        CFRunLoopWakeUp(runLoop)
-        done.wait()
-        return result!
-    }
-
     /// Runs `body` on the pen thread and hands back its result without
     /// blocking the caller, which keeps main from waiting on the pen thread.
     func value<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {

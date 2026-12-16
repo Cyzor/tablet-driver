@@ -221,9 +221,6 @@ final class CaptureSessionCoordinator: ObservableObject {
         let s = source.settings
         // The pen the injector uses; a serial pen's own values beat the tablet's.
         let pen = source.activeTool
-        let band = HIDThread.shared.performAndWait { [injector = source.injector] in
-            injector.penDeadBandReading
-        }
         return CaptureAppSettings(
             activeAreaX: s.activeAreaX,
             activeAreaY: s.activeAreaY,
@@ -246,13 +243,21 @@ final class CaptureSessionCoordinator: ObservableObject {
             doubleClickTravel: s.doubleClickTravel,
             relativeCursorMovement: s.relativeCursorMovement,
             invertRotation: s.invertRotation,
-            penDeadBand: band.map {
+            appOverrides: Self.appOverridesSnapshot(s.appOverrides))
+    }
+
+    /// Reads `CaptureAppSettings.penDeadBand` on the pen thread; the engine
+    /// fills it in once the read returns.
+    private func penDeadBandReader(_ source: DeviceContext?) -> (@Sendable () async -> CapturePenDeadBand?)? {
+        guard let injector = source?.injector else { return nil }
+        return {
+            await HIDThread.shared.value { injector.penDeadBandReading }.map {
                 CapturePenDeadBand(
                     width: $0.width, lastApplied: $0.lastApplied, setting: $0.setting,
                     productID: String(format: "0x%04X", $0.deviceProductID),
                     pairedProductID: $0.pairedProductID == 0 ? nil : String(format: "0x%04X", $0.pairedProductID))
-            },
-            appOverrides: Self.appOverridesSnapshot(s.appOverrides))
+            }
+        }
     }
 
     private static func appOverridesSnapshot(_ overrides: [TabletSettings.AppOverride]) -> [CaptureAppOverride]? {
@@ -584,6 +589,7 @@ final class CaptureSessionCoordinator: ObservableObject {
         engine.startCapture(
             devices: targets, duration: HIDCapture.maxCaptureDuration, touchSettings: touchSettingsSnapshot(source),
             appSettings: appSettingsSnapshot(source),
+            penDeadBand: penDeadBandReader(source),
             penBindingsAtFinish: { [weak self, weak source] in self?.penBindingsSnapshot(source) },
             everSeenTools: everSeenToolsSnapshot(source),
             settingsIdentity: settingsIdentitySnapshot(source),

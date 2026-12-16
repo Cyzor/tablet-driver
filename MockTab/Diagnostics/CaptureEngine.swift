@@ -315,6 +315,7 @@ final class CaptureEngine: ObservableObject {
         duration: TimeInterval = 60,
         touchSettings: CaptureTouchSettings? = nil,
         appSettings: CaptureAppSettings? = nil,
+        penDeadBand: (@Sendable () async -> CapturePenDeadBand?)? = nil,
         penBindingsAtFinish: (() -> CapturePenBindings?)? = nil,
         everSeenTools: [String]? = nil,
         settingsIdentity: CaptureSettingsIdentity? = nil,
@@ -350,6 +351,15 @@ final class CaptureEngine: ObservableObject {
             let survey = await Task.detached(priority: .utility) { HardwareSurveyProbe.run() }.value
             guard let self, self.captureStartTime == sessionStart else { return }
             self.capturedHardwareSurvey = survey
+        }
+        // Read without blocking main, which a stuck tablet write on the pen
+        // thread would otherwise freeze.
+        if let penDeadBand {
+            Task { [weak self] in
+                let band = await penDeadBand()
+                guard let self, self.captureStartTime == sessionStart else { return }
+                self.capturedAppSettings?.penDeadBand = band
+            }
         }
         bluetoothLinkMonitor = bluetoothAddressCandidate.flatMap {
             BluetoothLinkMonitor(addressCandidate: $0)

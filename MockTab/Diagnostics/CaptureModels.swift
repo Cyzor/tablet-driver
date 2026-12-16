@@ -773,7 +773,7 @@ struct CaptureAppSettings: Codable {
     var doubleClickTravel: Double?
     var relativeCursorMovement: Bool?
     var invertRotation: Bool?
-    /// The pen dead band at capture start, as the pen thread holds it:
+    /// The pen dead band just after capture start, as the pen thread holds it:
     /// width from the current settings, width last applied to a report (0
     /// before the pen first enters range), the stored setting (-1 for the
     /// tablet's default), and the product IDs the default came from.
@@ -806,7 +806,7 @@ struct CaptureAppOverride: Codable {
 }
 
 /// See `CaptureAppSettings.penDeadBand`.
-struct CapturePenDeadBand: Codable {
+struct CapturePenDeadBand: Codable, Sendable {
     var width: Int
     var lastApplied: Int
     var setting: Int
