@@ -971,10 +971,13 @@ final class TabletManager: ObservableObject {
         source.removeDriverSlot(forRawProductID: rawPID)
         target.installDriver(driver, forRawProductID: rawPID)
         transport.home = target
-        // Retarget on HIDThread, between reports, so none is split across
-        // the two contexts.
+        // Release the source's pen first, then retarget on HIDThread between
+        // reports, so none is split across the two contexts and the source's
+        // exit posts before the target's first entry.
         let handle = transport.handle
+        let sourceInjector = source.injector
         HIDThread.shared.perform {
+            sourceInjector.releaseHeldStateForDisconnect()
             handle.context = target
         }
 
