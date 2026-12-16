@@ -26,6 +26,9 @@ build() {
 }
 
 export MOCKTAB_HWCHECK_WORK="$WORK/hardware-check"
+# The TabletKit the other harnesses share, so the checkers don't build their own.
+MOCKTAB_HWCHECK_KIT="$(tabletkit_dir)"
+export MOCKTAB_HWCHECK_KIT
 build hardware-check bash "$T/hardware-check/hardware-check.sh" --build-only
 build key-order bash "$T/hardware-check/key-order.sh" --build-only
 build recording-check sh "$T/recording-check/run.sh" --build-only

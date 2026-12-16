@@ -59,8 +59,9 @@ fi
 
 mkdir -p "$WORK/bin" "$RESULTS" "$WORK/tabletkit"
 # The Wacom check decodes with TabletKit, built here as a plain library.
-KIT="$WORK/tabletkit"
-if [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift' -newer "$KIT/libTabletKit.a") ]]; then
+# MOCKTAB_HWCHECK_KIT names one already built, as the tests share theirs.
+KIT="${MOCKTAB_HWCHECK_KIT:-$WORK/tabletkit}"
+if [[ -z "${MOCKTAB_HWCHECK_KIT:-}" ]] && [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift' -newer "$KIT/libTabletKit.a") ]]; then
     echo "hardware-check: building TabletKit for the checker"
     swiftc -O -parse-as-library -module-name TabletKit -package-name TabletKit -emit-module \
         -emit-module-path "$KIT/TabletKit.swiftmodule" -emit-library -static -o "$KIT/libTabletKit.a" \

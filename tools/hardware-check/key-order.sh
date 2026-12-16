@@ -10,7 +10,7 @@ set -euo pipefail
 ROOT="$(git -C "$(dirname "$0")/../.." rev-parse --show-toplevel)"
 HERE="$ROOT/tools/hardware-check"
 WORK="${MOCKTAB_HWCHECK_WORK:-/tmp/mocktab-hwcheck}"
-KIT="$WORK/tabletkit"
+KIT="${MOCKTAB_HWCHECK_KIT:-$WORK/tabletkit}"
 FIGURES="$ROOT/MockTab/Figures"
 SETTINGS="$ROOT/MockTab/Settings"
 # The files MockTabTests compiles for the control map.
@@ -19,8 +19,8 @@ SOURCES=("$HERE/wacom-key-order.swift" "$FIGURES/TabletControlMap.swift" "$FIGUR
          "$SETTINGS/Model/ButtonBinding.swift" "$SETTINGS/Serialization/UnknownFieldsCodec.swift")
 
 mkdir -p "$WORK/bin" "$KIT"
-# Same TabletKit build as hardware-check.sh.
-if [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift' -newer "$KIT/libTabletKit.a") ]]; then
+# Same TabletKit build and override as hardware-check.sh.
+if [[ -z "${MOCKTAB_HWCHECK_KIT:-}" ]] && [[ ! -f "$KIT/libTabletKit.a" || -n $(find "$ROOT/TabletKit/Sources/TabletKit" -name '*.swift' -newer "$KIT/libTabletKit.a") ]]; then
     echo "key-order: building TabletKit"
     swiftc -O -parse-as-library -module-name TabletKit -package-name TabletKit -emit-module \
         -emit-module-path "$KIT/TabletKit.swiftmodule" -emit-library -static -o "$KIT/libTabletKit.a" \
