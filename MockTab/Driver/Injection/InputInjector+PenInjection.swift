@@ -582,9 +582,6 @@ extension InputInjector {
         }
     }
 
-    /// The current report is stale backlog (see `staleReportThresholdMs`), so
-    /// its hover move should be skipped. Skipped outright, not throttled: a
-    /// throttled sample still visibly replayed old positions.
     /// Names the action a pen-button change fired in the capture log, so a
     /// button that decodes but does nothing shows where it stopped.
     private func noteButtonForCapture(_ n: Int, down: Bool, binding: ButtonBinding) {
@@ -604,6 +601,9 @@ extension InputInjector {
             "\(end) \(down ? "down" : "up") → \(kind.rawValue)\(skipped.map { " (\($0))" } ?? ""), tool 0x\(String(format: "%04X", pen.toolCode))")
     }
 
+    /// The current report is stale backlog (see `staleReportThresholdMs`), so
+    /// its hover move is skipped outright. A throttled sample still visibly
+    /// replayed old positions.
     private func isStaleHoverMove() -> Bool {
         guard InputInjector.currentReportTimestampNs != 0 else { return false }
         let nowNs = UInt64(Double(mach_absolute_time()) * LatencyProbe.timebaseFactor)
@@ -808,8 +808,9 @@ extension InputInjector {
         ThreadContract.expectPenThread()
         if let timer = weakSignalExitTimer { CFRunLoopTimerSetNextFireDate(timer, .greatestFiniteMagnitude) }
         // Posted here, not by the caller, so every exit tells apps, including
-        // the Xencelabs debounce, the stuck-proximity watchdog, and disconnect. Exit reports carry no tool, so a leaving eraser
-        // takes the identity it entered with.
+        // the Xencelabs debounce, the stuck-proximity watchdog, and
+        // disconnect. Exit reports carry no tool, so a leaving eraser takes
+        // the identity it entered with.
         if lastProximity {
             postProximityEvent(
                 entering: false, at: smoother.smoothedPoint, eraser: activeToolIsEraser)

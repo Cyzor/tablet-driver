@@ -125,16 +125,14 @@ extension InputInjector {
         }
     }
 
-    /// Releases any synthetic modifier keys currently held by tablet button bindings.
-    /// Posts one `.flagsChanged` event per held modifier bit, then clears all state.
-    /// Safe to call when `groundTruthSyntheticFlags` is already empty (no-op).
+    /// Releases every modifier the tablet's bindings hold, one `.flagsChanged`
+    /// per bit. No-op when none is held.
     func releaseAllSyntheticModifiers() {
         guard !groundTruthSyntheticFlags.isEmpty else { return }
         let toRelease = groundTruthSyntheticFlags
         let systemBefore = CGEventSource.flagsState(.hidSystemState).rawValue & ModifierMath.managedMask
         modLog.info("releaseAll: clearing 0x\(String(toRelease.rawValue, radix: 16), privacy: .public) (system=0x\(String(systemBefore, radix: 16), privacy: .public))")
 
-        // Clear ground truth and ref counts before posting.
         groundTruthSyntheticFlags = []
         for key in modifierRefCounts.keys { modifierRefCounts[key] = 0 }
         lastSyntheticFlagChangeAt = ProcessInfo.processInfo.systemUptime
@@ -146,9 +144,9 @@ extension InputInjector {
             systemFlags: CGEventSource.flagsState(.hidSystemState).rawValue,
             remainingSyntheticFlags: SharedAuxModifierState.shared.groundTruthFlags.rawValue))
 
-        // One flagsChanged per bit with its canonical keycode. Posted DIRECTLY (not via
-        // finalizeAndPost) to avoid having currentEventFlags re-stamp the stale system value
-        // back in.  Many apps (Electron, Cocoa text input) silently ignore keycode-0 events.
+        // Posted here, not through `finalizeAndPost`, which would stamp the
+        // stale system flags back in. Each carries its keycode: Electron and
+        // Cocoa text input ignore keycode 0.
         for (bit, keyCode) in Self.modifierKeyCodes where toRelease.contains(bit) {
             guard let e = CGEvent(source: sessionSource) else { continue }
             e.type = .flagsChanged
@@ -380,8 +378,6 @@ extension InputInjector {
     @MainActor
     func installFlagsChangedTap() {
         tapTarget.injector = self
-        // Listen-only tap at the session level for modifier changes. It never
-        // modifies events, just observes them.
         let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .tailAppendEventTap,
@@ -396,14 +392,14 @@ extension InputInjector {
         }
         flagsChangedTap = tap
         let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        // Register on HIDThread so the tap callback and inject() share one thread.
-        // tapLastPhysicalFlags is therefore written and read without cross-thread races.
+        // On HIDThread, so the callback and `inject` share `tapLastPhysicalFlags`
+        // without a lock.
         CFRunLoopAddSource(HIDThread.shared.runLoop, runLoopSource, .commonModes)
         flagsChangedTapSource = runLoopSource
-        // Warm the cache before enabling so the first tap callback has a valid baseline.
+        // Seed the cache, so moves before the first keypress have a baseline.
         tapLastPhysicalFlags = CGEventSource.flagsState(.hidSystemState).rawValue & ModifierMath.managedMask
-        // Seed the stamp too, or every move before the first keypress drops
-        // physical bits. Wall clock is honest here: no event is behind it.
+        // And its stamp, or those moves lose physical bits. Wall clock is
+        // honest here: no event is behind it.
         tapLastPhysicalFlagsAtNs =
             UInt64(Double(mach_absolute_time()) * LatencyProbe.timebaseFactor)
         CGEvent.tapEnable(tap: tap, enable: true)
@@ -495,9 +491,8 @@ extension InputInjector {
                 mouseEventSource: sessionSource, mouseType: type,
                 mouseCursorPosition: location, mouseButton: button)
         else { return }
-        // subtype must be set first — tabletEvent fields are stored in a union
-        // keyed by subtype; Photoshop reads tabletEventPointPressure (the tablet
-        // union), not mouseEventPressure; both must be set for full app coverage.
+        // Subtype first: the tablet fields live in a union keyed by it.
+        // Photoshop reads the tablet pressure, not the mouse one; set both.
         e.setIntegerValueField(.mouseEventSubtype, value: 1)
         e.setIntegerValueField(.tabletEventDeviceID, value: tabletDeviceID)
         e.setIntegerValueField(.tabletEventPointButtons, value: 1)
@@ -707,9 +702,8 @@ extension InputInjector {
         e.setIntegerValueField(
             .tabletProximityEventTabletID,
             value: Int64(deviceProductID))
-        // Tip and eraser ends get distinct pointerIDs so apps that track tool identity
-        // separately (e.g. Procreate, Clip Studio) don't conflate the two ends.
-        // 0x0002 = pen tip, 0x0082 = eraser (high bit marks the "other end" of the same pen).
+        // Tip 0x0002, eraser 0x0082: apps that track each end (Clip Studio)
+        // must not merge the two.
         let pointerID: Int64 = eraser ? 0x0082 : 0x0002
         e.setIntegerValueField(.tabletProximityEventPointerID, value: pointerID)
         e.setIntegerValueField(.tabletProximityEventDeviceID, value: tabletDeviceID)
@@ -758,7 +752,7 @@ extension InputInjector {
         e.setIntegerValueField(
             .tabletProximityEventVendorUniqueID,
             value: vendorPtr << 32 | Int64(pen.toolSerial))
-        // Wacom's mask minus abs Z (hover height), which we don't send: device
+        // Wacom's mask minus abs Z (hover height), which MockTab doesn't send: device
         // ID, abs X/Y, buttons, tilt X/Y, pressure, orientation; plus rotation
         // for Art Pens (Photoshop's Rotation brush control checks it). Tilt
         // stays even on tablets without it: no registry or catalog field says
@@ -819,9 +813,9 @@ extension InputInjector {
                 mouseEventSource: sessionSource, mouseType: type,
                 mouseCursorPosition: location, mouseButton: .right)
             {
-                // Match OTD's event format: subtype=1 + devID + ptBtns, pressure explicitly 0.
-                // CGEvent auto-sets mouseEventPressure=1.0 on mouseDown; zeroing it prevents
-                // apps like QGIS, SketchUp from treating the button press as a tip contact.
+                // OTD's format: subtype 1, device ID, buttons, and pressure 0.
+                // A mouse-down defaults to pressure 1, which QGIS and SketchUp
+                // take for a tip contact.
                 e.setIntegerValueField(.mouseEventSubtype, value: 1)
                 e.setIntegerValueField(.tabletEventDeviceID, value: tabletDeviceID)
                 e.setIntegerValueField(.tabletEventPointButtons, value: down ? 2 : 0)  // bit 1 = right
@@ -837,9 +831,7 @@ extension InputInjector {
                 mouseEventSource: sessionSource, mouseType: type,
                 mouseCursorPosition: location, mouseButton: .center)
             {
-                // Match OTD's event format: subtype=1 + devID + ptBtns, pressure explicitly 0.
-                // CGEvent auto-sets mouseEventPressure=1.0 on mouseDown; zeroing it prevents
-                // apps like SketchUp from treating the button press as a tip contact.
+                // Same format as the right click above.
                 e.setIntegerValueField(.mouseEventSubtype, value: 1)
                 e.setIntegerValueField(.tabletEventDeviceID, value: tabletDeviceID)
                 e.setIntegerValueField(.tabletEventPointButtons, value: down ? 4 : 0)
@@ -945,9 +937,8 @@ extension InputInjector {
             Task { @MainActor in ButtonOpenAction.open(url) }
         }
 
-        // Safety valve: if nothing is physically held on the tablet but we still
-        // believe a synthetic modifier (or plain keyCombo key) is pressed, it is
-        // by definition a leak.
+        // Safety valve: a synthetic modifier or combo key with nothing held on
+        // the tablet is a leak.
         if tabletIsQuiescent {
             if !groundTruthSyntheticFlags.isEmpty { releaseAllSyntheticModifiers() }
             if !heldKeyComboRefCounts.isEmpty { releaseAllHeldKeyComboKeys() }
@@ -1034,9 +1025,8 @@ extension InputInjector {
             }
         }
 
-        // Track the plain key itself so a lost up-transition can still be
-        // caught by the same watchdogs that protect modifier bits — see
-        // `heldKeyComboRefCounts`.
+        // Tracked like modifier bits, so the same watchdogs catch a lost up;
+        // see `heldKeyComboRefCounts`.
         if !isModifierOnly {
             let key = CGKeyCode(binding.keyCode)
             var counts = isAux ? heldAuxKeyComboRefCounts : heldKeyComboRefCounts
@@ -1335,8 +1325,8 @@ extension InputInjector {
         for injector in allLiveInjectors where injector.isActive && injector.lastProximity {
             return injector
         }
-        // No pen currently in proximity — prefer the active context's injector
-        // (the pen the user is about to move) over an aux-only accessory.
+        // No pen in range: prefer the active tablet, whose pen comes next,
+        // over an aux-only accessory.
         for injector in allLiveInjectors where injector.isActive {
             return injector
         }
@@ -1352,9 +1342,7 @@ extension InputInjector {
     /// Finder's browser.
     func postPanScroll(_ intent: PanScrollTracker.Intent) {
         guard case .scroll(let dx, let dy, let phase) = intent else { return }
-        // Read once and reuse below — the wheel event and its companion
-        // gesture event describe the same instant, so a second WindowServer
-        // round-trip a few microseconds later gains nothing.
+        // Read once: the wheel event and its companion describe one instant.
         let loc = panAnchor ?? currentCursorPosition()
         // See postTouchScrollGesture (InputInjector+Touch.swift) for why this
         // companion event exists and why it's posted before the wheel event.
@@ -1419,8 +1407,9 @@ extension InputInjector {
     ///
     /// A phased began/changed/ended stream is enough for `NSScrollView` apps
     /// to coast on their own, but apps that build their own physics from
-    /// gesture deltas (Safari, Firefox, Affinity) need a momentum stream, which `CGEventPost` gets from no
-    /// trackpad hardware. Scroll phase stays 0 while momentum phase runs: both
+    /// gesture deltas (Safari, Firefox, Affinity) need a momentum stream,
+    /// which no trackpad hardware sends for posted events. Scroll phase stays
+    /// 0 while momentum phase runs: both
     /// nonzero confuses AppKit and WebKit.
     func postScrollMomentum(dx: Double, dy: Double, phase: MomentumPhase) {
         guard

@@ -236,7 +236,7 @@ extension InputInjector {
         lastStrip2Pos = touchStrip2Active ? s2pos : 0xFF
     }
 
-    // MARK: - Relative wheel (IntuosV3 PTK-x70 side scroll wheels)
+    // MARK: - Gesture close and dials (PTK-x70, Quick Keys)
 
     /// Ends any open zoom/rotate gesture on any ring or dial. Called before a
     /// mode change. Settings edits don't call it: the idle timer and
