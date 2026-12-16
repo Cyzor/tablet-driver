@@ -24,9 +24,9 @@ Each piece of state belongs to one thread, and only that thread changes it. The 
 | Decoding: decoder state, the report buffer, and Bluetooth batch pacing | Pen thread | It doesn't |
 | `InputInjector`: the pen, buttons, modifiers, touch, gestures, and their timers | Pen thread | Main sends a block, as tool changes and app switches do, or reads through the async `HIDThread.value`, as the Info pane and captures do |
 | `InjectionSnapshot` | Built on main, read on the pen thread | Main installs each new one with a block, in `observeInjectionSnapshot()` |
-| Messages to a tablet: lights, small screens, display controls, and the record of what was last sent | Pen thread | `DeviceContext.onHIDThread(_:)` |
+| Messages to a tablet: lights, small screens, display controls, and the record of what was last sent | Pen thread decides; each tablet's output queue writes | `DeviceContext.onHIDThread(_:)` |
 | `TabletManager`, `DeviceContext`, `TabletSettings`, and `DeviceRegistry` | Main | The pen thread hops with `Task { @MainActor in … }` |
-| Connecting and closing devices, init steps, and the hardware serial read | Main | The pen thread hops to main, as it does to resend init steps |
+| Connecting and closing devices, init steps, and the hardware serial read | Main starts them; each tablet's output queue does the writes and reads | The pen thread hops to main, as it does to resend init steps |
 | Collect Device Data's recorders and probes | Either, behind a lock | Both read and write under the lock |
 
 The compiler checks main's side of the table: those types are `@MainActor`. Debug builds check the pen thread's side: `ThreadContract.expectPenThread()` sits at the start of code the pen thread owns. A call from the wrong thread logs a fault once per call site, and the app carries on. To watch for them:
@@ -132,8 +132,58 @@ CI runs all three.
 
 - **Decoders read nothing from the outside world.** No files, clocks, or shared state. The session passes in everything a decoder needs.
 - **Each piece of state belongs to one thread.** The other thread sends work over instead of touching it. See the table in [Two Threads](#two-threads).
-- **Messages to a tablet go out on the pen thread,** through `DeviceContext.onHIDThread(_:)`, which owns the record of what was last sent. Init steps at connect are the exception: they run on main.
+- **Writes to a tablet never block input.** The pen thread decides what to send, through `DeviceContext.onHIDThread(_:)`, which owns the record of what was last sent. Init steps at connect start on main. Either way, each tablet's own output queue does the writing, so a slow tablet delays only its own messages.
 - **Events post from the pen thread.** macOS allows it, and it saves a delay.
+
+## What macOS Doesn't Promise
+
+MockTab depends on some macOS behavior that no documentation guarantees. When something breaks after a macOS update, check these first. [macOS pen events](Notes/macOS-Pen-Events.md) explains the event fields in detail.
+
+**Posted events**
+
+| MockTab relies on | Where | If it changes |
+|---|---|---|
+| A sample's subtype decides which tablet fields it holds, so it's set before them | `InputInjector+CGEvents.swift` | Pressure, tilt, or rotation reach apps as zero |
+| `maskNonCoalesced` keeps every pen sample | `InputInjector+CGEvents.swift` | Strokes lose detail; brush engines see fewer points |
+| Dragging a window by its title bar follows only drags made with `CGEventCreateMouseEvent` | `InputInjector+CGEvents.swift` | Windows stop following the pen when dragged |
+| A press numbered from the system's own press count pairs with its drags and release | `InputInjector+CGEvents.swift` | Double-clicks go missing, windows fail to activate, or clicks vanish |
+| Setting a scroll's line delta recomputes its point and fixed-point deltas | `InputInjector+CGEvents.swift` | Scrolls jump in coarse steps |
+| AppKit keeps a phased scroll on the view its first motion chose, and moves on when a gesture ends | `PanScrollTracker.swift` | Pan View sticks to one column or one axis, as in the Finder's column view |
+| macOS moves the pointer to a scroll event's location | `InputInjector+CGEvents.swift` (`panAnchor`) | The pointer drifts away from the Pan View badge |
+| Proximity reaches only the frontmost app | `InputInjector+PenInjection.swift`, `AppWatcher.swift` | An app brought forward treats the pen as a mouse until it leaves range |
+| Posted scrolls skip the system's natural-scrolling flip | `InputInjector+AuxInput.swift`, `InputInjector+CGEvents.swift` | Rings and dials scroll the wrong way |
+
+**Other apps' settings, read without an API**
+
+| MockTab relies on | Where | If it changes |
+|---|---|---|
+| Natural scrolling lives in the global key `com.apple.swipescrolldirection` | `InputInjector.swift` | Scroll direction stops following System Settings |
+| Pointer size and colors live in `com.apple.universalaccess` | `PanIndicator.swift` | The Pan View badge stops matching a custom pointer |
+| The Dock's hiding and position live in `com.apple.dock` | `DisplayMapper.swift` | The edge band for revealing a hidden Dock stops working |
+
+**Permissions**
+
+| MockTab relies on | Where | If it changes |
+|---|---|---|
+| On macOS 27.3, `AXIsProcessTrusted` also reads true when the grant covers only chosen apps, and `CGPreflightPostEventAccess` keeps its value from launch | `TabletManager.swift` (`accessibilityInEffect`) | The permission banner reports the wrong state |
+| On macOS 27.3, the permission alert appears only with the assistive technology entitlement | `TabletManager.swift` (`accessibilityPromptCanAppear`) | Allow opens System Settings when an alert would have worked, or the reverse |
+| `tccutil reset` removes a grant that System Settings won't | `PermissionSetup.swift` | Start Over stops working |
+| System Settings opens to a page from the anchors `Privacy_Accessibility` and `Privacy_ListenEvent` | `PermissionSetup.swift` | Allow opens the wrong page |
+
+**Private functions found by name at run time**
+
+| MockTab relies on | Where | If it changes |
+|---|---|---|
+| `IOAVServiceCreateWithService`, `IOAVServiceWriteI2C`, and `IOAVServiceReadI2C` | `DDCLink.swift` | A missing function hides the Cintiq panel controls. A changed signature can crash. |
+| `CoreDisplay_DisplayCreateInfoDictionary` | `HardwareSurveyProbe.swift` | Same, but only during Collect Device Data |
+
+**IOKit**
+
+| MockTab relies on | Where | If it changes |
+|---|---|---|
+| A Bluetooth interface's transport property contains "Bluetooth" | TabletKit's `HID/SessionRouting.swift` | Bluetooth tablets are handled as USB: input pacing, messages to the tablet, and the filter for their extra mouse interface go wrong |
+| A seize requested after an open of the same device is ignored, so seizing means closing and opening again | TabletKit's `Session/TabletConnection.swift` | A touch sensor stays shared with macOS, and a resting hand moves the pointer |
+| A USB tablet's string descriptors can be read through its USB device | TabletKit's `HID/SwitchOn.swift` | Tablets that report their own size fall back to published figures |
 
 ## Where to Start
 
