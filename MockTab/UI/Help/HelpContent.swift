@@ -18,6 +18,8 @@ final class HelpContent {
     nonisolated(unsafe) static let shared = HelpContent()  // main-only
 
     private var sections: [String: String] = [:]
+    /// Each section's text without Markdown, for search; built on first search.
+    private var plainTexts: [String: String] = [:]
 
     private init() { load() }
 
@@ -26,9 +28,36 @@ final class HelpContent {
         sections[section.rawValue] ?? ""
     }
 
+    /// True when the section's title or text contains `query`, ignoring case
+    /// and accents.
+    func section(_ section: HelpSection, contains query: String) -> Bool {
+        if section.title.localizedStandardContains(query) { return true }
+        if plainTexts[section.rawValue] == nil {
+            plainTexts[section.rawValue] = Self.plainText(body(for: section))
+        }
+        return plainTexts[section.rawValue]!.localizedStandardContains(query)
+    }
+
+    /// The words Help shows for `markdown`, one line per block, so a match
+    /// never joins the end of one block with the start of the next.
+    private static func plainText(_ markdown: String) -> String {
+        guard let parsed = try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .full))
+        else { return markdown }
+        var text = ""
+        var block: Int?
+        for run in parsed.runs {
+            let id = run.presentationIntent?.components.first?.identity
+            if block != nil, id != block { text += "\n" }
+            block = id
+            text += String(parsed[run.range].characters)
+        }
+        return text
+    }
+
     /// Re-reads the file from the bundle. Useful during authoring without relaunch.
     func reload() {
         sections = [:]
+        plainTexts = [:]
         load()
     }
 

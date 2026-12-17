@@ -14,14 +14,33 @@ struct HelpPanelView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(HelpSection.allCases, selection: $controller.selectedSection) { section in
-                Label(section.title, systemImage: section.systemImage)
-                    .tag(section)
+            List(selection: $controller.selectedSection) {
+                ForEach(matchingSections) { section in
+                    Label(section.title, systemImage: section.systemImage)
+                        .tag(section)
+                }
+                if matchingSections.isEmpty {
+                    Text(String(localized: "No Matches", comment: "Help sidebar: no section contains the search text"))
+                        .foregroundStyle(.secondary)
+                }
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 220)
+            .navigationSplitViewColumnWidth(min: 160, ideal: Self.sidebarWidth, max: max(220, Self.sidebarWidth))
         } detail: {
             HelpDetailView(section: controller.selectedSection,
-                           fontSizeStep: controller.fontSizeStep)
+                           fontSizeStep: controller.fontSizeStep,
+                           highlight: query,
+                           findStep: controller.findStep,
+                           startAtEnd: controller.findFromEnd == controller.selectedSection,
+                           onPassedEnd: moveToMatchingSection)
+        }
+        .searchable(text: $controller.searchText, placement: .toolbar,
+                    prompt: String(localized: "Search Help", comment: "Help window toolbar: search field placeholder"))
+        // Opens the first matching section when the open one has no match.
+        .onChange(of: controller.searchText) { _ in
+            controller.findFromEnd = nil
+            if let first = matchingSections.first, !matchingSections.contains(controller.selectedSection) {
+                controller.selectedSection = first
+            }
         }
         .navigationSplitViewStyle(.prominentDetail)
         .frame(minWidth: 520, minHeight: 380)
@@ -55,28 +74,54 @@ struct HelpPanelView: View {
     }
 }
 
+extension HelpPanelView {
+    /// Wide enough for the longest section title in this language, bold as
+    /// when selected, plus the icon and the list's insets.
+    static let sidebarWidth: CGFloat = {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        let longest = HelpSection.allCases.map {
+            ($0.title as NSString).size(withAttributes: [.font: font]).width
+        }.max() ?? 0
+        return max(180, ceil(longest) + 64)
+    }()
+
+    private var query: String { controller.searchText.trimmingCharacters(in: .whitespaces) }
+
+    /// Find Next past the last match opens the next section that has one;
+    /// Find Previous past the first opens the previous section at its end.
+    private func moveToMatchingSection(forward: Bool) -> Bool {
+        let sections = matchingSections
+        guard sections.count > 1, let index = sections.firstIndex(of: controller.selectedSection) else { return false }
+        let next = (index + (forward ? 1 : sections.count - 1)) % sections.count
+        controller.findFromEnd = forward ? nil : sections[next]
+        controller.selectedSection = sections[next]
+        return true
+    }
+
+    private var matchingSections: [HelpSection] {
+        query.isEmpty ? HelpSection.allCases
+            : HelpSection.allCases.filter { HelpContent.shared.section($0, contains: query) }
+    }
+}
+
 // MARK: - Detail
 
 private struct HelpDetailView: View {
 
     let section: HelpSection
     let fontSizeStep: Int
+    let highlight: String
+    let findStep: ScrollingDocumentText.FindStep
+    let startAtEnd: Bool
+    let onPassedEnd: (Bool) -> Bool
 
     var body: some View {
-        ScrollView {
-            MarkdownBodyView(source: section.markdownSource, fontSizeStep: fontSizeStep)
-                .frame(maxWidth: 580, alignment: .leading)
-                // Top inset comes from the safe area, not from this padding —
-                // the window is full-size content (see `HelpWindowController`),
-                // so SwiftUI insets the pane by the toolbar's real height and
-                // tracks it when the OS changes that height. The 24pt this used
-                // to hardcode cleared macOS 26's toolbar and hid the first
-                // lines under the taller one on 27.
-                .padding(EdgeInsets(top: 12, leading: 28, bottom: 32, trailing: 28))
-                // Fills the pane so the scroller sits at the window's edge,
-                // not beside the text column.
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        ScrollingDocumentText(
+            blocks: DocumentText.markdown(section.markdownSource),
+            style: .init(size: 13 + CGFloat(fontSizeStep), scalesWithTextSize: false, accentHeadings: true),
+            highlight: highlight,
+            findStep: findStep,
+            startAtEnd: startAtEnd,
+            onPassedEnd: onPassedEnd)
     }
 }

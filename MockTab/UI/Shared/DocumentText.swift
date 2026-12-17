@@ -72,16 +72,48 @@ struct DocumentText: NSViewRepresentable {
     func updateNSView(_ view: NSTextView, context: Context) {
         context.coordinator.onSelectionChange = onSelectionChange
         let scale = style.scalesWithTextSize ? context.environment.textScale : 1
-        // SwiftUI calls this for unrelated reasons; rebuilding the text
-        // would clear the selection, so rebuild only when the input changes.
+        Self.update(view, blocks: blocks, style: style, scale: scale, coordinator: context.coordinator)
+    }
+
+    /// Sets the text only when the input changed: SwiftUI calls updates for
+    /// unrelated reasons, and new text clears the selection. True if set.
+    @discardableResult
+    static func update(_ view: NSTextView, blocks: [Block], style: Style, scale: CGFloat, coordinator: Coordinator) -> Bool {
         let key = Key(blocks: blocks, style: style, scale: scale)
-        guard key != context.coordinator.key else { return }
-        context.coordinator.key = key
-        view.textStorage?.setAttributedString(Self.render(blocks, style: style, scale: scale))
+        guard key != coordinator.key else { return false }
+        coordinator.key = key
+        coordinator.highlight = nil
+        view.textStorage?.setAttributedString(render(blocks, style: style, scale: scale))
         // New text may leave no selection without a selection notice; report
         // it after this update, since SwiftUI state can't change during one.
-        let coordinator = context.coordinator
         DispatchQueue.main.async { coordinator.selectionChanged(in: view) }
+        return true
+    }
+
+    /// Temporary attributes: they color the text without changing it, and a
+    /// copy leaves them behind.
+    /// Marks every match, ignoring case and accents, and returns them in order.
+    @discardableResult
+    static func mark(_ query: String, in view: NSTextView) -> [NSRange] {
+        guard let layout = view.layoutManager, let storage = view.textStorage else { return [] }
+        let text = storage.string as NSString
+        layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
+        guard !query.isEmpty else { return [] }
+        var found: [NSRange] = []
+        var search = NSRange(location: 0, length: text.length)
+        while true {
+            let r = text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], range: search, locale: .current)
+            guard r.location != NSNotFound else { break }
+            found.append(r)
+            search = NSRange(location: NSMaxRange(r), length: text.length - NSMaxRange(r))
+        }
+        for r in found { layout.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor, forCharacterRange: r) }
+        return found
+    }
+
+    static func reveal(_ range: NSRange, in view: NSTextView) {
+        view.scrollRangeToVisible(range)
+        view.showFindIndicator(for: range)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView view: NSTextView, context: Context) -> CGSize? {
@@ -97,6 +129,11 @@ struct DocumentText: NSViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var key: Key?
+        var highlight: String?
+        /// Find Next and Previous step through these.
+        var matches: [NSRange] = []
+        var current = 0
+        var findSerial = 0
         var onSelectionChange: ((Bool) -> Void)?
         private var hadSelection = false
 
@@ -298,6 +335,111 @@ struct DocumentText: NSViewRepresentable {
     }
 }
 
+/// A `DocumentText` that scrolls on its own, in an AppKit scroll view, for
+/// long documents such as Help. Scrolling to a match then goes through the
+/// scroll view that owns the text, which a SwiftUI `ScrollView` can't offer.
+struct ScrollingDocumentText: NSViewRepresentable {
+    let blocks: [DocumentText.Block]
+    var style = DocumentText.Style()
+    /// Marks every match of this text, ignoring case and accents, and
+    /// scrolls the first into view.
+    var highlight = ""
+    /// A new serial moves to the next or previous match.
+    var findStep = FindStep()
+    /// On new text, starts at the last match instead of the first.
+    var startAtEnd = false
+    /// Called when a step passes the first or last match, with the step's
+    /// direction. Returns false to wrap around within this text instead.
+    var onPassedEnd: (_ forward: Bool) -> Bool = { _ in false }
+
+    struct FindStep: Equatable {
+        var serial = 0
+        var forward = true
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        // SwiftUI already places this view below the toolbar.
+        scroll.automaticallyAdjustsContentInsets = false
+
+        let view = ColumnTextView(usingTextLayoutManager: false)
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = false
+        view.isVerticallyResizable = true
+        view.isHorizontallyResizable = false
+        view.autoresizingMask = [.width]
+        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        view.delegate = context.coordinator
+        scroll.documentView = view
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        guard let view = scroll.documentView as? NSTextView else { return }
+        let coordinator = context.coordinator
+        // A text size change keeps the reader's place.
+        let restyled = coordinator.key?.blocks == blocks && coordinator.highlight == highlight
+        let newText = DocumentText.update(view, blocks: blocks, style: style, scale: 1, coordinator: coordinator)
+        if newText || highlight != coordinator.highlight {
+            coordinator.highlight = highlight
+            coordinator.findSerial = findStep.serial
+            // After SwiftUI sizes the view: a scroll made before then shifts
+            // when the frame changes.
+            let query = highlight, startAtEnd = startAtEnd, kept = coordinator.current
+            DispatchQueue.main.async {
+                if newText && !restyled { view.scroll(.zero) }
+                coordinator.matches = DocumentText.mark(query, in: view)
+                coordinator.current = restyled ? min(kept, max(0, coordinator.matches.count - 1))
+                    : startAtEnd ? max(0, coordinator.matches.count - 1) : 0
+                if !coordinator.matches.isEmpty { DocumentText.reveal(coordinator.matches[coordinator.current], in: view) }
+            }
+        } else if findStep.serial != coordinator.findSerial {
+            coordinator.findSerial = findStep.serial
+            step(forward: findStep.forward, in: view, coordinator: coordinator)
+        }
+    }
+
+    private func step(forward: Bool, in view: NSTextView, coordinator: DocumentText.Coordinator) {
+        let count = coordinator.matches.count
+        let next = coordinator.current + (forward ? 1 : -1)
+        if count > 0, (0..<count).contains(next) {
+            coordinator.current = next
+        } else if onPassedEnd(forward) {
+            return
+        } else if count > 0 {
+            coordinator.current = forward ? 0 : count - 1
+        } else {
+            NSSound.beep()
+            return
+        }
+        DocumentText.reveal(coordinator.matches[coordinator.current], in: view)
+    }
+
+    func makeCoordinator() -> DocumentText.Coordinator { DocumentText.Coordinator() }
+}
+
+/// A text view that keeps its lines to a readable width, inset from the
+/// scroll view's edges, however wide the window gets.
+final class ColumnTextView: MarkerQuietTextView {
+    var maxLineWidth: CGFloat = 580
+    var margin = NSSize(width: 28, height: 16)
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        textContainerInset = margin
+        let width = max(100, min(maxLineWidth, size.width - 2 * margin.width))
+        if textContainer?.size.width != width {
+            textContainer?.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        }
+    }
+}
+
 extension NSAttributedString.Key {
     /// Marks a bullet that VoiceOver skips.
     static let listMarker = NSAttributedString.Key("MockTabListMarker")
@@ -305,7 +447,7 @@ extension NSAttributedString.Key {
 
 /// Reads bullets to VoiceOver as spaces, so it speaks the words and not
 /// "bullet". Same length, so ranges still match the visible text.
-final class MarkerQuietTextView: NSTextView {
+class MarkerQuietTextView: NSTextView {
     private func quiet(_ text: NSAttributedString) -> NSMutableAttributedString {
         let out = NSMutableAttributedString(attributedString: text)
         out.enumerateAttribute(.listMarker, in: NSRange(location: 0, length: out.length)) { value, range, _ in

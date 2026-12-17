@@ -132,6 +132,25 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             menu.addItem(.separator())
             addItem(String(localized: "Select All", comment: "Edit menu: select all text"),
                     action: #selector(NSText.selectAll(_:)), key: "a")
+            menu.addItem(.separator())
+            // Only the Help window answers these; elsewhere they gray out.
+            let findTitle = String(localized: "Find", comment: "Edit menu: submenu of search commands")
+            let find = NSMenu(title: findTitle)
+            for (title, action, key, modifiers) in [
+                (String(localized: "Find…", comment: "Edit > Find menu: move to the search field"),
+                 #selector(HelpWindowController.findInHelp(_:)), "f", NSEvent.ModifierFlags.command),
+                (String(localized: "Find Next", comment: "Edit > Find menu: show the next match"),
+                 #selector(HelpWindowController.findNextInHelp(_:)), "g", .command),
+                (String(localized: "Find Previous", comment: "Edit > Find menu: show the previous match"),
+                 #selector(HelpWindowController.findPreviousInHelp(_:)), "g", [.command, .shift]),
+            ] {
+                let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+                item.keyEquivalentModifierMask = modifiers
+                find.addItem(item)
+            }
+            let findItem = NSMenuItem(title: findTitle, action: nil, keyEquivalent: "")
+            findItem.submenu = find
+            menu.addItem(findItem)
             editMenu = menu
         }
 

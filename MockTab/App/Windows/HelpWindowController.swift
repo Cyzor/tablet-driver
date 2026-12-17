@@ -28,6 +28,12 @@ final class HelpWindowController: NSWindowController, ObservableObject {
         }
     }
 
+    /// What the toolbar search field holds; not saved between launches.
+    @Published var searchText = ""
+    @Published var findStep = ScrollingDocumentText.FindStep()
+    /// The section Find Previous last opened, which starts at its last match.
+    var findFromEnd: HelpSection?
+
     @Published var fontSizeStep: Int {
         didSet {
             UserDefaults.standard.set(fontSizeStep, forKey: Self.sizeStepKey)
@@ -119,6 +125,32 @@ final class HelpWindowController: NSWindowController, ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: - Find
+
+    /// Edit > Find > Find…: puts the cursor in the toolbar search field.
+    @objc func findInHelp(_ sender: Any?) {
+        guard let window else { return }
+        if let item = window.toolbar?.items.lazy.compactMap({ $0 as? NSSearchToolbarItem }).first {
+            item.beginSearchInteraction()
+        } else if let field = Self.searchField(in: window.contentView?.superview) {
+            window.makeFirstResponder(field)
+        }
+    }
+
+    @objc func findNextInHelp(_ sender: Any?) { step(forward: true) }
+    @objc func findPreviousInHelp(_ sender: Any?) { step(forward: false) }
+
+    private func step(forward: Bool) {
+        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return NSSound.beep() }
+        findStep = .init(serial: findStep.serial + 1, forward: forward)
+    }
+
+    private static func searchField(in view: NSView?) -> NSSearchField? {
+        guard let view else { return nil }
+        if let field = view as? NSSearchField { return field }
+        return view.subviews.lazy.compactMap { searchField(in: $0) }.first
+    }
+
     /// Reopens the window if it was open when the app last quit.
     func restoreIfWasOpen() {
         if UserDefaults.standard.bool(forKey: Self.openKey) {
@@ -133,6 +165,17 @@ final class HelpWindowController: NSWindowController, ObservableObject {
         UserDefaults.standard.set(visible, forKey: Self.openKey)
         if let frame = window?.frame {
             UserDefaults.standard.set(NSStringFromRect(frame), forKey: Self.frameKey)
+        }
+    }
+}
+
+extension HelpWindowController: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(findNextInHelp(_:)), #selector(findPreviousInHelp(_:)):
+            !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+        default:
+            true
         }
     }
 }
