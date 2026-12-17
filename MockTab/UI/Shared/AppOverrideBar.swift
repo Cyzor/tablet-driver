@@ -106,6 +106,10 @@ struct AppOverrideBar: View {
     /// True when the hovered insertion point is past the last chip (append at
     /// end); the gap then opens on the last chippy-chip's trailing side.
     @State private var dragHoverAtEnd = false
+    /// The chip settling into its slot after a drop, and its remaining
+    /// offset from that slot. It starts where the ghost was released.
+    @State private var landingChipID: String? = nil
+    @State private var landingOffset: CGSize = .zero
 
     /// The row's and viewport's widths, kept out of view state: a live resize
     /// changes the viewport every frame, and only `chipsOverflow` should
@@ -343,7 +347,9 @@ struct AppOverrideBar: View {
                     dragHoverTargetID = targetID
                     dragHoverAtEnd = atEnd
                 },
-                onDrop: { sourceID, index in reorderChip(from: sourceID, toInsertionIndex: index) }
+                onDrop: { sourceID, index, ghostOrigin in
+                    landChip(sourceID, toInsertionIndex: index, from: ghostOrigin)
+                }
             )
             .background(
                 GeometryReader { geo in
@@ -396,6 +402,7 @@ struct AppOverrideBar: View {
                     isSelected: selectedBundleID == override.bundleID,
                     domainKeyCount: override.overriddenKeys.intersection(domainKeys).count
                 )
+                .offset(landingChipID == override.bundleID ? landingOffset : .zero)
                 // While a gap is open the dragged chip gives up its slot, so
                 // the row's width never changes. Growing it tipped a narrow
                 // window in and out of overflow, flickering the scroll bar.
@@ -413,6 +420,8 @@ struct AppOverrideBar: View {
                         )
                     }
                 )
+                // Above its neighbors while it settles.
+                .zIndex(landingChipID == override.bundleID ? 1 : 0)
             }
         }
         .onPreferenceChange(ChipFramesKey.self) { chipGeometry.chipFrames = $0 }
@@ -427,6 +436,51 @@ struct AppOverrideBar: View {
             reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8),
             value: settings.appOverrides.map(\.bundleID)
         )
+    }
+
+    /// Commits a chip drop so the chip settles from where the ghost was
+    /// released, like a Dock tile. The open gap already sits where the chip
+    /// lands, so the reorder and gap close change no other chip's position
+    /// and commit without animation; only the chip's offset animates.
+    private func landChip(_ sourceID: String, toInsertionIndex index: Int, from ghostOrigin: CGPoint) {
+        let slot = reduceMotion ? nil : openGapOrigin()
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            reorderChip(from: sourceID, toInsertionIndex: index)
+            if let slot {
+                landingChipID = sourceID
+                landingOffset = CGSize(width: ghostOrigin.x - slot.x, height: ghostOrigin.y - slot.y)
+            }
+            // Disarmed here rather than when the session ends, so the chip
+            // lands at rest size instead of lifted.
+            dragEnabledID = nil
+            dragSourceWidth = nil
+            dragHoverTargetID = nil
+            dragHoverAtEnd = false
+        }
+        guard slot != nil else { return }
+        // Next turn, once the chip shows at the release point.
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                landingOffset = .zero
+            }
+        }
+        // Once settled, back in line with its neighbors, unless another drag took over.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            if landingChipID == sourceID { landingChipID = nil }
+        }
+    }
+
+    /// The open gap's top-leading corner in the row's coordinate space, which
+    /// is where the dragged chip lands. Nil when no gap is open.
+    private func openGapOrigin() -> CGPoint? {
+        guard let targetID = dragHoverTargetID, let width = dragSourceWidth,
+            let frame = chipGeometry.chipFrames[targetID]
+        else { return nil }
+        // The gap pads the target's leading side, or the last chip's
+        // trailing side, and the frames include that padding.
+        return CGPoint(x: dragHoverAtEnd ? frame.maxX - width : frame.minX, y: frame.minY)
     }
 
     /// Reorders `sourceID` to the given insertion index (0…count, where count
@@ -497,6 +551,7 @@ struct AppOverrideBar: View {
                     }
                 },
                 onArm: {
+                    landingChipID = nil
                     dragEnabledID = bundleID
                     dragSourceWidth = bundleID.flatMap { chipGeometry.chipFrames[$0]?.width }
                 },

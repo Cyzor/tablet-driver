@@ -129,6 +129,10 @@ struct ChipInteractionProxy: NSViewRepresentable {
         /// Global chip, which is fixed and never draggable.
         var dragPayload: String?
         var ghostImage: (() -> NSImage?)?
+        /// The pointer's offset from the chip's top-leading corner when the
+        /// drag began. The ghost keeps it, so a drop target can place the
+        /// ghost from the pointer alone.
+        private(set) var ghostGrabOffset: CGSize = .zero
 
         private var sawMouseDown = false
         private var downPointInWindow: NSPoint = .zero
@@ -228,6 +232,10 @@ struct ChipInteractionProxy: NSViewRepresentable {
             writer.setString(payload, forType: chipDragType)
             let item = NSDraggingItem(pasteboardWriter: writer)
 
+            let grab = convert(event.locationInWindow, from: nil)
+            ghostGrabOffset = CGSize(
+                width: grab.x - bounds.minX,
+                height: isFlipped ? grab.y - bounds.minY : bounds.maxY - grab.y)
             item.setDraggingFrame(bounds, contents: ghostImage?())
             beginDraggingSession(with: [item], event: event, source: self)
         }
@@ -299,8 +307,9 @@ struct ChipRowDropZone: NSViewRepresentable {
     /// Called with the chip ID to open a gap before, or nil to clear. The
     /// end-of-row target is reported as the last chip's ID with `atEnd` set.
     var onHover: (String?, Bool) -> Void
-    /// Called with the source ID and the insertion index (0…count).
-    var onDrop: (String, Int) -> Void
+    /// Called with the source ID, the insertion index (0…count), and the
+    /// ghost's top-leading corner in the row's coordinate space.
+    var onDrop: (String, Int, CGPoint) -> Void
 
     func makeNSView(context: Context) -> DropZoneView {
         let v = DropZoneView()
@@ -319,7 +328,7 @@ struct ChipRowDropZone: NSViewRepresentable {
         var geometry = ChipRowGeometry()
         var orderedIDs: [String] = []
         var onHover: ((String?, Bool) -> Void)?
-        var onDrop: ((String, Int) -> Void)?
+        var onDrop: ((String, Int, CGPoint) -> Void)?
 
         /// The current insertion target: an index into `orderedIDs` in the
         /// range 0…count, where `count` means "past the last chip."
@@ -408,7 +417,12 @@ struct ChipRowDropZone: NSViewRepresentable {
                 let source = sourceID(from: sender),
                 let index = insertionIndex(atWindowPoint: sender.draggingLocation, excluding: source)
             else { return false }
-            onDrop?(source, index)
+            let grab = (sender.draggingSource as? ChipInteractionProxy.InteractionView)?.ghostGrabOffset ?? .zero
+            let pointer = convert(sender.draggingLocation, from: nil)
+            let origin = geometry.dropZoneOrigin
+            onDrop?(source, index, CGPoint(
+                x: pointer.x - grab.width + origin.x,
+                y: pointer.y - grab.height + origin.y))
             return true
         }
     }
