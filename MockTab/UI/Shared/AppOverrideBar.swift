@@ -112,10 +112,8 @@ struct AppOverrideBar: View {
     /// re-run the body.
     @State private var chipWidths = ChipRowWidths()
     @State private var chipsOverflow = false
-    /// Current chip frames in the row's coordinate space, for drop hit-testing.
-    @State private var chipFrames: [String: CGRect] = [:]
-    /// The drop-zone overlay's origin in the row's coordinate space.
-    @State private var chipDropZoneOffset: CGPoint = .zero
+    /// Chip frames and the drop zone's origin, for drop hit-testing.
+    @State private var chipGeometry = ChipRowGeometry()
 
     // canScrollTrailing is intentionally imprecise: it stays true even when scrolled
     // all the way right, because the alternative (tracking exact offset via a named
@@ -140,18 +138,13 @@ struct AppOverrideBar: View {
     @State private var renameText = ""
     @State private var pendingDropURLs: [URL] = []
     @State private var showMultiDropAlert = false
-    @State private var cachedRunningApps: [NSRunningApplication] = []
+    /// Where the add menu pops up; built on click, so a pane switch never
+    /// builds an item per running app.
+    @State private var addMenuAnchor = MenuAnchor.Box()
     /// True while the Option key is held — the banner's Reset button becomes
     /// Remove All. Tracked via a local flagsChanged monitor that lives only
     /// while the banner is on screen.
     @State private var optionKeyDown = false
-    /// True after the first refresh fires. Prevents refreshRunningApps() from
-    /// re-running on every pane switch (i.e., every time this bar re-appears
-    /// because its tab became the selected one). Without this guard the @State
-    /// write from refreshRunningApps() triggers a SwiftUI body re-evaluation on
-    /// every tab switch, which causes the GPU compositor to allocate ~400 MB of
-    /// IOSurface backing stores on multi-display retina setups.
-    @State private var hasRefreshedRunningApps = false
 
     private var selectedBundleID: String? { settings.activeAppOverride?.bundleID }
 
@@ -259,28 +252,6 @@ struct AppOverrideBar: View {
                 )
             )
         }
-        .onAppear {
-            guard !hasRefreshedRunningApps else { return }
-            hasRefreshedRunningApps = true
-            refreshRunningApps()
-        }
-        .onChange(of: settings.appOverrides.map(\.bundleID)) { _ in
-            refreshRunningApps()
-        }
-        .onReceive(
-            NSWorkspace.shared.notificationCenter.publisher(
-                for: NSWorkspace.didLaunchApplicationNotification
-            )
-        ) { _ in
-            refreshRunningApps()
-        }
-        .onReceive(
-            NSWorkspace.shared.notificationCenter.publisher(
-                for: NSWorkspace.didTerminateApplicationNotification
-            )
-        ) { _ in
-            refreshRunningApps()
-        }
         .onReceive(
             NotificationCenter.default.publisher(
                 for: NSScroller.preferredScrollerStyleDidChangeNotification
@@ -366,8 +337,7 @@ struct AppOverrideBar: View {
         // space, reported via ChipDropZoneOffsetKey.
         .overlay(
             ChipRowDropZone(
-                chipFrames: chipFrames,
-                originInRowSpace: chipDropZoneOffset,
+                geometry: chipGeometry,
                 orderedIDs: settings.appOverrides.map(\.bundleID),
                 onHover: { targetID, atEnd in
                     dragHoverTargetID = targetID
@@ -384,7 +354,7 @@ struct AppOverrideBar: View {
                 }
             )
         )
-        .onPreferenceChange(ChipDropZoneOffsetKey.self) { chipDropZoneOffset = $0 }
+        .onPreferenceChange(ChipDropZoneOffsetKey.self) { chipGeometry.dropZoneOrigin = $0 }
         .overlay(alignment: .trailing) {
             if canScrollTrailing && !alwaysShowScrollbars {
                 LinearGradient(
@@ -445,7 +415,7 @@ struct AppOverrideBar: View {
                 )
             }
         }
-        .onPreferenceChange(ChipFramesKey.self) { chipFrames = $0 }
+        .onPreferenceChange(ChipFramesKey.self) { chipGeometry.chipFrames = $0 }
         // Animated on the combined hover state: crossing from the last chip
         // to the end-of-row zone keeps the same target ID and only flips
         // `atEnd`, so keying on the ID alone would let that gap teleport.
@@ -528,7 +498,7 @@ struct AppOverrideBar: View {
                 },
                 onArm: {
                     dragEnabledID = bundleID
-                    dragSourceWidth = bundleID.flatMap { chipFrames[$0]?.width }
+                    dragSourceWidth = bundleID.flatMap { chipGeometry.chipFrames[$0]?.width }
                 },
                 onDisarm: {
                     dragEnabledID = nil
@@ -612,8 +582,8 @@ struct AppOverrideBar: View {
         // Active selection uses a translucent accent tint rather than a full
         // accent fill; the Global chip is always visible, and a
         // solid accent pill reads as louder than a near-permanent element
-        // should. Unselected chips use the system hierarchical fill so light/
-        // dark, vibrancy, and Increase Contrast are hop-ons.  You’re gonna get hop-ons.
+        // should. Unselected chips use the system hierarchical fill, so light
+        // and dark, vibrancy, and Increase Contrast come with it.
         let background: AnyShapeStyle = {
             if showsActiveSelection { return AnyShapeStyle(Color(nsColor: .controlAccentColor).opacity(0.22)) }
             if showsInactiveSelection { return AnyShapeStyle(Color(nsColor: .unemphasizedSelectedContentBackgroundColor)) }
@@ -687,52 +657,45 @@ struct AppOverrideBar: View {
     // MARK: - Add menu
 
     private var addMenu: some View {
-        Menu {
-            if cachedRunningApps.isEmpty {
-                Text("No other apps running")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(cachedRunningApps, id: \.bundleIdentifier) { app in
-                    Button {
-                        addApp(bundleID: app.bundleIdentifier ?? "", name: app.localizedName ?? "")
-                    } label: {
-                        if let bundleID = app.bundleIdentifier,
-                            let icon = appIconCached(bundleID: bundleID)
-                        {
-                            Label {
-                                Text(app.localizedName ?? "")
-                            } icon: {
-                                Image(nsImage: icon)
-                            }
-                        } else {
-                            Text(app.localizedName ?? "")
-                        }
-                    }
-                }
-            }
-
-            Divider()
-
-            Button {
-                browseForApp()
-            } label: {
-                Label("Other…", systemImage: "folder")
-            }
-        } label: {
-            // Titled, or the menu takes the symbol's own description
+        Button(action: showAddMenu) {
+            // Titled, or the button takes the symbol's own description
             // ("Add to Home Screen") as its name.
             Label("Add app override", systemImage: "plus.app.fill")
                 .labelStyle(.iconOnly)
-                .appFont(size: 36, weight: .semibold)
-                .foregroundStyle(Color.accentColor)
+                .appFont(size: 18, weight: .semibold)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        // The menu draws its label in the full label color, ignoring
-        // foregroundStyle; dim it to scroll-bar tone instead.
+        .buttonStyle(.borderless)
+        .background(MenuAnchor(box: addMenuAnchor))
+        // Label color at half strength, the scroll-bar tone.
         .opacity(0.5)
         .help("Add a per-app override, or drag an app here from Finder or the Dock")
+    }
+
+    private func showAddMenu() {
+        guard let anchor = addMenuAnchor.view else { return }
+        let menu = NSMenu()
+        let apps = runningAppsToOffer()
+        if apps.isEmpty {
+            let item = NSMenuItem(
+                title: String(localized: "No other apps running"), action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        for app in apps {
+            let icon = app.icon.map { Self.downsampledIcon($0, pointSize: chipIconSize) }
+            menu.addItem(ClosureMenuItem(title: app.localizedName ?? "", image: icon) {
+                addApp(bundleID: app.bundleIdentifier ?? "", name: app.localizedName ?? "")
+            })
+        }
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(
+            title: String(localized: "Other…"),
+            image: NSImage(systemSymbolName: "folder", accessibilityDescription: nil),
+            handler: browseForApp))
+        let below = anchor.isFlipped ? anchor.bounds.maxY + 4 : anchor.bounds.minY - 4
+        menu.popUp(positioning: nil, at: NSPoint(x: anchor.bounds.minX, y: below), in: anchor)
     }
 
     // MARK: - Drop handling
@@ -853,11 +816,11 @@ struct AppOverrideBar: View {
         return NSImage(cgImage: resized, size: NSSize(width: pointSize, height: pointSize))
     }
 
-    private func refreshRunningApps() {
+    private func runningAppsToOffer() -> [NSRunningApplication] {
         let myBundleID = Bundle.main.bundleIdentifier ?? ""
         let registered = Set(settings.appOverrides.map(\.bundleID))
 
-        cachedRunningApps = NSWorkspace.shared.runningApplications
+        return NSWorkspace.shared.runningApplications
             .filter {
                 $0.activationPolicy == .regular
                 && ($0.bundleIdentifier ?? "") != myBundleID

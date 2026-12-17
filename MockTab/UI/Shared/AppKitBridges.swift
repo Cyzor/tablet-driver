@@ -116,3 +116,44 @@ struct RightClickMenuHost: NSViewRepresentable {
         }
     }
 }
+
+/// A zero-size view for popping an `NSMenu` beneath a SwiftUI control. The
+/// box survives updates, so the control's action reaches the current view.
+struct MenuAnchor: NSViewRepresentable {
+    final class Box {
+        weak var view: NSView?
+    }
+
+    let box: Box
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        box.view = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        box.view = nsView
+    }
+}
+
+/// A menu item that runs a closure, for menus built on demand.
+final class ClosureMenuItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(title: String, image: NSImage?, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        target = self
+        self.image = image
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    @objc private func run() {
+        handler()
+    }
+}

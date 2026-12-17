@@ -273,6 +273,17 @@ struct ChipCollapsedDragSource: ViewModifier {
 
 // MARK: - Chip row drop zone (manual NSDraggingDestination)
 
+/// Chip frames and the drop zone's origin, in the row's coordinate space.
+/// A reference, so each layout pass's report reaches the drop zone without
+/// re-running the bar's body and laying it out again.
+@MainActor
+final class ChipRowGeometry {
+    /// Current chip frames, keyed by bundle ID.
+    var chipFrames: [String: CGRect] = [:]
+    /// The drop zone's origin; chip frames are translated by subtracting it.
+    var dropZoneOrigin: CGPoint = .zero
+}
+
 /// Transparent overlay spanning the chip row that owns drop handling for
 /// chip-reorder drags. Hit-tests the pointer against the chips' *current*
 /// frames (reported per layout pass via `ChipFramesKey`) to drive the
@@ -281,11 +292,8 @@ struct ChipCollapsedDragSource: ViewModifier {
 /// ScrollView's content, so it can accept drops past the last chip without
 /// the ScrollView's intrinsic-sizing trap.
 struct ChipRowDropZone: NSViewRepresentable {
-    /// Current chip frames in the row's coordinate space, keyed by bundle ID.
-    var chipFrames: [String: CGRect]
-    /// This overlay's origin within that same coordinate space — chip frames
-    /// are translated by subtracting it before hit-testing.
-    var originInRowSpace: CGPoint
+    /// Chip frames and this overlay's origin, read at hover time.
+    var geometry: ChipRowGeometry
     /// Chip order, used to derive the insertion index from the hit frame.
     var orderedIDs: [String]
     /// Called with the chip ID to open a gap before, or nil to clear. The
@@ -301,16 +309,14 @@ struct ChipRowDropZone: NSViewRepresentable {
     }
 
     func updateNSView(_ v: DropZoneView, context: Context) {
-        v.chipFrames = chipFrames
-        v.originInRowSpace = originInRowSpace
+        v.geometry = geometry
         v.orderedIDs = orderedIDs
         v.onHover = onHover
         v.onDrop = onDrop
     }
 
     class DropZoneView: NSView {
-        var chipFrames: [String: CGRect] = [:]
-        var originInRowSpace: CGPoint = .zero
+        var geometry = ChipRowGeometry()
         var orderedIDs: [String] = []
         var onHover: ((String?, Bool) -> Void)?
         var onDrop: ((String, Int) -> Void)?
@@ -347,7 +353,8 @@ struct ChipRowDropZone: NSViewRepresentable {
             // Chip frames arrive in the row's coordinate space; translate
             // them into this overlay's local space before hit-testing.
             func localFrame(_ id: String) -> CGRect? {
-                chipFrames[id]?.offsetBy(dx: -originInRowSpace.x, dy: -originInRowSpace.y)
+                let origin = geometry.dropZoneOrigin
+                return geometry.chipFrames[id]?.offsetBy(dx: -origin.x, dy: -origin.y)
             }
             let candidates = orderedIDs.filter { $0 != sourceID }
             for (index, id) in orderedIDs.enumerated() where id != sourceID {
