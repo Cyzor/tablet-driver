@@ -121,8 +121,16 @@ let keyPatterns = [
     #"resolveLayer\(for:\s*"([^"]+)""#,
     #"@AppStorage\(\s*"([^"]+)""#,
     #"\b(?:\w*Key|key)\s*(?::\s*String)?\s*=\s*"([^"]+)""#,
+    // Helpers that take a key: turns, profile summaries, and migration.
+    #"\b(?:changed\(\\\.\w+,|bindings\(|put\(|binding\(|list\(|data\(for:|defaultsKey:)\s*"([^"]+)""#,
+    // Domain dictionaries read by configuration import and export.
+    #"\b(?:values|domain)\[(?:\w+\s*\+\s*)?"([^"]+)"\]"#,
+    // Registry keys added onto a prefix.
+    #"\+\s*"(_[A-Za-z]\w*)""#,
+    // The binding table captures record.
+    #"\("\w+",\s*"(\w+)",\s*tool\."#,
 ]
-let listPattern = #"static let \w*Keys\s*(?::\s*\[String\])?\s*=\s*\[([^\]]*)\]"#
+let listPattern = #"static let \w*Keys\s*(?::\s*(?:\[String\]|Set<String>|\[\(String, String\)\]))?\s*=\s*\[([^\]]*)\]"#
 let identifier = try! NSRegularExpression(pattern: #"^[A-Za-z_][A-Za-z0-9_]*$"#)
 
 // Literals the patterns catch that aren't keys in MockTab's domain.
@@ -154,7 +162,9 @@ for (name, files) in named.sorted(by: { $0.key < $1.key }) {
         expect(false, "\(name) (in \(files.sorted().joined(separator: ", "))) isn't in SettingKey.all")
         continue
     }
-    expect(!key.retired, "\(name) is retired but \(files.sorted().joined(separator: ", ")) still names it")
+    // Reading old configuration files is what retired keys are kept for.
+    let readers = files.subtracting(["MockTab/Settings/Serialization/LegacyConfigurationReader.swift"])
+    expect(!key.retired || readers.isEmpty, "\(name) is retired but \(readers.sorted().joined(separator: ", ")) still names it")
 }
 for key in SettingKey.all where !key.retired {
     let literal = key.isFamily ? "\"\(key.name)" : "\"\(key.name)\""
