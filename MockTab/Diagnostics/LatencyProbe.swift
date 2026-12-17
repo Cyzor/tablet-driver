@@ -8,26 +8,18 @@ import os
 
 /// Delivery-latency probe for HID input reports.
 ///
-/// Measures kernel-receipt → callback-entry latency from the timestamp
-/// supplied by `IOHIDDeviceRegisterInputReportWithTimeStampCallback`
-/// (mach absolute time stamped when the kernel received the report).
-/// Sustained spikes here mean HIDThread is being starved by system load —
-/// the precondition for promoting it to a time-constraint (real-time)
-/// scheduling policy.
+/// Measures the time from the kernel receiving a report to its callback,
+/// from the timestamp `IOHIDDeviceRegisterInputReportWithTimeStampCallback`
+/// supplies. Sustained spikes mean system load is starving HIDThread
+/// despite its time-constraint policy.
 ///
-/// Cost per report: one `mach_absolute_time()` call, one
-/// `clock_gettime_nsec_np` read, and a few double ops. No allocations, no
-/// timers, no mach traps. All writes happen on HIDThread; reads from
-/// the diagnostics UI are non-atomic snapshots (same tolerated-torn-read
-/// pattern as `CursorSmoother.jitterLevel`) — a stale value is harmless.
+/// Cost per report: two clock reads and a few double ops; no allocations,
+/// timers, or mach traps.
 ///
-/// `@unchecked Sendable`: every stored property is an independently
-/// torn-read-tolerant scalar (`Double`/`UInt64`), never combined into a
-/// value needing cross-field consistency — reading `averageMs` from one
-/// instant and `stallCount` from another still gives a meaningful, if
-/// stale, snapshot. Writes happen only on `HIDThread`. A future field whose
-/// meaning depends on another field's value at the same instant breaks
-/// this and needs real synchronization instead.
+/// `@unchecked Sendable`: only HIDThread writes, and every property is a
+/// scalar the diagnostics UI may read torn or stale without harm, as with
+/// `CursorSmoother.jitterLevel`. A field whose meaning depends on another
+/// field at the same instant would need real synchronization.
 final class LatencyProbe: @unchecked Sendable {
 
     static let shared = LatencyProbe()
@@ -84,14 +76,11 @@ final class LatencyProbe: @unchecked Sendable {
         settlingDeadline = mach_absolute_time() &+ ticks
     }
 
-    /// Unified-log channel for stall episodes, so evidence survives without
-    /// the diagnostics pane being open. Lines are emitted at `.info`, which
-    /// the unified log keeps in memory only — `log show` after the fact is
-    /// unreliable. Watch live instead:
+    /// Stall episodes, logged at `.info`, which the unified log keeps in
+    /// memory only. Watch live:
     ///   log stream --level info --predicate 'subsystem == "com.mocktab.latency"'
-    /// To retrieve after the fact, opt the subsystem into disk persistence
-    /// first (survives until reboot, and puts stall logging back in the disk
-    /// path — enable it only for a session that is hunting a stall):
+    /// Or persist the subsystem until restart, only while hunting a stall,
+    /// since it puts stall logging back on the disk path:
     ///   sudo log config --subsystem com.mocktab.latency --mode "level:info,persist:info"
     ///   log show --info --last 1h --predicate 'subsystem == "com.mocktab.latency"'
     private static let log = Logger(subsystem: "com.mocktab.latency", category: "stall")
@@ -103,16 +92,11 @@ final class LatencyProbe: @unchecked Sendable {
     private var burstWorstMs: Double = 0
     private var burstStallCount: UInt64 = 0
 
-    /// Inter-report gap histogram, bucketed at 2/5/10/20/40 ms. Unlike
-    /// `stallCount` (gated on delivery latency vs. `kernelTimestamp`, so it
-    /// is blind to anything delayed *before* the kernel timestamp itself —
-    /// e.g. a transport batching reports upstream of IOHIDManager), this
-    /// buckets `gapMs` unconditionally, so it can distinguish "delivering
-    /// fewer reports, evenly spaced" (mass shifts to one higher bucket)
-    /// from "delivering reports in bursts" (mass split between the lowest
-    /// bucket and a higher one — coalesce-then-flush). Reset per capture
-    /// window via `resetGapHistogram()` so a USB run and a Bluetooth run of
-    /// the same device can be compared without one polluting the other.
+    /// Gaps between reports since launch, bucketed at 2/5/10/20/40 ms.
+    /// `stallCount` can't see delays before the kernel timestamp, such as a
+    /// transport batching reports. This can: fewer, evenly spaced reports
+    /// move the counts up one bucket, while bursts split them between the
+    /// lowest bucket and a higher one.
     /// Six plain counters, not an array: main reads them while HIDThread
     /// writes, which a scalar tolerates and an array's buffer doesn't.
     private var gap0: UInt64 = 0, gap1: UInt64 = 0, gap2: UInt64 = 0
@@ -131,12 +115,6 @@ final class LatencyProbe: @unchecked Sendable {
         }
     }
 
-    /// Clears the gap histogram to start a fresh comparison window (e.g.
-    /// before switching a device from USB to Bluetooth mid-diagnosis).
-    func resetGapHistogram() {
-        (gap0, gap1, gap2, gap3, gap4, gap5) = (0, 0, 0, 0, 0, 0)
-    }
-
     /// Wall clock and this thread's consumed CPU time at the previous
     /// report — tells a *stalled* thread from a *busy* one. A delivery
     /// stall alone can't say why; comparing CPU burned across the gap can:
@@ -150,14 +128,10 @@ final class LatencyProbe: @unchecked Sendable {
     ///     these: a pipeline-total spike alongside the stall points at the
     ///     post, not at paging.
     ///
-    /// Measured between consecutive callbacks, not across the stall window
-    /// itself (not observable after the fact) — a superset of the stall, so
-    /// near-zero CPU is conclusive while a large delta only narrows things
-    /// to the run loop.
-    ///
-    /// A page-fault counter would separate "descheduled" from "paged," but
-    /// `task_info` is a mach trap on a time-constraint thread, and the extra
-    /// precision wouldn't change what to do about an already-ambiguous case.
+    /// Measured between consecutive callbacks, a superset of the stall, so
+    /// near-zero CPU is conclusive while a large delta only points at the
+    /// run loop. Telling descheduled from paged would take `task_info`, a
+    /// mach trap on a time-constraint thread, for no change in what to do.
     private var lastRecordWall: UInt64 = 0
     private var lastRecordThreadCPUNs: UInt64 = 0
 
@@ -173,10 +147,8 @@ final class LatencyProbe: @unchecked Sendable {
         guard now > kernelTimestamp else { return }
         let ms = Double(now - kernelTimestamp) * Self.timebaseFactor / 1_000_000.0
 
-        // Sampled every report so a stall can be explained after the fact.
-        // `clock_gettime_nsec_np` is a vDSO-style read, not a mach trap — a
-        // few tens of nanoseconds, which the time-constraint computation
-        // budget absorbs without noticing.
+        // Every report, so a stall can be explained afterward. A few tens of
+        // nanoseconds: `clock_gettime_nsec_np` is no mach trap.
         let threadCPUNs = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         let isFirstReport = lastRecordWall == 0
         let gapMs = isFirstReport
@@ -214,11 +186,8 @@ final class LatencyProbe: @unchecked Sendable {
             }
             let oneSecondTicks = UInt64(1_000_000_000.0 / Self.timebaseFactor)
             if now &- lastLogTime > oneSecondTicks {
-                // Logged at `.info`, matching the connect-phase line: `.warning`
-                // persists to the on-disk log store, and this fires from the
-                // time-constraint thread precisely when the disk is already the
-                // suspect — a measurement that writes to the thing it is
-                // measuring. Retrieve with `log show --info`.
+                // `.info`, not `.warning`, which writes to disk: this fires
+                // exactly when the disk is a suspect.
                 Self.log.info("delivery stall: worst \(self.burstWorstMs, format: .fixed(precision: 1)) ms over \(self.burstStallCount) report(s); thread ran \(self.burstWorstCPUMs, format: .fixed(precision: 2)) ms of \(self.burstWorstGapMs, format: .fixed(precision: 1)) ms since previous report; avg \(self.averageMs, format: .fixed(precision: 2)) ms, total stalls \(self.stallCount)")
                 lastLogTime = now
                 burstWorstMs = 0
