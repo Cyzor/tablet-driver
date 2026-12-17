@@ -141,9 +141,9 @@ extension InfoView {
                 .appFont(.settingsLabel)
                 .foregroundStyle(.secondary)
 
-                Text(diagnosticSnapshot)
-                    .appFont(.monospaced)
-                    .textSelection(.enabled)
+                DocumentText(blocks: [.fields(diagnosticSnapshot)],
+                             style: .init(monospaced: true),
+                             onSelectionChange: { textHasSelection = $0 })
                     .textBox()
             }
         }
@@ -168,92 +168,23 @@ extension InfoView {
             deviceContext?.livePointPublisher.eraseToAnyPublisher()
                 ?? Empty().eraseToAnyPublisher()
         ) { point in
-            // Proximity exit only (point going nil) — fires once per pen
-            // lift, not per report. Guarded against an in-progress
-            // selection drag and an already-completed one the user is
-            // still looking at, since a pen lift can arrive at any point
-            // after either.
-            guard diagnosticsExpanded, point == nil, !selectionGestureActive, !textHasSelection else { return }
+            // Proximity exit only (point going nil): once per pen lift, not
+            // per report. A selection holds the text until it's cleared.
+            guard diagnosticsExpanded, point == nil, !textHasSelection else { return }
             refreshDiagnosticSnapshot()
         }
     }
 
     /// Refreshes the diagnostic snapshot on left-mouse-up anywhere in the
-    /// app — a natural pause point that doesn't fight an in-progress
-    /// selection on every redraw. Must exclude the mouse-up that *finishes*
-    /// a selection inside the diagnostics text, or the refresh would wipe
-    /// it back out immediately.
-    ///
-    /// Excluded by tracking where the gesture *started*, not where it ends
-    /// — hit-testing only the mouse-up location missed drags that begin
-    /// inside the text but end just outside its bounds (a very ordinary way
-    /// to finish a selection).
-    /// A drag shorter than this, in points, is a bare click (selects
-    /// nothing) rather than a real selection.
-    static let selectionDragThreshold: CGFloat = 3
-
+    /// app, a natural pause point, unless the text holds a selection. A
+    /// drag inside the text never reaches this monitor: the text view
+    /// tracks its own mouse-up.
     func startMouseUpMonitor() {
         guard mouseUpMonitor == nil else { return }
-        mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
-            switch event.type {
-            case .leftMouseDown:
-                selectionGestureActive = Self.isInsideDiagnosticText(event)
-                selectionGestureStart = event.locationInWindow
-            case .leftMouseUp:
-                let dx = event.locationInWindow.x - selectionGestureStart.x
-                let dy = event.locationInWindow.y - selectionGestureStart.y
-                let wasRealDrag = hypot(dx, dy) >= Self.selectionDragThreshold
-
-                if selectionGestureActive && wasRealDrag {
-                    // A real drag inside the text: new selection made.
-                    textHasSelection = true
-                } else if !wasRealDrag {
-                    // A bare click anywhere is a deselection signal —
-                    // without this, once set, textHasSelection would never
-                    // clear and auto-refresh would stay blocked forever.
-                    textHasSelection = false
-                }
-                // Remaining case — a real drag that didn't start in the
-                // text — leaves textHasSelection untouched.
-
-                if selectionGestureActive {
-                    selectionGestureActive = false
-                } else if !textHasSelection {
-                    refreshDiagnosticSnapshot()
-                }
-            default:
-                break
-            }
+        mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { event in
+            if !textHasSelection { refreshDiagnosticSnapshot() }
             return event
         }
-    }
-
-    /// `hitTest(_:)` wants the point in the coordinate system of the
-    /// *superview* of the view it's called on, not the view's own — calling
-    /// it directly on `contentView` with window coordinates is off by the
-    /// title bar's height.
-    static func isInsideDiagnosticText(_ event: NSEvent) -> Bool {
-        let hit =
-            event.window?.contentView?.superview?.hitTest(event.locationInWindow)
-            ?? event.window?.contentView?.hitTest(event.locationInWindow)
-        guard let hit else { return false }
-        return isInsideTextView(hit)
-    }
-
-    /// Walks up from the hit-tested view for a text-view ancestor. Checks
-    /// both formal `NSText` conformance and class name — SwiftUI's
-    /// `.textSelection(.enabled)` is backed by a private view that behaves
-    /// like a text view but isn't guaranteed to declare `NSText`.
-    static func isInsideTextView(_ view: NSView) -> Bool {
-        var v: NSView? = view
-        while let current = v {
-            if current is NSText { return true }
-            if NSStringFromClass(type(of: current)).localizedCaseInsensitiveContains("text") {
-                return true
-            }
-            v = current.superview
-        }
-        return false
     }
 
     func stopMouseUpMonitor() {

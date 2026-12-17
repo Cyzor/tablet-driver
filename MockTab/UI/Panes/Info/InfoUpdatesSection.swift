@@ -172,11 +172,7 @@ struct InfoUpdatesSection: View {
 
     /// One selectable text, so a copy comes out as a plain bulleted list.
     private func updateNotes(_ notes: [String]) -> some View {
-        Text(verbatim: notes.map { "• \($0)" }.joined(separator: "\n"))
-            .appFont(.body)
-            .lineSpacing(3)
-            .fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
+        DocumentText(blocks: notes.map { .bullet(AttributedString($0)) }, style: .init(lineSpacing: 3))
             .textBox()
     }
 

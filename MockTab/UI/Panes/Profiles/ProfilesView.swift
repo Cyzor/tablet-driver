@@ -670,31 +670,19 @@ private struct ConfigurationSummaryView: View {
                 .foregroundStyle(.tertiary)
             }
 
-            if !nonDefault.isEmpty {
-                ForEach(nonDefault, id: \.self) { line in
-                    Text(line)
-                        .appFont(.settingsLabel)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
             let tools = Self.summaryTools(toolsForDevice(tablet))
-            let apps = ts.appOverrides.compactMap { o -> (name: String, lines: [String])? in
-                let lines = overrideLines(o, in: ts)
-                return lines.isEmpty ? nil : (o.appName, lines)
-            }
-            if !tools.isEmpty {
-                let repeated = Self.repeatedNicknames(tools)
-                ForEach(tools, id: \.id) { tool in
-                    toolSummaryRow(
-                        tool, deviceSettings: ts, showsID: repeated.contains(tool.nickname),
-                        isLast: apps.isEmpty && tool.id == tools.last?.id)
+            let repeated = Self.repeatedNicknames(tools)
+            let appKind = String(localized: "App", comment: "Profiles summary: row kind for an app's override")
+            let blocks: [DocumentText.Block] =
+                nonDefault.map { .paragraph(AttributedString($0, color: .secondaryLabelColor)) }
+                + tools.map { toolSummaryRow($0, deviceSettings: ts, showsID: repeated.contains($0.nickname)) }
+                + ts.appOverrides.compactMap { o in
+                    let lines = overrideLines(o, in: ts)
+                    return lines.isEmpty ? nil : summaryRow(kind: appKind, name: o.appName, shownID: nil, details: lines)
                 }
-            }
-            ForEach(Array(apps.enumerated()), id: \.offset) { i, app in
-                summaryRow(
-                    kind: String(localized: "App", comment: "Profiles summary: row kind for an app's override"),
-                    name: app.name, shownID: nil, details: app.lines, isLast: i == apps.count - 1)
+            if !blocks.isEmpty {
+                // One text view per card: the rows select and copy as one.
+                DocumentText(blocks: blocks, style: .init(paragraphGap: 6 / 13, rowGap: 10 / 13, rowInset: 8))
             }
         }
         .padding(10)
@@ -720,10 +708,9 @@ private struct ConfigurationSummaryView: View {
         return repeated
     }
 
-    @ViewBuilder
     private func toolSummaryRow(
-        _ tool: DeviceRegistry.KnownTool, deviceSettings: TabletSettings, showsID: Bool, isLast: Bool
-    ) -> some View {
+        _ tool: DeviceRegistry.KnownTool, deviceSettings: TabletSettings, showsID: Bool
+    ) -> DocumentText.Block {
         // The cache keeps the first instance made, so a mouse must be made
         // as one or the driver inherits pen button defaults.
         let t = deviceSettings.toolSettings(
@@ -738,42 +725,20 @@ private struct ConfigurationSummaryView: View {
                     ? String(localized: "Mouse", comment: "Tool type: mouse")
                     : String(localized: "Pen", comment: "Tool type: pen")))
 
-        summaryRow(
+        return summaryRow(
             kind: toolKind, name: tool.nickname.isEmpty ? tool.displayID : tool.nickname,
             shownID: showsID && !tool.nickname.isEmpty
                 ? (decoyingIDs ? DevicesView.decoyID(for: tool.displayID) : tool.displayID) : nil,
-            details: nonDefault, isLast: isLast)
+            details: nonDefault)
     }
 
     /// A pen or app row: its kind, its name, then what it changes.
-    private func summaryRow(kind: String, name: String, shownID: String?, details: [String], isLast: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(kind)
-                .appFont(.settingsLabel)
-                .foregroundStyle(.secondary)
-                .scaledFrame(width: 60, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(name)
-                        .appFont(.settingsLabel)
-                        .lineLimit(1)
-                    if let shownID {
-                        Text(shownID)
-                            .appFont(.settingsLabel)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                    }
-                }
-                if !details.isEmpty {
-                    Text(details.joined(separator: Self.separator))
-                        .appFont(.settingsLabel)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .padding(.leading, 8)
-        .padding(.bottom, isLast ? 0 : 4)
+    private func summaryRow(kind: String, name: String, shownID: String?, details: [String]) -> DocumentText.Block {
+        var title = AttributedString(name)
+        if let shownID { title += AttributedString("  " + shownID, color: .tertiaryLabelColor) }
+        let lines = details.isEmpty
+            ? [title] : [title, AttributedString(details.joined(separator: Self.separator), color: .secondaryLabelColor)]
+        return .row(label: AttributedString(kind, color: .secondaryLabelColor), lines: lines)
     }
 
     private static var separator: String { String(localized: ", ", comment: "List separator") }

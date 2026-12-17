@@ -49,16 +49,8 @@ struct InfoView: View {
     /// Refreshes the diagnostic snapshot on mouse-up; active only while the
     /// panel is expanded — see `.onChange(of: diagnosticsExpanded)` below.
     @State var mouseUpMonitor: Any?
-    /// True between a mouse/pen-down that started inside the diagnostics
-    /// text and its matching mouse-up. Guards refreshes during the drag.
-    @State var selectionGestureActive = false
-    /// Where `selectionGestureActive` began, for telling a real
-    /// drag-selection from a bare click on mouse-up.
-    @State var selectionGestureStart: CGPoint = .zero
-    /// True once a real drag-selection has completed, and stays true after
-    /// the gesture ends (unlike `selectionGestureActive`) so a later
-    /// automatic refresh trigger doesn't wipe out a selection the user is
-    /// still looking at. Cleared only by an actual refresh.
+    /// Set by the diagnostics text as its selection changes; holds off
+    /// automatic refreshes so they don't clear what the user selected.
     @State var textHasSelection = false
     /// Per-window, not a shared singleton — two tablet windows collecting
     /// data must not see each other's state.
@@ -272,7 +264,6 @@ struct InfoView: View {
     private func showDiagnostics(_ pen: PenThreadReadings) {
         diagnosticSnapshot = buildDiagnosticText(pen: pen)
         diagnosticSnapshotAt = Date()
-        textHasSelection = false
     }
 
     /// Copied on the pen thread, which updates these with every report.

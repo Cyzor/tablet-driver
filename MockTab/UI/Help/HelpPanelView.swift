@@ -65,7 +65,6 @@ private struct HelpDetailView: View {
     var body: some View {
         ScrollView {
             MarkdownBodyView(source: section.markdownSource, fontSizeStep: fontSizeStep)
-                .textSelection(.enabled)
                 .frame(maxWidth: 580, alignment: .leading)
                 // Top inset comes from the safe area, not from this padding —
                 // the window is full-size content (see `HelpWindowController`),
@@ -74,6 +73,9 @@ private struct HelpDetailView: View {
                 // to hardcode cleared macOS 26's toolbar and hid the first
                 // lines under the taller one on 27.
                 .padding(EdgeInsets(top: 12, leading: 28, bottom: 32, trailing: 28))
+                // Fills the pane so the scroller sits at the window's edge,
+                // not beside the text column.
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
