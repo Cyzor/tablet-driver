@@ -562,4 +562,3 @@ testIcon()
 testGoldenDrawings(directory: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 
 finish()
-print("tablet-figure-tests: all \(checks) checks passed")

@@ -132,4 +132,3 @@ testArtwork()
 testVariants()
 
 finish()
-print("pen-recipe-tests: all \(checks) checks passed")

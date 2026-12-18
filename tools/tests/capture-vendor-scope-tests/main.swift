@@ -79,4 +79,3 @@ do {
 }
 
 finish()
-print("ok — \(checks) checks passed")

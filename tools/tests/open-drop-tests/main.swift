@@ -126,4 +126,3 @@ MainActor.assumeIsolated {
 }
 
 finish()
-print("All \(checks) open-drop checks passed.")
