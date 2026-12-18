@@ -59,6 +59,9 @@ covers how the app draws it.
 
 ## Where to start
 
+Issues labeled [good first issue](https://github.com/Cyzor/tablet-driver/labels/good%20first%20issue)
+are small and self-contained, and some need no code at all.
+
 These are the easiest PRs to review and merge, roughly in order of how much
 context they need:
 
