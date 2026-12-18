@@ -35,13 +35,13 @@ under GPL-3.0-or-later.
 
 4. **Watch one pen report go by.** Set a breakpoint in
    `InputInjector.inject(point:settings:)`, run, and hover the pen. The call
-   stack shows the whole path from `handleReport`.
+   stack shows how a report gets there.
 
 5. **Read the logs.** Everything logs under the `com.cyzor.mocktab`
    subsystem:
 
    ```sh
-   log stream --predicate 'subsystem == "com.cyzor.mocktab"'
+   /usr/bin/log stream --predicate 'subsystem == "com.cyzor.mocktab"'
    ```
 
 6. **Make a capture.** **Help › Collect Device Data…** records a session to a
@@ -61,7 +61,8 @@ context they need:
 - **Device fixture tests and registry rows** — the decoder test suite in
   `TabletKit/Tests/` is fixture-based; adding a captured report as a new
   fixture is low-risk and highly valued.
-- **Translation corrections** for the German, Japanese, or Spanish locales.
+- **Translation corrections** for the French, German, Italian, Japanese, or
+  Spanish locales.
 - **Documentation fixes** — typos, stale info, unclear steps.
 - **Device-support requests** for unrecognized tablets — see below.
 - **Bug reports** for specific, reproducible problems on supported hardware.
@@ -85,9 +86,9 @@ context they need:
 All UI text lives in one file, [`MockTab/Localizable.xcstrings`](MockTab/Localizable.xcstrings): a
 String Catalog, not `.strings` files. Source strings are literal English
 text passed to `String(localized: "...", comment: "...")` in the Swift code, not
-symbolic keys. Currently covers German, Japanese, and Spanish, at varying
-completeness. Many entries have English and only one or two of the other
-three languages filled in.
+symbolic keys. It covers French, German, Italian, Japanese, and Spanish. A
+handful of strings may still need review; filter the catalog by state to find
+them.
 
 - **Corrections** to an existing locale: easiest done in Xcode — open
   `Localizable.xcstrings`, it opens as a table editor with one row per

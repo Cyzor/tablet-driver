@@ -35,7 +35,7 @@ Small tools for watching what a tablet sends and what the system does with it. M
 
 - The `.d` scripts log the commands any driver sends a tablet. They need System Integrity Protection off.
 - `check-report-zip.py` vets an emailed diagnostics file before you open it.
-- `WacomProbeDevice.swift` only builds when copied into the app. It reports the highest coordinates and pressure an unknown tablet sends, so you can write a registry entry.
+- `WacomProbeDevice.swift` predates the current device code and no longer builds; it stays for reference. **Help › Collect Device Data…** now records what an unknown tablet sends.
 
 Older capture files may contain a device serial number. `triage-discovery.py` flags it. Remove the serial before committing, since captures end up in public issues.
 

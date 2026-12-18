@@ -53,10 +53,11 @@ This sets the plain key, so a value saved for a particular tablet, profile, or a
 
 To add a hidden setting:
 
-1. Add a `@Published` property to `TabletSettings` that saves itself in `didSet`.
-2. Load it in `reloadAll()` between `isLoading = true` and `isLoading = false`, and clamp it with `Swift.min` and `Swift.max`. If it loads outside that window, the first launch after a `defaults write` saves a copy for the current tablet, and that copy hides the plain key from then on.
-3. If the pen thread reads it, add it to `InjectionSnapshot` and fill it in `makeInjectionSnapshot()`. Convert units there, such as milliseconds to seconds.
-4. Add a row to the table above and mention it in the release notes. Nobody will find it otherwise.
+1. Declare it in `SettingKey.swift` with its group, kind, default, and range, and list it in its group in `SettingKey.all`. `settings-catalog-tests` fails for a key the catalog doesn't list.
+2. Add a `@Published` property to `TabletSettings` that saves itself in `didSet`.
+3. Load it in `reloadAll()` with `loadInt(.key)`, `loadDouble(.key)`, or `loadBool(.key)`, which apply its default and any range, between `isLoading = true` and `isLoading = false`. If it loads outside that window, the first launch after a `defaults write` saves a copy for the current tablet, and that copy hides the plain key from then on.
+4. If the pen thread reads it, add it to `InjectionSnapshot` and fill it in `makeInjectionSnapshot()`. Convert units there, such as milliseconds to seconds.
+5. Add a row to the table above and mention it in the release notes. Nobody will find it otherwise.
 
 ## Pressure Curve
 
