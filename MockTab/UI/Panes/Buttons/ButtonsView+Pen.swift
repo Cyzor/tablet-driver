@@ -159,5 +159,6 @@ extension ButtonsView {
                     shownToolID: settings.activeTool.toolID)
             }
         }
+        .alignsButtonLabels()
     }
 }

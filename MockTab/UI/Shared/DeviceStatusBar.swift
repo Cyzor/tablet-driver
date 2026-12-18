@@ -179,8 +179,11 @@ struct DeviceStatusBar: View {
                     Divider().frame(height: 12)
                     statusItem(symbol: sym, text: label, tint: companionBatteryTint)
                 }
-                Divider().frame(height: 12)
-                statusItem(symbol: "pencil.tip.crop.circle", text: toolName, isName: true)
+                // Remotes and Quick Keys have no pen.
+                if !isAuxOnly {
+                    Divider().frame(height: 12)
+                    statusItem(symbol: "pencil.tip.crop.circle", text: toolName, isName: true)
+                }
                 if let appName = activeAppName {
                     Divider().frame(height: 12)
                     statusItem(symbol: "app.badge.checkmark", text: appName)
@@ -308,6 +311,10 @@ struct DeviceStatusBar: View {
     private var awaitingRemote: Bool {
         guard let context, context.isConnected, context.batteryPercent == nil else { return false }
         return WacomDeviceRegistry.spec(for: context.productID)?.format == .expressKeyRemote
+    }
+
+    private var isAuxOnly: Bool {
+        instanceKey.flatMap { TabletManager.staticSpec(forProductID: $0.productID) }?.isAuxOnly == true
     }
 
     private var batteryTint: Color {

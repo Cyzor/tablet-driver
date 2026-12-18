@@ -21,26 +21,10 @@ extension CaptureGuideView {
                 .appFont(.title3)
                 .fontWeight(.semibold)
 
-            HStack(spacing: 8) {
-                Button {
-                    openGitHubIssue(url: url)
-                } label: {
-                    Label(String(localized: "Open GitHub Issue…", comment: "Button label: open a pre-filled GitHub issue for device support"), systemImage: "arrow.up.right.square")
-                }
-                .buttonStyle(.borderedProminent)
-                .appControlSize(.small)
-
-                emailButton(url: url)
-                    .buttonStyle(.bordered)
-                    .appControlSize(.small)
-
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                } label: {
-                    Label(String(localized: "Show in Finder", comment: "Button label: open data collection file in Finder"), systemImage: "doc.badge.arrow.up")
-                }
-                .buttonStyle(.bordered)
-                .appControlSize(.small)
+            // Stacks when the labels outgrow the sheet, as they do at larger text sizes.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { completionButtons(url: url) }
+                VStack(spacing: 8) { completionButtons(url: url) }
             }
 
             Text(String(localized: "On GitHub, drag the file into the form.", comment: "Caption on the data-collection completion screen"))
@@ -62,6 +46,29 @@ extension CaptureGuideView {
         }
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    func completionButtons(url: URL) -> some View {
+        Button {
+            openGitHubIssue(url: url)
+        } label: {
+            Label(String(localized: "Open GitHub Issue…", comment: "Button label: open a pre-filled GitHub issue for device support"), systemImage: "arrow.up.right.square")
+        }
+        .buttonStyle(.borderedProminent)
+        .appControlSize(.small)
+
+        emailButton(url: url)
+            .buttonStyle(.bordered)
+            .appControlSize(.small)
+
+        Button {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } label: {
+            Label(String(localized: "Show in Finder", comment: "Button label: open data collection file in Finder"), systemImage: "doc.badge.arrow.up")
+        }
+        .buttonStyle(.bordered)
+        .appControlSize(.small)
     }
 
     /// Open a pre-filled GitHub issue containing the capture JSON.

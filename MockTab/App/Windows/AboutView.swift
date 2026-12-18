@@ -138,13 +138,16 @@ struct AboutView: View {
             .appFont(.badgeSubtitle)
             .buttonStyle(.link)
 
-            HStack(spacing: 4) {
-                Text(String(localized: "Device data from", comment: "Acknowledgment line prefix, followed by linked project names"))
-                    .foregroundColor(.secondary)
-                Link("OpenTabletDriver", destination: URL(string: "https://opentabletdriver.net/")!)
-                Text(String(localized: "and", comment: "Conjunction between two linked project names in the acknowledgment line"))
-                    .foregroundColor(.secondary)
-                Link(String(localized: "the Linux Wacom Project", comment: "Link label: the Linux Wacom Project (libwacom's parent project)"), destination: URL(string: "https://linuxwacom.github.io/")!)
+            // Breaks after the prefix when the line outgrows the window, as French does at Extra Large.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    deviceDataPrefix
+                    deviceDataSources
+                }
+                VStack(spacing: 2) {
+                    deviceDataPrefix
+                    HStack(spacing: 4) { deviceDataSources }
+                }
             }
             .appFont(.badgeSubtitle)
             .buttonStyle(.link)
@@ -156,6 +159,19 @@ struct AboutView: View {
         }
         .padding(28)
         .frame(width: 480, height: 690)
+    }
+
+    private var deviceDataPrefix: some View {
+        Text(String(localized: "Device data from", comment: "Acknowledgment line prefix, followed by linked project names"))
+            .foregroundColor(.secondary)
+    }
+
+    @ViewBuilder
+    private var deviceDataSources: some View {
+        Link("OpenTabletDriver", destination: URL(string: "https://opentabletdriver.net/")!)
+        Text(String(localized: "and", comment: "Conjunction between two linked project names in the acknowledgment line"))
+            .foregroundColor(.secondary)
+        Link(String(localized: "the Linux Wacom Project", comment: "Link label: the Linux Wacom Project (libwacom's parent project)"), destination: URL(string: "https://linuxwacom.github.io/")!)
     }
 
     private var licenseBox: some View {

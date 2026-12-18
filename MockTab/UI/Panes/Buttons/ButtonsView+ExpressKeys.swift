@@ -29,6 +29,7 @@ extension ButtonsView {
             } header: {
                 PaneSectionHeader("Express Keys") { deviceLineUnlessTabletSection }
             }
+            .alignsButtonLabels()
         }
 
         // Two rotaries (Cintiq 24HD rings, PTK-670/870 dials) get a section
@@ -116,12 +117,15 @@ extension ButtonsView {
                 DeviceNameLabel(tabletManager: tabletManager, registry: registry, instanceKey: instanceKey)
             }
         }
+        .alignsButtonLabels()
         Section("Outer Keys") {
             ForEach(Self.remoteOuterLeftSlots + Self.remoteOuterRightSlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
+        .alignsButtonLabels()
         Section("Inner Keys") {
             ForEach(Self.remoteInnerSlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
+        .alignsButtonLabels()
     }
 
     /// Key 17 arrives past the 16 express-key slots, where the injector
@@ -340,6 +344,7 @@ extension ButtonsView {
                 deviceLineUnlessTabletSection
             }
         }
+        .alignsButtonLabels()
 
         Section {
             ForEach(3..<8, id: \.self) { i in
@@ -348,6 +353,7 @@ extension ButtonsView {
         } header: {
             sideHeader(String(localized: "Express Keys"), place: 0)
         }
+        .alignsButtonLabels()
 
         Section {
             touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), isActive: rotaryActive(place: 0, lb: lb), showsDiagram: true)
@@ -362,6 +368,7 @@ extension ButtonsView {
         } header: {
             sideHeader(String(localized: "Toggle Buttons", comment: "Section header for the Cintiq 24HD's ring mode keys on one side"), place: 1)
         }
+        .alignsButtonLabels()
 
         Section {
             ForEach(11..<16, id: \.self) { i in
@@ -370,6 +377,7 @@ extension ButtonsView {
         } header: {
             sideHeader(String(localized: "Express Keys"), place: 1)
         }
+        .alignsButtonLabels()
 
         Section {
             touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), isActive: rotaryActive(place: 1, lb: lb), showsDiagram: true,
@@ -420,6 +428,7 @@ extension ButtonsView {
                 DeviceNameLabel(tabletManager: tabletManager, registry: registry, instanceKey: instanceKey)
             }
         }
+        .alignsButtonLabels()
     }
 
     /// Whether the bezel buttons have a host-controllable backlight LED —

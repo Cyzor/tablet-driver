@@ -102,6 +102,36 @@ struct TabletAreaView: View {
         settings.recordAreaDrag(before: before)
     }
 
+    // Deliberately a checkbox, not a switch: Finder still uses checkboxes
+    // for inline options like this.
+    private var proportionalMappingToggle: some View {
+        Toggle("Proportional mapping", isOn: proportionalMappingBinding)
+            .toggleStyle(.checkbox)
+            .help("Matches the tablet's proportions to the screen's, so drawing keeps its shape.")
+    }
+
+    private var fitToScreenAreaButton: some View {
+        Button("Fit to Screen Area") { fitActiveAreaToScreen() }
+            .buttonStyle(.bordered)
+            .appControlSize(.small)
+            .disabled(screenAreaAspect == nil)
+            .help("Make the active area the screen area's shape, as large as the tablet allows, so drawing keeps its shape.")
+    }
+
+    private var resetToFullAreaButton: some View {
+        Button("Reset to Full Area") {
+            let snap = TabletSettings.AreaSnapshot(
+                x: settings.activeAreaX, y: settings.activeAreaY,
+                w: settings.activeAreaWidth, h: settings.activeAreaHeight)
+            settings.activeAreaX = 0; settings.activeAreaY = 0
+            settings.activeAreaWidth = 1; settings.activeAreaHeight = 1
+            settings.recordAreaDrag(before: snap)
+        }
+        .buttonStyle(.bordered)
+        .appControlSize(.small)
+        .help("Reset the active area to the full tablet surface (undoable).")
+    }
+
     private var activeAspectRatio: Double {
         tabletManager.surfaceAspectRatio(for: boundKey)
     }
@@ -198,34 +228,22 @@ struct TabletAreaView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
 
-                    HStack {
-
-                        // Deliberately a checkbox, not a switch: Finder still
-                        // uses checkboxes for inline options like this.
-                        Toggle("Proportional mapping", isOn: proportionalMappingBinding)
-                            .toggleStyle(.checkbox)
-                            .help("Matches the tablet's proportions to the screen's, so drawing keeps its shape.")
-                        
-                        Spacer()
-
-                        Button("Fit to Screen Area") { fitActiveAreaToScreen() }
-                            .buttonStyle(.bordered)
-                            .appControlSize(.small)
-                            .disabled(screenAreaAspect == nil)
-                            .help("Make the active area the screen area's shape, as large as the tablet allows, so drawing keeps its shape.")
-
-                        Button("Reset to Full Area") {
-                            let snap = TabletSettings.AreaSnapshot(
-                                x: settings.activeAreaX, y: settings.activeAreaY,
-                                w: settings.activeAreaWidth, h: settings.activeAreaHeight)
-                            settings.activeAreaX = 0; settings.activeAreaY = 0
-                            settings.activeAreaWidth = 1; settings.activeAreaHeight = 1
-                            settings.recordAreaDrag(before: snap)
+                    // Stacks when the labels outgrow one line, as German and French do at larger text sizes.
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            proportionalMappingToggle
+                            Spacer()
+                            fitToScreenAreaButton
+                            resetToFullAreaButton
                         }
-                        .buttonStyle(.bordered)
-                        .appControlSize(.small)
-                        .help("Reset the active area to the full tablet surface (undoable).")
-
+                        VStack(alignment: .leading) {
+                            proportionalMappingToggle
+                            HStack {
+                                Spacer()
+                                fitToScreenAreaButton
+                                resetToFullAreaButton
+                            }
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))

@@ -29,10 +29,7 @@ func buttonRow(
     OpenTargetDropRow(binding: binding) { isDropTargeted, editURL in
         HStack(spacing: 0) {
             activeIndicator(isActive)
-            // Fixed minimum width with trailing alignment so the binding control
-            // starts at a consistent x position regardless of label length.
-            labelText(label, isActive: isActive)
-                .scaledFrame(minWidth: 100, alignment: .trailing)
+            ButtonLabelCell(label: label, isActive: isActive)
             ButtonBindingControl(
                 binding: binding, ringSlotCount: ringSlotCount,
                 offersSecondDial: offersSecondDial,
@@ -135,6 +132,98 @@ private struct ActiveIndicator: View {
 
 func labelText(_ label: String, isActive: Bool) -> some View {
     LabelText(label: label, isActive: isActive)
+}
+
+/// One label column per section, as wide as its longest label in the
+/// current language and at least 100 pt, so every binding control in the
+/// section starts at the same x.
+@MainActor
+final class ButtonLabelColumn: ObservableObject {
+    struct Widths: Equatable { var regular: CGFloat; var semibold: CGFloat }
+    @Published private var widths: [UUID: Widths] = [:]
+
+    /// Widens only when a label overflows `minimum` at its resting weight,
+    /// then makes room for the semibold form so a press never moves it.
+    func width(minimum: CGFloat) -> CGFloat {
+        guard widths.values.contains(where: { $0.regular > minimum }) else { return minimum }
+        return widths.values.map(\.semibold).max() ?? minimum
+    }
+
+    func set(_ width: Widths?, for id: UUID) {
+        if widths[id] != width { widths[id] = width }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var buttonLabelColumn: ButtonLabelColumn? = nil
+}
+
+private struct AlignsButtonLabels: ViewModifier {
+    @StateObject private var column = ButtonLabelColumn()
+
+    func body(content: Content) -> some View {
+        content.environment(\.buttonLabelColumn, column)
+    }
+}
+
+extension View {
+    /// Shares one label column among the button rows inside.
+    func alignsButtonLabels() -> some View { modifier(AlignsButtonLabels()) }
+}
+
+private struct ButtonLabelCell: View {
+    let label: String
+    let isActive: Bool
+    @Environment(\.buttonLabelColumn) private var column
+
+    var body: some View {
+        if let column {
+            AlignedLabel(label: label, isActive: isActive, column: column)
+        } else {
+            labelText(label, isActive: isActive)
+                .scaledFrame(minWidth: 100, alignment: .trailing)
+        }
+    }
+}
+
+private struct AlignedLabel: View {
+    let label: String
+    let isActive: Bool
+    @ObservedObject var column: ButtonLabelColumn
+    @Environment(\.textScale) private var scale
+    @State private var id = UUID()
+    @State private var regular: CGFloat = 0
+    @State private var semibold: CGFloat = 0
+
+    var body: some View {
+        labelText(label, isActive: isActive)
+            .background {
+                ZStack {
+                    measure(Text(label)) { regular = $0 }
+                    measure(Text(label).fontWeight(.semibold)) { semibold = $0 }
+                }
+                .hidden()
+            }
+            // Switching panes hides rows without remeasuring them.
+            .onAppear { report() }
+            .onDisappear { column.set(nil, for: id) }
+            .frame(minWidth: column.width(minimum: 100 * scale), alignment: .trailing)
+    }
+
+    private func measure(_ text: Text, _ store: @escaping (CGFloat) -> Void) -> some View {
+        text
+            .padding(.horizontal, 5)
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                store(width)
+                report()
+            }
+    }
+
+    private func report() {
+        guard regular > 0, semibold > 0 else { return }
+        column.set(.init(regular: regular, semibold: semibold), for: id)
+    }
 }
 
 private struct LabelText: View {

@@ -761,8 +761,10 @@ final class SettingsWindowManager: ObservableObject {
             // window comes back at the same size the user last had.
             if let lastSize = lastKnownSizes[sizeKey(instanceKey)] {
                 wc.window?.setContentSize(lastSize)
-                wc.window?.clampToMinSize()
             }
+            // Adding the tabs sizes the window to the first tab's preferred
+            // width, which can sit below the minimum the toolbar labels need.
+            wc.window?.clampToMinSize()
             // Whether or not we had a last-known size, don't let a later
             // showTab(at:) snap the window to that tab's per-tab default —
             // that's the old System-Preferences-style resize-per-tab

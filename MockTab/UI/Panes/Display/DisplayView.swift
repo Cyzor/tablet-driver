@@ -272,31 +272,19 @@ struct DisplayView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
 
-                HStack {
-                    Spacer()
-                    Button("Select on Screen…") {
-                        beginScreenAreaPicker(for: display)
+                // Stacks when the labels outgrow one line, as German does at larger text sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Spacer()
+                        selectOnScreenButton(display)
+                        fitToTabletButton(display)
+                        useWholeScreenButton
                     }
-                    .buttonStyle(.bordered)
-                    .appControlSize(.small)
-                    .help("Drag the region directly over your desktop, like the macOS screenshot tool.")
-
-                    Button("Fit to Tablet") { fitScreenAreaToTablet(display) }
-                        .buttonStyle(.bordered)
-                        .appControlSize(.small)
-                        .help("Make the screen area the tablet's shape, as large as the display allows, so none of the tablet goes unused.")
-
-                    Button("Use Whole Screen") {
-                        let snap = TabletSettings.AreaSnapshot(
-                            x: settings.displayRegionX, y: settings.displayRegionY,
-                            w: settings.displayRegionWidth, h: settings.displayRegionHeight)
-                        settings.displayRegionX = 0; settings.displayRegionY = 0
-                        settings.displayRegionWidth = 1; settings.displayRegionHeight = 1
-                        settings.recordDisplayRegionDrag(before: snap)
+                    VStack(alignment: .trailing) {
+                        selectOnScreenButton(display)
+                        HStack { fitToTabletButton(display); useWholeScreenButton }
                     }
-                    .buttonStyle(.bordered)
-                    .appControlSize(.small)
-                    .help("Map the tablet to the entire selected display (undoable).")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
@@ -308,6 +296,36 @@ struct DisplayView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
+    }
+
+    private func selectOnScreenButton(_ display: DisplayInfo) -> some View {
+        Button("Select on Screen…") {
+            beginScreenAreaPicker(for: display)
+        }
+        .buttonStyle(.bordered)
+        .appControlSize(.small)
+        .help("Drag the region directly over your desktop, like the macOS screenshot tool.")
+    }
+
+    private func fitToTabletButton(_ display: DisplayInfo) -> some View {
+        Button("Fit to Tablet") { fitScreenAreaToTablet(display) }
+            .buttonStyle(.bordered)
+            .appControlSize(.small)
+            .help("Make the screen area the tablet's shape, as large as the display allows, so none of the tablet goes unused.")
+    }
+
+    private var useWholeScreenButton: some View {
+        Button("Use Whole Screen") {
+            let snap = TabletSettings.AreaSnapshot(
+                x: settings.displayRegionX, y: settings.displayRegionY,
+                w: settings.displayRegionWidth, h: settings.displayRegionHeight)
+            settings.displayRegionX = 0; settings.displayRegionY = 0
+            settings.displayRegionWidth = 1; settings.displayRegionHeight = 1
+            settings.recordDisplayRegionDrag(before: snap)
+        }
+        .buttonStyle(.bordered)
+        .appControlSize(.small)
+        .help("Map the tablet to the entire selected display (undoable).")
     }
 
     /// Launch the full-screen crop picker over `display`'s own bounds,

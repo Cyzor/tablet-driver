@@ -143,6 +143,7 @@ struct QuickKeysSectionView: View {
         } header: {
             PaneSectionHeader("Quick Keys") { nameLabel }
         }
+        .alignsButtonLabels()
     }
 
     // MARK: - Hardware
