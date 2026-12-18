@@ -11,8 +11,9 @@
 #
 # Three harnesses need this identical archive, so a full-suite run compiled the
 # same ~13K lines three times. Output goes to a cache directory that outlives
-# each harness's own mktemp dir, and the build is skipped when the archive is
-# newer than every source file.
+# each harness's own mktemp dir. Every checkout on the Mac shares that cache,
+# so it's reused only when the sources and compiler match the ones it was built
+# from; file times can't tell one checkout's TabletKit from another's.
 #
 # Usage: build-tabletkit.sh [cache-dir]   → prints the directory holding
 # TabletKit.swiftmodule and libTabletKit.a.
@@ -23,14 +24,23 @@ ROOT="$(cd "$DIR/../.." && pwd)"
 SRC_DIR="$ROOT/TabletKit/Sources/TabletKit"
 CACHE="${1:-${TMPDIR:-/tmp}/mocktab-testkit-cache}"
 LIB="$CACHE/libTabletKit.a"
+STAMP_FILE="$CACHE/sources.sha256"
+
+# An empty submodule would otherwise pass on whatever the cache holds.
+KIT_SRCS=$(find "$SRC_DIR" -name '*.swift' 2>/dev/null | LC_ALL=C sort)
+if [ -z "$KIT_SRCS" ]; then
+    echo "build-tabletkit: no TabletKit sources in $SRC_DIR; run: git submodule update --init" >&2
+    exit 1
+fi
+
+# File names, contents, and compiler, so renames, deletions, and toolchain
+# updates all count as changes.
+STAMP=$({ echo "$KIT_SRCS" | sed "s|^$SRC_DIR/||"; cat $KIT_SRCS; xcrun swiftc --version 2>&1; } | shasum -a 256 | cut -d' ' -f1)
 
 mkdir -p "$CACHE"
 
-# Rebuild when the archive is missing, or when any source is newer than it.
-# `find -newer` lists the offenders; empty means the cache is current.
-if [ ! -f "$LIB" ] || [ -n "$(find "$SRC_DIR" -name '*.swift' -newer "$LIB" 2>/dev/null)" ]; then
+if [ ! -f "$LIB" ] || [ "$(cat "$STAMP_FILE" 2>/dev/null)" != "$STAMP" ]; then
     echo "Building TabletKit (about half a minute, once per change)..." >&2
-    KIT_SRCS=$(find "$SRC_DIR" -name '*.swift')
     # Build into a temp dir and move it into place, so an interrupted or failed
     # compile can't leave a truncated archive that later runs treat as current.
     STAGE="$(mktemp -d)"
@@ -39,6 +49,7 @@ if [ ! -f "$LIB" ] || [ -n "$(find "$SRC_DIR" -name '*.swift' -newer "$LIB" 2>/d
         -emit-module-path "$STAGE/TabletKit.swiftmodule" -o "$STAGE/libTabletKit.a" $KIT_SRCS
     mv "$STAGE/TabletKit.swiftmodule" "$CACHE/TabletKit.swiftmodule"
     mv "$STAGE/libTabletKit.a" "$LIB"
+    echo "$STAMP" > "$STAMP_FILE"
 fi
 
 echo "$CACHE"
