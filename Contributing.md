@@ -16,6 +16,10 @@ under GPL-3.0-or-later.
    You need Xcode 26 or later. Pick the **MockTab** scheme and build. In a
    fork, set your own signing first; see [Forking](#forking).
 
+   Nothing else to install: building and testing use only Xcode and tools
+   macOS includes, such as the shell, Python 3, and `jq`. Only publishing a
+   release adds `gh` and `dmgbuild`.
+
 2. **Run the tests.** Decoders first, then app logic:
 
    ```sh

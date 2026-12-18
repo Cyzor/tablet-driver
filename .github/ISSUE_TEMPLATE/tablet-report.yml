@@ -1,5 +1,5 @@
 name: Tablet report
-description: Tell us how MockTab works with your tablet, even if everything works
+description: Report how MockTab works with your tablet, even if everything works
 title: "Tablet report: "
 labels: ["tablet-report"]
 body:
@@ -61,7 +61,7 @@ body:
     id: capture
     attributes:
       label: Capture
-      description: The zip from Collect Device Data. It shows us the tablet working, which is how its row on the hardware page changes to Works. Drag it into this box and wait for its link to appear.
+      description: The zip from Collect Device Data. It shows the tablet working, which is how its row on the hardware page changes to Works. Drag it into this box and wait for its link to appear.
       placeholder: Drag the zip here.
     validations:
       required: true
