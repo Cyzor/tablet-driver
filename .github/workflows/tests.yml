@@ -16,7 +16,7 @@ jobs:
     # has a problem, it surfaces without risking a build users install.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           # TabletKit is a submodule; the app does not compile without it.
           submodules: true
@@ -34,7 +34,7 @@ jobs:
   universal:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           submodules: true
       # Builds both architectures, so an Intel-only compile error shows up
