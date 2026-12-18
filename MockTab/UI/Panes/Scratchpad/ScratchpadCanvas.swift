@@ -63,9 +63,24 @@ struct ScratchpadCanvas: NSViewRepresentable {
 final class ScratchpadNSView: NSView {
     var onViewMovedChange: ((Bool) -> Void)?
     weak var tabletManager: TabletManager?
-    var injectedUndoManager: UndoManager?
+    var injectedUndoManager: UndoManager? {
+        didSet {
+            if oldValue !== injectedUndoManager { oldValue?.removeAllActions(withTarget: undoAnchor) }
+        }
+    }
 
     override var undoManager: UndoManager? { injectedUndoManager ?? super.undoManager }
+
+    /// Undo target in place of the view: the device's manager outlives this
+    /// canvas and doesn't retain targets, so a freed view would crash Undo.
+    /// The canvas's actions are removed with it, since its strokes go too.
+    private let undoAnchor = NSObject()
+
+    deinit {
+        MainActor.assumeIsolated {
+            injectedUndoManager?.removeAllActions(withTarget: undoAnchor)
+        }
+    }
 
     private struct Stroke {
         var points: [(NSPoint, CGFloat)]
@@ -336,8 +351,8 @@ final class ScratchpadNSView: NSView {
         }
         strokes.removeAll()
         strokeCache = nil
-        undoManager?.registerUndo(withTarget: self) { target in
-            target.restoreStrokes(previous)
+        undoManager?.registerUndo(withTarget: undoAnchor) { [weak self] _ in
+            self?.restoreStrokes(previous)
         }
         undoManager?.setActionName(
             NSLocalizedString("Clear Canvas", comment: "Undo name for clearing the scratchpad")
@@ -351,8 +366,8 @@ final class ScratchpadNSView: NSView {
         let index = strokes.count
         strokes.append(stroke)
         strokeCache = nil
-        undoManager?.registerUndo(withTarget: self) { target in
-            target.removeStroke(at: index)
+        undoManager?.registerUndo(withTarget: undoAnchor) { [weak self] _ in
+            self?.removeStroke(at: index)
         }
         undoManager?.setActionName(
             stroke.isEraser
@@ -366,8 +381,8 @@ final class ScratchpadNSView: NSView {
         guard strokes.indices.contains(index) else { return }
         let removed = strokes.remove(at: index)
         strokeCache = nil
-        undoManager?.registerUndo(withTarget: self) { target in
-            target.insertStroke(removed, at: index)
+        undoManager?.registerUndo(withTarget: undoAnchor) { [weak self] _ in
+            self?.insertStroke(removed, at: index)
         }
         needsDisplay = true
     }
@@ -376,8 +391,8 @@ final class ScratchpadNSView: NSView {
         let clamped = min(max(index, 0), strokes.count)
         strokes.insert(stroke, at: clamped)
         strokeCache = nil
-        undoManager?.registerUndo(withTarget: self) { target in
-            target.removeStroke(at: clamped)
+        undoManager?.registerUndo(withTarget: undoAnchor) { [weak self] _ in
+            self?.removeStroke(at: clamped)
         }
         needsDisplay = true
     }
@@ -434,8 +449,8 @@ final class ScratchpadNSView: NSView {
         let current = strokes
         strokes = previous
         strokeCache = nil
-        undoManager?.registerUndo(withTarget: self) { target in
-            target.restoreStrokes(current)
+        undoManager?.registerUndo(withTarget: undoAnchor) { [weak self] _ in
+            self?.restoreStrokes(current)
         }
         needsDisplay = true
     }
