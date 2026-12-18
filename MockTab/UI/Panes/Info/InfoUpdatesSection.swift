@@ -132,6 +132,7 @@ struct InfoUpdatesSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     // The box already carries this label for VoiceOver.
                     Text(autoLabel)
+                        .foregroundStyle(updates.canCheck ? .primary : .secondary)
                         .onTapGesture { updates.checksAutomatically.toggle() }
                         .accessibilityHidden(true)
                     Text(String(localized: "Once a week while MockTab runs.", comment: "Caption under the automatic update checkbox"))
@@ -140,6 +141,8 @@ struct InfoUpdatesSection: View {
                 }
             }
             .help(String(localized: "When MockTab finds an update, it marks its menu bar icon. Nothing opens or interrupts you.", comment: "Tooltip on the automatic update checkbox"))
+            // Also stops the label's tap.
+            .disabled(!updates.canCheck)
         }
     }
 
@@ -225,6 +228,12 @@ struct InfoUpdatesSection: View {
                 run: { updates.hasHelper ? updates.check(manual: true) : updates.openUpdatePage() })
 
         switch updates.phase {
+        case .idle where !updates.canCheck:
+            var unavailable = check
+            unavailable.isDisabled = true
+            return UpdateStatus(title: "MockTab \(version)",
+                                subtitle: String(localized: "This build doesn't check for updates.", comment: "Updates section subtitle in a build with no update address, such as a fork"),
+                                action: unavailable)
         case .idle:
             return UpdateStatus(title: "MockTab \(version)", subtitle: lastCheckedText, action: check)
         case .checking:

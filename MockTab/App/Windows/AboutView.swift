@@ -126,6 +126,7 @@ struct AboutView: View {
                     Label(String(localized: "Check for Updates", comment: "Link label in about view: open the update page in the browser"), systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.link)
+                .disabled(!UpdateController.shared.canCheck)
             }
             .appFont(.settingsBadge)
 

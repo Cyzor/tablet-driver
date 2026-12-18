@@ -38,3 +38,6 @@ playground.xcworkspace
 
 Notes/Scratch/
 Design/scratch-reference.ai
+
+# A fork's own signing team, app ID, and update checks (see Config/Identity.xcconfig)
+Config/Local.xcconfig

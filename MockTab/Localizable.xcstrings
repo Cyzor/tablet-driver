@@ -32494,6 +32494,41 @@
         }
       }
     },
+    "This build doesn't check for updates." : {
+      "comment" : "Updates section subtitle in a build with no update address, such as a fork",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Build sucht nicht nach Updates."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este build no busca actualizaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce build ne recherche pas les mises à jour."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa build non verifica gli aggiornamenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビルドはアップデートを確認しません。"
+          }
+        }
+      }
+    },
     "This device has no pens.\nSet up its buttons in the Buttons pane." : {
       "comment" : "Empty state shown in the pens list for an aux-only device like the Quick Keys puck",
       "localizations" : {

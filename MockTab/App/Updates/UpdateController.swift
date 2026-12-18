@@ -116,6 +116,9 @@ final class UpdateController: ObservableObject {
 
     var hasHelper: Bool { FileManager.default.isExecutableFile(atPath: helperURL.path) }
 
+    /// False in a fork: Config/Identity.xcconfig by way of Info.plist.
+    let canCheck = Bundle.main.object(forInfoDictionaryKey: "MockTabUpdateChecks") as? String != "NO"
+
     /// The label the helper compares against; the simulation key wins.
     /// Simulation keys count only in snapshot and development builds.
     private func simulationValue(_ key: String) -> String? {
@@ -189,6 +192,8 @@ final class UpdateController: ObservableObject {
     }
 
     func start() {
+        // A fork sharing upstream's app ID leaves upstream's records alone.
+        guard canCheck else { return }
         // The next launch, after the swap, reports how it went.
         if installerStillRunning() { return }
         // An install cut short (logout, crash) can leave a copy of the app.
@@ -216,7 +221,7 @@ final class UpdateController: ObservableObject {
     private func scheduleAutomaticChecks() {
         timer?.invalidate()
         timer = nil
-        guard checksAutomatically, hasHelper else { return }
+        guard checksAutomatically, hasHelper, canCheck else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             self?.checkIfDue()
         }
@@ -237,6 +242,7 @@ final class UpdateController: ObservableObject {
 
     /// The menu item. Without a helper, the website does the check.
     func checkFromMenu(snapshot: Bool = false) {
+        guard canCheck else { return }
         guard hasHelper else { openUpdatePage(); return }
         SettingsWindowManager.shared.show()
         SettingsWindowManager.shared.showTab(.info)
@@ -246,6 +252,7 @@ final class UpdateController: ObservableObject {
     /// `snapshot` is the Option check: the only way a release build is
     /// offered a snapshot. Automatic checks never ask.
     func check(manual: Bool, snapshot: Bool = false) {
+        guard canCheck else { return }
         switch phase {
         case .checking, .downloading, .verifying, .ready: return
         default: break

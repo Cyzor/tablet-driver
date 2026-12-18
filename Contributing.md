@@ -14,7 +14,7 @@ under GPL-3.0-or-later.
    ```
 
    You need Xcode 26 or later. Pick the **MockTab** scheme and build. In a
-   fork, set signing to your own team under Signing & Capabilities.
+   fork, set your own signing first; see [Forking](#forking).
 
 2. **Run the tests.** Decoders first, then app logic:
 
@@ -131,5 +131,24 @@ Have an idea? Use the [feature request form](https://github.com/Cyzor/tablet-dri
 ## Forking
 
 MockTab is GPL-3.0-or-later. Fork, modify, and redistribute under the same terms.
+
+### Build your own copy
+
+Put your own values in a new file, `Local.xcconfig`, in the repository's `Config` folder beside `Identity.xcconfig`. Git ignores it, so pulling from upstream never conflicts with it:
+
+```
+MOCKTAB_TEAM = ABCDE12345
+MOCKTAB_SIGN_IDENTITY = Apple Development
+MOCKTAB_BUNDLE_ID = com.example.mocktab
+MOCKTAB_UPDATE_CHECKS = NO
+```
+
+- **Signing.** Any Apple account works, including a free one. Add it in Xcode › Settings › Accounts, and create an Apple Development certificate under Manage Certificates. Its team ID is the Organizational Unit shown when you open the certificate in Keychain Access, not the code in its name. macOS keeps Input Monitoring and Accessibility between rebuilds signed this way. Without an account, leave `MOCKTAB_TEAM` empty and set `MOCKTAB_SIGN_IDENTITY = -`; macOS then asks for both permissions again after each rebuild.
+- **App ID.** Settings and permissions belong to it, so your build and an installed MockTab keep theirs apart.
+- **Updates.** The updater accepts only MockTab's own site and releases, so a fork turns update checks off. Check for Updates then grays out.
+
+`Config/Identity.xcconfig` lists every value with upstream's defaults.
+
+### Reuse the decoders
 
 To build something without GPL obligations, consider using [TabletKit](https://github.com/Cyzor/TabletKit) directly.  The decoder layer ships as a separate MPL-2.0 Swift package, usable from any macOS app without GPL contamination.

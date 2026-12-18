@@ -92,7 +92,7 @@ cd tablet-driver
 open MockTab.xcodeproj
 ```
 
-You need Xcode 26 or later. Select the **MockTab** scheme and build. To build a fork, set signing to your own team under Signing & Capabilities.
+You need Xcode 26 or later. Select the **MockTab** scheme and build. To build your own copy, see [Forking](Contributing.md#forking).
 
 If you cloned without `--recurse-submodules`, run `git submodule update --init`. To run the TabletKit tests, run `swift test` in `TabletKit/`.
 

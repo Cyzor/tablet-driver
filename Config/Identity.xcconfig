@@ -1,0 +1,16 @@
+// Who builds this copy of MockTab. A fork sets its own values in
+// Local.xcconfig beside this file, which git ignores; see Contributing.md.
+
+// Signing team and certificate for the app and its updater.
+MOCKTAB_TEAM = 3R62GZR6Q2
+MOCKTAB_SIGN_IDENTITY = Developer ID Application
+
+// Settings and privacy permissions belong to the app ID, so a fork with its
+// own ID stays apart from an installed MockTab.
+MOCKTAB_BUNDLE_ID = com.cyzor.mocktab
+
+// Update checks. The updater accepts only MockTab's own site and releases,
+// so a fork sets NO.
+MOCKTAB_UPDATE_CHECKS = YES
+
+#include? "Local.xcconfig"

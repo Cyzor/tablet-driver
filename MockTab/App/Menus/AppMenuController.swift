@@ -76,6 +76,9 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         if item.action == #selector(collectDeviceDataFromMainMenu) {
             return !DiagnosticSession.rawCaptureHeld
         }
+        if item.action == #selector(checkForUpdates) {
+            return UpdateController.shared.canCheck
+        }
         guard item.action == #selector(showTabFromMainMenu(_:)),
               let tab = SettingsWindowController.Tab(rawValue: item.tag)
         else { return true }
