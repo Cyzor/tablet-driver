@@ -83,8 +83,12 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
     private let startNs = FlightRecorder.nowNs()
 
     private init() {
-        ring = .allocate(capacity: Self.capacity)
-        ring.initialize(repeating: Report(), count: Self.capacity)
+        // calloc hands back zero pages, so the ring costs no memory until
+        // written. Report holds only integers that default to zero, so all-zero
+        // bytes equal Report(). The singleton lives for the process; nothing
+        // frees the ring.
+        ring = calloc(Self.capacity, MemoryLayout<Report>.stride)!
+            .bindMemory(to: Report.self, capacity: Self.capacity)
     }
 
     static func nowNs() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
