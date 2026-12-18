@@ -143,7 +143,7 @@ enum ConfigurationImport {
                     id: nil, name: $0.name, entry: ["name": $0.name],
                     arrangement: ConfigurationArchive.Arrangement(layer: ConfigurationArchive.Layer(settings: clean($0.values))))
             }
-            t.activeProfileName = e.profiles.first(where: \.active)?.name
+            t.activeProfileIndex = e.profiles.firstIndex(where: \.active)
             tablets.append(t)
         }
         var file = ConfigurationArchive.File(created: ISO8601DateFormatter().date(from: plan.sourceDate), build: "",

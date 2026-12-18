@@ -55,8 +55,8 @@ enum ConfigurationArchive {
         var base = Arrangement()
         var profiles: [Profile] = []
         var activeProfile: String?
-        /// For an older file: the name of the profile active at export.
-        var activeProfileName: String?
+        /// For an older file: the position in `profiles` of the one active at export.
+        var activeProfileIndex: Int?
         var knownPens: [[String: Any]] = []
 
         var label: String { nickname.isEmpty ? model : nickname }
@@ -617,14 +617,20 @@ enum ConfigurationArchive {
         var knownRows = jsonList(domain["_knownTablets"])
         for row in rows where row.selected {
             let t = row.tablet, p = row.prefix
-            // Profiles: by ID, or by name in an older file.
+            // Profiles: by ID, or by name in an older file. A name matches
+            // only when one profile on each side has it; anything else
+            // arrives as a new profile rather than overwrite a guess.
             var localProfiles = jsonList(domain[p + "_presets"])
             var profileIDs: [Int: String] = [:]
+            func count(_ name: String, in list: [[String: Any]]) -> Int {
+                list.filter { $0["name"] as? String == name }.count
+            }
             for (i, prof) in t.profiles.enumerated() {
                 if let id = prof.id {
                     profileIDs[i] = id.uppercased()
-                } else if let same = localProfiles.first(where: { $0["name"] as? String == prof.name }),
-                          let id = same["id"] as? String {
+                } else if count(prof.name, in: localProfiles) == 1,
+                          t.profiles.filter({ $0.id == nil && $0.name == prof.name }).count == 1,
+                          let id = localProfiles.first(where: { $0["name"] as? String == prof.name })?["id"] as? String {
                     profileIDs[i] = id.uppercased()
                 } else {
                     profileIDs[i] = UUID().uuidString
@@ -683,9 +689,8 @@ enum ConfigurationArchive {
             // Values the active profile held were exported as the tablet's
             // own by an older file; the tablet keeps its own for those.
             var leaked: Set<String> = []
-            if file.partial, let activeName = t.activeProfileName,
-               let prof = t.profiles.first(where: { $0.name == activeName }) {
-                leaked = Set(prof.arrangement.layer.settings.keys)
+            if file.partial, let i = t.activeProfileIndex, t.profiles.indices.contains(i) {
+                leaked = Set(t.profiles[i].arrangement.layer.settings.keys)
             }
             apply(t.base.layer, at: Container(), skipping: leaked)
             applyApps(t.base.apps, profile: nil)
@@ -704,7 +709,10 @@ enum ConfigurationArchive {
                     localProfiles[j] = entry
                 } else {
                     var name = prof.name
-                    if localProfiles.contains(where: { $0["name"] as? String == name }) { name += " (\(dateLabel))" }
+                    func taken(_ n: String) -> Bool { localProfiles.contains { $0["name"] as? String == n } }
+                    if taken(name) { name = "\(prof.name) (\(dateLabel))" }
+                    var n = 2
+                    while taken(name) { name = "\(prof.name) (\(dateLabel)) (\(n))"; n += 1 }
                     entry["name"] = name
                     entry["overriddenKeys"] = held.sorted()
                     localProfiles.append(entry)
@@ -713,8 +721,8 @@ enum ConfigurationArchive {
             if !t.profiles.isEmpty { w.sets[p + "_presets"] = jsonData(localProfiles) }
 
             if file.partial {
-                if let name = t.activeProfileName, let i = t.profiles.firstIndex(where: { $0.name == name }) {
-                    w.sets[p + "_activeProfile"] = profileIDs[i]!
+                if let i = t.activeProfileIndex, let id = profileIDs[i] {
+                    w.sets[p + "_activeProfile"] = id
                 }
             } else if let active = t.activeProfile {
                 w.sets[p + "_activeProfile"] = active

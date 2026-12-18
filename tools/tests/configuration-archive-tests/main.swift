@@ -406,7 +406,7 @@ do {
                             arrangement: A.Arrangement(layer: A.Layer(settings: ["smoothingStrength": 0.7]))),
                   A.Profile(id: nil, name: "New", entry: ["name": "New"],
                             arrangement: A.Arrangement(layer: A.Layer(settings: ["dragThreshold": 8])))]
-    t.activeProfileName = "Kid"
+    t.activeProfileIndex = 0
     let file = A.File(created: nil, build: "", partial: true, writerKnew: [], tablets: [t])
 
     var d = tabletDomain()
@@ -426,6 +426,45 @@ do {
     expect(kidHeld.contains("smoothingStrength"), "older file: the matched profile lists what it now holds")
     expectEqual((d["device-0xFA._activeProfile"] as? String)?.uppercased(), kid.uppercased(), "older file: active profile by name")
     expect(same(d["device-0xFA.tool-0xB523D239.pressureCurve"], Data("{\"p1\":[0,0.9]}".utf8)), "older file: other pen values stay")
+}
+
+do {
+    // Shared names in an older file or here: nothing overwritten, nothing lost.
+    func older(_ names: [String], active: Int?) -> A.File {
+        var t = A.Tablet(productID: 0xFA, token: nil, serial: "RIG00001", model: "Cintiq 22HD", nickname: "Desk 22HD", vendorID: nil)
+        t.profiles = names.enumerated().map { i, name in
+            A.Profile(id: nil, name: name, entry: ["name": name],
+                      arrangement: A.Arrangement(layer: A.Layer(settings: ["dragThreshold": 10 + i])))
+        }
+        t.activeProfileIndex = active
+        return A.File(created: nil, build: "", partial: true, writerKnew: [], tablets: [t])
+    }
+    func names(_ d: [String: Any]) -> [String] {
+        A.jsonList(d["device-0xFA._presets"]).compactMap { $0["name"] as? String }.sorted()
+    }
+
+    var d = tabletDomain()
+    d[kidPrefix + "dragThreshold"] = 3
+    importAll(older(["Kid", "Kid", "Kid"], active: 1), into: &d)
+    expect(same(d[kidPrefix + "dragThreshold"], 3), "older file, a name twice: the profile here keeps its values")
+    expectEqual(names(d), ["Kid", "Kid (Dec 2)", "Kid (Dec 2) (2)", "Kid (Dec 2) (3)"],
+                "older file, a name twice: each copy arrives under its own name")
+    let active = (d["device-0xFA._activeProfile"] as? String ?? "").uppercased()
+    let activeEntry = A.jsonList(d["device-0xFA._presets"]).first { ($0["id"] as? String ?? "").uppercased() == active }
+    expect(same(d["device-0xFA.preset-\(active).dragThreshold"], 11) && activeEntry?["name"] as? String != "Kid",
+           "older file, a name twice: the active copy is the one active in the file")
+
+    var two = tabletDomain()
+    var list = A.jsonList(two["device-0xFA._presets"])
+    let twin = UUID().uuidString
+    list.append(["id": twin, "name": "Kid", "overriddenKeys": ["dragThreshold"]])
+    two["device-0xFA._presets"] = A.jsonData(list)
+    two[kidPrefix + "dragThreshold"] = 3
+    two["device-0xFA.preset-\(twin).dragThreshold"] = 5
+    importAll(older(["Kid"], active: nil), into: &two)
+    expect(same(two[kidPrefix + "dragThreshold"], 3) && same(two["device-0xFA.preset-\(twin).dragThreshold"], 5),
+           "older file, a name here twice: neither profile is overwritten")
+    expectEqual(names(two), ["Kid", "Kid", "Kid (Dec 2)"], "older file, a name here twice: the file's copy arrives")
 }
 
 // MARK: - Refusals and damage
