@@ -25,7 +25,7 @@ import UniformTypeIdentifiers
 ///   height (minus a 2 pt inset) to read as a sibling of the chips.
 /// - Tap vs. drag (tablet-optimized): a quick tap selects the override; a
 ///   long-press (~0.45 s) then drag shows a ghost preview and allows reordering.
-///   `maximumDistance` is widened from the 10 pt default to absorb stylus jitter.
+///   `armMaxDrift` is wider than the usual tap slop to absorb stylus jitter.
 /// - Overflow: gradient-fade overlays signal clipped content in overlay-scrollbar
 ///   mode, suppressed when "Always show scrollbars" is on (the track already
 ///   signals it there).

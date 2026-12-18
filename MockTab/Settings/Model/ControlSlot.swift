@@ -216,15 +216,15 @@ struct ControlSlot: Codable, Equatable, Identifiable {
             }
         }
 
-        /// Glyph for the dial-mode badge (`TouchRingModeList`'s stand-in for
-        /// the mode LED this hardware doesn't have).
+        /// Glyph for the dial-mode badge (`TouchRingModeListView`'s stand-in
+        /// for the mode LED this hardware doesn't have).
         ///
         /// `.rotate`'s symbol postdates our macOS 13 floor, so it carries a
         /// fallback the badge resolves at runtime — see
-        /// `TouchRingModeList.resolvedSymbol`. `crop.rotate` is the same
-        /// gesture drawn on a crop frame, which reads as "straighten a photo"
-        /// rather than "turn the canvas"; it stands in only where the better
-        /// glyph doesn't exist.
+        /// `TouchRingModeListCore.resolvedSymbol(_:fallback:)`. `crop.rotate`
+        /// is the same gesture drawn on a crop frame, which reads as
+        /// "straighten a photo" rather than "turn the canvas"; it stands in
+        /// only where the better glyph doesn't exist.
         ///
         /// `nil` for `.skip`: a skipped slot is passed over by the mode cycle,
         /// so it can never be the active mode the badge reports.

@@ -453,15 +453,10 @@ struct ButtonsView: View {
         )
     }
 
-    // buttonRow / activeIndicator / labelText now live in
-    // UI/Components/ButtonRow.swift, shared with QuickKeysSectionView.
+    // buttonRow / activeIndicator / labelText live in ButtonRow.swift,
+    // shared with QuickKeysSectionView.
 
 }
-
-// Touch ring slot rows, the shortcut-recorder control, and the live-resize
-// detector used above all live in UI/Components/ now — see
-// TouchRingSlotRow.swift, ButtonBindingControl.swift, and
-// LiveResizeDetector.swift.
 
 #Preview("ExpressKey Remote") {
     let key = DeviceInstanceKey(productID: 0x0331, instance: "preview")

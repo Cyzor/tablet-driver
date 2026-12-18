@@ -161,9 +161,8 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     // MARK: - View menu
 
     /// Holds a weak reference so `menuWillOpen` can retitle the Show/Hide Tab Bar
-    /// item and update the Text Size checkmarks before each open.  SwiftUI rebuilds
-    /// the View menu periodically; `hookViewMenu()` is re-run from
-    /// `mainMenuDidRemoveItem` to refresh both the weak ref and the delegate.
+    /// item and update the Text Size checkmarks before each open. `setup()`
+    /// hooks it once; `MainMenuBuilder` builds the menu in AppKit, so it stays.
     private weak var viewMenu: NSMenu?
 
     private func hookViewMenu() {

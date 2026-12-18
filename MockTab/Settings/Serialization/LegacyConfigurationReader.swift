@@ -221,7 +221,7 @@ struct LegacyConfigurationReader {
     /// names like "orientation"/"penButton1" to their storage keys), this
     /// dict is already keyed by the literal storage key names
     /// ("tabletOrientation", "penButton1Binding", "touchRingMode", ...),
-    /// since it comes straight from `readUDValue`. Each binding/enum field
+    /// since it comes straight from the stored defaults. Each binding/enum field
     /// prefers its locale-independent "...Key" sibling when present, falling
     /// back to the (English-only) label for files exported before that
     /// existed — same dual-path pattern as `decodeDeviceSettings`.

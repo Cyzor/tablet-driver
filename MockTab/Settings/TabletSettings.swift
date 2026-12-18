@@ -15,30 +15,21 @@ let settingsLogger = Logger(subsystem: "com.cyzor.mocktab", category: "settings"
 /// key prefix so each tablet remembers its own configuration independently.
 ///
 /// ── Inheritance model ──────────────────────────────────────────────────────
-/// A read for any setting walks the layers below in order; the first layer
-/// that has the key wins. A write goes to whichever layer is currently
-/// "selected" for editing (the device default unless an override is active).
+/// A read walks the layers below, most specific first; the first layer that
+/// stores the key wins. A write goes to the most specific layer in use
+/// (`Arrangement.writeLayer`). The full order is `Arrangement.chain`.
 ///
-///     ┌─────────────────────────────────────────────────────────────┐
-///     │ 4. Per-app override   keys: "device-0x357.app-com.adobe.…"  │  highest
-///     │    Activated automatically when the bound app is frontmost. │
-///     │    Stores only keys that diverge from the layer below.      │
-///     ├─────────────────────────────────────────────────────────────┤
-///     │ 3. Named profile      (overlay; optional)                   │
-///     │    User-saved profile, also stores only diffs. Manually     │
-///     │    selected or auto-activated by an app→profile binding.    │
-///     ├─────────────────────────────────────────────────────────────┤
-///     │ 2. Per-tool settings  keys: "device-0x357.tool-<serial>.…"  │
-///     │    One namespace per stylus serial (or "stylus"/"eraser"/   │
-///     │    "mouse" for the device-default tool, which shares prefix │
-///     │    with layer 1 to avoid migration).                        │
-///     ├─────────────────────────────────────────────────────────────┤
-///     │ 1. Device defaults    keys: "device-0x357.…"                │  lowest
-///     │    The baseline for this product ID.                        │
-///     └─────────────────────────────────────────────────────────────┘
+///     1. Profile's app override   device-0x357.preset-<id>.appOverride-<app>.
+///     2. Tablet's app override    device-0x357.appOverride-<app>.
+///     3. Profile                  device-0x357.preset-<id>.
+///     4. Tablet                   device-0x357.
 ///
-/// Legacy unprefixed keys (from before per-device support) are read as a
-/// fallback on first load for a given device, providing seamless migration.
+/// App overrides apply while their app is frontmost; profiles are selected
+/// manually.
+///
+/// Pen settings add "tool-<pen>." inside each layer, and a pen's own value
+/// comes before the layer's general one (`SettingsRules.penLayers`). Only the
+/// hidden app-wide keys fall back to a bare key.
 ///
 /// Activating/deactivating any overlay republishes all @Published properties
 /// so SwiftUI views re-render against the effective composed value.
