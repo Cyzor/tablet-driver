@@ -89,6 +89,8 @@ app_for() {
     fi
 }
 
+# The scheme's test plan turns on coverage, which instruments even Release
+# builds, so every build here turns it off.
 build() {
     local c=$1 config=${2:-Debug} src="$WORK/src-$1"
     local dd="$WORK/dd-$c"
@@ -97,7 +99,7 @@ build() {
         # Rebuilt every run; xcodebuild only redoes what changed.
         echo "hardware-check: building the working tree ($config)"
         xcodebuild -project "$ROOT/MockTab.xcodeproj" -scheme MockTab -configuration "$config" \
-            -derivedDataPath "$dd" build >"$WORK/build-$c-$config.log" 2>&1 \
+            -derivedDataPath "$dd" -enableCodeCoverage NO build >"$WORK/build-$c-$config.log" 2>&1 \
             || { echo "hardware-check: build of the working tree failed, see $WORK/build-$c-$config.log"; exit 1; }
         return
     fi
@@ -112,7 +114,7 @@ build() {
     git -C "$src" -c protocol.file.allow=always -c submodule.TabletKit.url="$ROOT/TabletKit" \
         submodule update --init TabletKit >/dev/null
     xcodebuild -project "$src/MockTab.xcodeproj" -scheme MockTab -configuration "$config" \
-        -derivedDataPath "$dd" build >"$WORK/build-$c-$config.log" 2>&1 \
+        -derivedDataPath "$dd" -enableCodeCoverage NO build >"$WORK/build-$c-$config.log" 2>&1 \
         || { echo "hardware-check: build of $c failed, see $WORK/build-$c-$config.log"; exit 1; }
 }
 

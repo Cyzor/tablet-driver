@@ -14,6 +14,7 @@
 #     prefixes, and running only base-system tools.
 #   - Nothing persists: no LaunchAgent, LaunchDaemon, login item, XPC
 #     service, plug-in, or system extension in the bundle.
+#   - Neither executable carries coverage counters.
 #   - LSMinimumSystemVersion is no lower than any executable's own minimum,
 #     since the helper trusts it before installing.
 #   - With --release, the app is marked as a release, so it ignores the
@@ -99,6 +100,16 @@ else
     ! grep -vE '^[[:space:]]*//' "$HELPER_SOURCE" | grep -qE 'xcrun|/Applications/Xcode|/Library/Developer' \
         || fail "$HELPER_SOURCE calls developer tools"
 fi
+
+# Coverage instrumentation adds counter updates throughout the code; the
+# archive build has none. grep reads all of size's output, since an early exit
+# would fail the pipeline under pipefail.
+for exe in "$MAIN" "$HELPER"; do
+    [[ -f "$exe" ]] || continue
+    if size -m "$exe" | grep __llvm_prf >/dev/null; then
+        fail "${exe#"$APP"/} carries coverage counters"
+    fi
+done
 
 # Nothing persists.
 for dir in Library/LaunchAgents Library/LaunchDaemons Library/LoginItems Library/SystemExtensions XPCServices PlugIns; do

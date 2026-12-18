@@ -52,6 +52,12 @@ app_build=$(defaults read "$app_path/Contents/Info" CFBundleVersion 2>/dev/null 
 case "$app_path" in
     *DerivedData*|*/Debug/*) echo "strain-bench: WARNING $app_path looks like a Debug build" ;;
 esac
+# The scheme's test plan instruments even Release builds unless xcodebuild
+# gets -enableCodeCoverage NO. grep reads all of size's output, since an early
+# exit would fail the pipeline under pipefail.
+if size -m "$app_path/Contents/MacOS/MockTab" 2>/dev/null | grep __llvm_prf >/dev/null; then
+    echo "strain-bench: WARNING $app_path carries coverage counters"
+fi
 
 stop_load() {
     local pids
