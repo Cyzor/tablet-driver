@@ -1,5 +1,12 @@
 exe_bytes 13491968
 bundle_kb 15800
+exe_arm64 6479616
+exe_x86_64 6994352
+helpers_bytes 340464
+assets_car_bytes 1598264
+strings_bytes 455572
+help_bytes 105251
+icon_bytes 80566
 link AppKit
 link ApplicationServices
 link Carbon
