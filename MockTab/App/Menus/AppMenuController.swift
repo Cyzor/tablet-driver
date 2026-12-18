@@ -41,12 +41,11 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     static let shared = AppMenuController()
 
+    /// The tablet whose profiles the Profiles menu last listed.
     private weak var settings: TabletSettings?
     // MARK: - Setup
 
-    func setup(settings: TabletSettings) {
-        self.settings = settings
-
+    func setup() {
         insertTabletMenu()
         insertProfilesMenu()
         hookAboutMenuItem()
@@ -736,10 +735,10 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Rebuild the **Profiles menu every time it is about to open.
     private func rebuildProfilesMenu(_ menu: NSMenu) {
-        guard let settings else { return }
         menu.removeAllItems()
 
-        if !settings.profiles.isEmpty {
+        settings = SettingsWindowManager.shared.menuTabletSettings()
+        if let settings, !settings.profiles.isEmpty {
             ProfileMenuItems.items(
                 for: settings, target: self,
                 defaultsAction: #selector(activateDeviceDefaults), profileAction: #selector(activateProfile(_:))

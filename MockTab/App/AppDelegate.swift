@@ -119,8 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // when injection is actually about to happen, not cold at launch.
         StatusItemController.shared.start()
 
-        let settings = SettingsWindowManager.shared.settings
-        AppMenuController.shared.setup(settings: settings)
+        AppMenuController.shared.setup()
         UIStateLog.watch(TabletManager.shared)
         TabletManager.shared.start()
         TabletManager.shared.refreshPermissionState()

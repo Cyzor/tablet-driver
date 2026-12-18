@@ -22,6 +22,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var contextCancellables = Set<AnyCancellable>()
     private var activeContextCancellable: AnyCancellable?
     private var flagsTimer: Timer?
+    /// The tablet whose profiles the menu last listed.
+    private weak var profileSettings: TabletSettings?
 
     func start() {
         let menu = NSMenu()
@@ -124,7 +126,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
 
         let pwc = SettingsWindowManager.shared
-        let settings = pwc.settings
+        let settings = pwc.menuTabletSettings()
+        profileSettings = settings
 
         if !permissionNeeds.isEmpty {
             for (index, need) in permissionNeeds.enumerated() {
@@ -169,7 +172,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
         }
 
-        if !settings.profiles.isEmpty {
+        if let settings, !settings.profiles.isEmpty {
             menu.addItem(.separator())
             let profileItem = NSMenuItem(title: profileMenuTitle(settings: settings), action: nil, keyEquivalent: "")
             profileItem.submenu = buildProfileSubmenu(settings: settings)
@@ -275,12 +278,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func activateDeviceDefaults() {
-        SettingsWindowManager.shared.settings.activate(nil)
+        profileSettings?.activate(nil)
     }
 
     @objc private func activateProfile(_ sender: NSMenuItem) {
-        let settings = SettingsWindowManager.shared.settings
-        guard let profile = ProfileMenuItems.profile(of: sender, in: settings) else { return }
+        guard let settings = profileSettings,
+            let profile = ProfileMenuItems.profile(of: sender, in: settings)
+        else { return }
         settings.activate(profile)
     }
 

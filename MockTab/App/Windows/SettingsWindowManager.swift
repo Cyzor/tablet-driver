@@ -715,6 +715,18 @@ final class SettingsWindowManager: ObservableObject {
         windows.first(where: { $0.window?.isKeyWindow == true })?.hasTab(tab)
     }
 
+    /// The settings the menus' profile items act on: the key window's tablet,
+    /// else the tablet in use. Menu building only, so it creates nothing.
+    func menuTabletSettings() -> TabletSettings? {
+        if let key = windows.first(where: { $0.window?.isKeyWindow == true }), key.instanceKey != nil {
+            return key.settings
+        }
+        guard let deviceKey = activeDeviceKey() else { return nil }
+        let tm = TabletManager.shared
+        return (tm.deviceContexts[deviceKey]
+            ?? tm.deviceContexts.values.first(where: { sameDevice($0.instanceKey, deviceKey) }))?.settings
+    }
+
     private func frontmostSettingsWindow() -> SettingsWindowController {
         windows.first(where: { $0.window?.isKeyWindow == true }) ?? ensureDefaultWindow()
     }
