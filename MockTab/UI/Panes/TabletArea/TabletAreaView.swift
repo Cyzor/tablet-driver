@@ -468,12 +468,9 @@ struct TabletAreaView: View {
 
     /// The single display the mapping targets, resolved as DisplayMapper does.
     private var mappedDisplayID: CGDirectDisplayID {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return CGMainDisplayID() }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return CGMainDisplayID() }
-        return DisplayMapper.specificDisplay(
-            index: settings.targetDisplayIndex, uuid: settings.targetDisplayUUID, in: ids)
+        DisplayMapper.specificDisplay(
+            index: settings.targetDisplayIndex, uuid: settings.targetDisplayUUID,
+            in: DisplayMapper.activeDisplayIDs())
     }
 
     /// Persistent UUID of the display calibration applies to, or "" when none.

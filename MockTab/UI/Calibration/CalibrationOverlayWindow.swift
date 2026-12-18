@@ -90,11 +90,8 @@ final class CalibrationOverlayWindow: NSWindow {
 
     /// The session's display's current bounds, nil once it's gone.
     private func currentDisplayBounds() -> CGRect? {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
-        return ids.first { CalibrationKey.uuidString(for: $0) == session.displayUUID }
+        DisplayMapper.activeDisplayIDs()
+            .first { CalibrationKey.uuidString(for: $0) == session.displayUUID }
             .map { CGDisplayBounds($0) }
     }
 

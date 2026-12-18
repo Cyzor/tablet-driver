@@ -66,10 +66,7 @@ struct DisplayInfo {
     /// Returns all active displays sorted by screen position (left→right, top→bottom),
     /// matching the arrangement shown in System Settings > Displays.
     static func all() -> [DisplayInfo] {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
+        let ids = DisplayMapper.activeDisplayIDs()
 
         var screenMap: [CGDirectDisplayID: NSScreen] = [:]
         for screen in NSScreen.screens {

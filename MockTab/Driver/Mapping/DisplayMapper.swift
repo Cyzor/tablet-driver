@@ -543,14 +543,9 @@ struct DisplayMapper {
             width: CGFloat(CGDisplayPixelsWide(mainID)),
             height: CGFloat(CGDisplayPixelsHigh(mainID))
         )
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else {
-            displayMapperLog.info("displayUnion: CGGetActiveDisplayList(count) failed or zero displays — falling back to main display")
-            return (fallback, mainID, [])
-        }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else {
-            displayMapperLog.error("displayUnion: CGGetActiveDisplayList(ids) failed — falling back to main display")
+        let ids = Self.activeDisplayIDs()
+        guard !ids.isEmpty else {
+            displayMapperLog.info("displayUnion: no active displays listed — falling back to main display")
             return (fallback, mainID, [])
         }
         let idx = snapshot.targetDisplayIndex
@@ -634,11 +629,7 @@ struct DisplayMapper {
 
     private mutating func desktopRects() -> [CGRect] {
         if let cachedDesktopRects { return cachedDesktopRects }
-        var count: UInt32 = 0
-        CGGetActiveDisplayList(0, nil, &count)
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        CGGetActiveDisplayList(count, &ids, &count)
-        let rects = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+        let rects = Self.activeDisplayIDs().map { CGDisplayBounds($0) }
         cachedDesktopRects = rects
         return rects
     }
@@ -704,6 +695,17 @@ struct DisplayMapper {
         ids.map { CGDisplayBounds($0) }.reduce(CGRect.null) { $0.union($1) }
     }
 
+    /// Active displays in list order; empty when the list can't be read. The
+    /// list can shrink between the size query and the fill, so it's trimmed
+    /// to the count the fill reports.
+    nonisolated static func activeDisplayIDs() -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
+        return Array(ids.prefix(Int(count)))
+    }
+
     /// The display a single-display mapping targets. A recorded UUID wins;
     /// while that display is unplugged the pen falls back to the main
     /// display. Without a usable UUID, the index picks by list position.
@@ -720,10 +722,7 @@ struct DisplayMapper {
     /// active area, within 10% on each axis. Matching on millimeters rather
     /// than pixels survives scaled modes and display-list reordering.
     static func penDisplayID(widthMM: Double, heightMM: Double) -> CGDirectDisplayID? {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
+        let ids = activeDisplayIDs()
         func error(_ id: CGDirectDisplayID) -> Double {
             // Either way around, so a display rotated in System Settings still matches.
             let s = CGDisplayScreenSize(id)
@@ -768,10 +767,7 @@ struct DisplayMapper {
     /// No-op when fewer than two displays are in the rotation.
     /// Called from fireButtonAction (HIDThread) when a `.displayToggle` binding fires.
     mutating func cycleToggleDisplay(snapshot: InjectionSnapshot) {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return }
+        let ids = Self.activeDisplayIDs()
         let rotation = toggleRotation(snapshot: snapshot, allIDs: ids)
         guard rotation.count > 1 else { return }
         currentToggleIndex = (currentToggleIndex + 1) % rotation.count

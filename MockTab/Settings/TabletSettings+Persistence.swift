@@ -115,10 +115,8 @@ extension TabletSettings {
     func migrateTargetDisplayUUID() {
         guard targetDisplayIndex > 0, targetDisplayUUID.isEmpty else { return }
         let penDisplay = penDisplayLocator?()
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return }
+        let ids = DisplayMapper.activeDisplayIDs()
+        guard !ids.isEmpty else { return }
         let id = penDisplay ?? (targetDisplayIndex <= ids.count ? ids[targetDisplayIndex - 1] : nil)
         guard let id else { return }
         let uuid = CalibrationKey.uuidString(for: id)

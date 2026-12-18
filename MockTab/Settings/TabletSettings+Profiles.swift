@@ -338,12 +338,7 @@ extension TabletSettings {
     /// digitizer covers the screen exactly and correction would add dead zones.
     func applyPenDisplayDefaults(display: CGDirectDisplayID) {
         proportionalMapping = false
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success,
-            let i = ids.firstIndex(of: display)
-        else { return }
+        guard let i = DisplayMapper.activeDisplayIDs().firstIndex(of: display) else { return }
         selectDisplay(index: i + 1)
     }
 }

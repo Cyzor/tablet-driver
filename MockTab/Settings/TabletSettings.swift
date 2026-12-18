@@ -454,11 +454,7 @@ final class TabletSettings: ObservableObject {
     /// `CGDirectDisplayID`s. Mirrors `TabletAreaView.resolveCurrentDisplayUUID()`'s
     /// forward direction (live ID → UUID), just filtering the other way.
     private static func liveDisplayIDs(matchingUUIDs uuids: Set<String>) -> Set<CGDirectDisplayID> {
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
-        return Set(ids.filter { id in
+        return Set(DisplayMapper.activeDisplayIDs().filter { id in
             let uuid = CalibrationKey.uuidString(for: id)
             return CalibrationKey.isReliable(uuid) && uuids.contains(uuid)
         })
@@ -482,10 +478,7 @@ final class TabletSettings: ObservableObject {
     /// list position, for comparing against `DisplayInfo.listIndex`.
     var displayIndex: Int {
         guard targetDisplayIndex > 0 else { return targetDisplayIndex }
-        var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return targetDisplayIndex }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return targetDisplayIndex }
+        let ids = DisplayMapper.activeDisplayIDs()
         let id = DisplayMapper.specificDisplay(index: targetDisplayIndex, uuid: targetDisplayUUID, in: ids)
         return ids.firstIndex(of: id).map { $0 + 1 } ?? targetDisplayIndex
     }
@@ -493,12 +486,7 @@ final class TabletSettings: ObservableObject {
     /// Selects a mode, or a display by list position, recording a display's UUID.
     func selectDisplay(index: Int) {
         if index > 0 {
-            var count: UInt32 = 0
-            var ids = [CGDirectDisplayID]()
-            if CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 {
-                ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-                if CGGetActiveDisplayList(count, &ids, &count) != .success { ids = [] }
-            }
+            let ids = DisplayMapper.activeDisplayIDs()
             let uuid = index <= ids.count ? CalibrationKey.uuidString(for: ids[index - 1]) : ""
             targetDisplayUUID = CalibrationKey.isReliable(uuid) ? uuid : ""
         }
