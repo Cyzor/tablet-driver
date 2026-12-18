@@ -3622,6 +3622,41 @@
         }
       }
     },
+    "Another profile has this name." : {
+      "comment" : "Note under a profile name field when another profile has the same name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes Profil heißt bereits so."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro perfil ya tiene este nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre profil porte déjà ce nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro profilo ha già questo nome."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ名前のプロファイルがあります。"
+          }
+        }
+      }
+    },
     "Another tablet's window is collecting data right now. Finish that one first." : {
       "comment" : "Description below the Collect Device Data button when another window owns the recording\nHelp text when data collection is unavailable because another window owns the recording",
       "localizations" : {
@@ -24149,6 +24184,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プロファイル : %@"
+          }
+        }
+      }
+    },
+    "Profile %lld" : {
+      "comment" : "Default name for a new profile; the value is a number",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilo %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル %lld"
           }
         }
       }

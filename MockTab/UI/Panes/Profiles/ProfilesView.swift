@@ -63,7 +63,9 @@ struct ProfilesView: View {
                         }
                     },
                     onRenameCommit: commitRename,
-                    onRenameCancel: { editingProfile = nil; editingName = "" }
+                    onRenameCancel: { editingProfile = nil; editingName = "" },
+                    nameNote: { name, id in nameNote(for: name, excluding: id) },
+                    freeName: { name, id in settings.uniqueProfileName(name, excluding: id) }
                 )
             } header: {
                 Text("Profiles").appFont(.headline)
@@ -134,11 +136,20 @@ struct ProfilesView: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: 200)
                         .focused($createFieldFocused)
+                        .suggestsFreeName($newName, isFocused: createFieldFocused) {
+                            settings.uniqueProfileName($0)
+                        }
                         .onSubmit { commitCreate() }
                         // Deferred a turn: requesting focus in the same turn
                         // the field is inserted has been landing before the
                         // field can take it, leaving it visible but unfocused.
-                        .onAppear { DispatchQueue.main.async { createFieldFocused = true } }
+                        // The default name comes selected, so typing replaces it.
+                        .onAppear {
+                            DispatchQueue.main.async {
+                                createFieldFocused = true
+                                selectAllInFocusedRenameField()
+                            }
+                        }
 
                     Button("Create") { commitCreate() }
                         .buttonStyle(.borderedProminent)
@@ -155,10 +166,13 @@ struct ProfilesView: View {
                     .keyboardShortcut(.cancelAction)
                     .fixedSize()
                 }
+                if let note = nameNote(for: newName) {
+                    NameNote(text: note)
+                }
             } else {
                 Button {
                     isCreating = true
-                    newName = ""
+                    newName = defaultProfileName()
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
@@ -374,6 +388,26 @@ struct ProfilesView: View {
 
     // MARK: - Actions
 
+    /// A note when `name` belongs to another profile. Names may repeat; the
+    /// field's suggested number and this note only nudge.
+    private func nameNote(for name: String, excluding id: UUID? = nil) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, settings.uniqueProfileName(trimmed, excluding: id) != trimmed else { return nil }
+        return String(
+            localized: "Another profile has this name.",
+            comment: "Note under a profile name field when another profile has the same name")
+    }
+
+    /// A plain numbered name for a new profile, so Create works right away.
+    private func defaultProfileName() -> String {
+        var n = settings.profiles.count + 1
+        func name(_ n: Int) -> String {
+            String(localized: "Profile \(n)", comment: "Default name for a new profile; the value is a number")
+        }
+        while settings.profiles.contains(where: { $0.name == name(n) }) { n += 1 }
+        return name(n)
+    }
+
     private func commitCreate() {
         let trimmed = newName.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
@@ -411,6 +445,62 @@ struct ProfilesView: View {
     }
 }
 
+extension View {
+    /// When typing at the end of the field makes a name another profile has,
+    /// adds the rest of a free name after the caret, selected, as
+    /// autocompletion does: Return takes it, typing replaces it, Delete
+    /// removes it and keeps the typed name.
+    fileprivate func suggestsFreeName(
+        _ text: Binding<String>, isFocused: Bool, freeName: @escaping (String) -> String
+    ) -> some View {
+        modifier(FreeNameSuggestion(text: text, isFocused: isFocused, freeName: freeName))
+    }
+}
+
+private struct FreeNameSuggestion: ViewModifier {
+    @Binding var text: String
+    let isFocused: Bool
+    let freeName: (String) -> String
+    @State private var previous = ""
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { previous = text }
+            .onChange(of: text) { typed in
+            defer { previous = text }
+            // Only a name that grew at its end: a deletion or a mid-name edit
+            // means the user is steering, so it stays as typed.
+            guard isFocused, typed.count > previous.count, typed.hasPrefix(previous),
+                let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+                editor.string == typed,
+                editor.selectedRange() == NSRange(location: (typed as NSString).length, length: 0)
+            else { return }
+            let trimmed = typed.trimmingCharacters(in: .whitespaces)
+            let free = freeName(trimmed)
+            guard trimmed == typed, free != typed, free.hasPrefix(typed) else { return }
+            let end = (typed as NSString).length
+            let rest = String(free.dropFirst(typed.count))
+            let range = NSRange(location: end, length: 0)
+            guard editor.shouldChangeText(in: range, replacementString: rest) else { return }
+            editor.replaceCharacters(in: range, with: rest)
+            editor.didChangeText()
+            editor.setSelectedRange(NSRange(location: end, length: (rest as NSString).length))
+        }
+    }
+}
+
+/// A quiet note under a profile name field.
+private struct NameNote: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .appFont(.settingsBadge)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 // MARK: - ProfileListView
 
 /// Isolated profile list: only re-evaluates body when profiles, activeProfile, or appOverrides
@@ -428,6 +518,10 @@ private struct ProfileListView: View {
     let onRenameBegin: (TabletSettings.Profile) -> Void
     let onRenameCommit: () -> Void
     let onRenameCancel: () -> Void
+    /// A note for a name being typed, or nil when no other profile has it.
+    let nameNote: (String, UUID) -> String?
+    /// The name itself when free, else one with a number added.
+    let freeName: (String, UUID) -> String
 
     @FocusState private var editFieldFocused: Bool
     /// Before macOS 15: Option held when a row menu opens turns Delete into
@@ -480,10 +574,16 @@ private struct ProfileListView: View {
                         .textFieldStyle(.plain)
                         .multilineTextAlignment(.leading)
                         .focused($editFieldFocused)
+                        .suggestsFreeName($editingName, isFocused: editFieldFocused) {
+                            freeName($0, preset.id)
+                        }
                         .renameFieldRing()
                         .onSubmit { onRenameCommit() }
                         .onExitCommand { onRenameCancel() }
                         .onAppear { focusAndSelectAll() }
+                    if let note = nameNote(editingName, preset.id) {
+                        NameNote(text: note)
+                    }
                 } else {
                     Text(preset.name)
                         .fontWeight(.medium)

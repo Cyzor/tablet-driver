@@ -61,10 +61,10 @@ extension TabletSettings {
         return copy
     }
 
-    /// Returns a profile name that doesn't collide with any existing profile name.
-    /// If `name` is already taken, appends " (2)", " (3)", etc.
-    func uniqueProfileName(_ name: String) -> String {
-        let existing = Set(profiles.map(\.name))
+    /// Returns a profile name that doesn't collide with any other profile's
+    /// name. If `name` is already taken, appends " (2)", " (3)", etc.
+    func uniqueProfileName(_ name: String, excluding id: UUID? = nil) -> String {
+        let existing = Set(profiles.filter { $0.id != id }.map(\.name))
         guard existing.contains(name) else { return name }
         var n = 2
         while existing.contains("\(name) (\(n))") { n += 1 }
