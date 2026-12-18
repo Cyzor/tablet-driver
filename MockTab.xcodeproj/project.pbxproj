@@ -55,6 +55,7 @@
 		AG000002 /* Exceptions for "MockTab" folder in "MockTabTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Diagnostics/RecorderDeviceIndex.swift,
 				Driver/Injection/AuxButtonState.swift,
 				Driver/Injection/MomentumTail.swift,
 				Driver/Mapping/RelativeBallistics.swift,

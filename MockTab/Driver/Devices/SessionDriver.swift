@@ -171,7 +171,7 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
         if ns != 0 { LatencyProbe.shared.record(kernelTimestamp: Self.ticks(ns)) }
         let spec = spec
         FlightRecorder.shared.beginReport(
-            device: ObjectIdentifier(interface),
+            device: interface,
             name: String(format: "%@ (0x%04X, page 0x%04X)", spec.name, interface.productID, interface.usagePage),
             ns: ns, report: report)
         guard let device = (interface as? IOKitHIDInterface)?.device else { return }

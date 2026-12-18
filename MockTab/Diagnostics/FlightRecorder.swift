@@ -69,7 +69,7 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
     // HIDThread-confined.
     private var written: UInt64 = 0
     private var current: Int = -1
-    private var deviceIndex: [ObjectIdentifier: UInt8] = [:]
+    private var deviceIndex = RecorderDeviceIndex()
 
     private struct Event { let ns: UInt64; let text: String }
     private struct Shared {
@@ -97,9 +97,9 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
 
     /// Opens the slot for a report, at callback entry. `ns` is the kernel
     /// receipt time in nanoseconds; 0 when unknown.
-    func beginReport(device: ObjectIdentifier, name: @autoclosure () -> String, ns: UInt64, report: HIDReport) {
+    func beginReport(device: AnyObject, name: @autoclosure () -> String, ns: UInt64, report: HIDReport) {
         let index: UInt8
-        if let known = deviceIndex[device] {
+        if let known = deviceIndex.index(of: device) {
             index = known
         } else {
             let label = name()
@@ -107,7 +107,7 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
                 s.devices.append(label)
                 return UInt8(truncatingIfNeeded: s.devices.count - 1)
             }
-            deviceIndex[device] = index
+            deviceIndex.set(index, for: device)
             note("device \(index) is \(label)")
         }
         let now = Self.nowNs()
