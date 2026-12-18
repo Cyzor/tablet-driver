@@ -71,8 +71,8 @@ Compare codes only within one convention. (kernel)
 
 These TabletKit tests check the codes above, many with frames from real captures:
 
-- [`IntuosV2BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV2BTDecoderTests.swift)
-- [`IntuosV2USBDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV2USBDecoderTests.swift)
-- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV3DecoderTests.swift)
-- [`IntuosV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV1DecoderTests.swift)
-- [`CintiqV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/CintiqV1DecoderTests.swift)
+- [`IntuosV2BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV2BTDecoderTests.swift)
+- [`IntuosV2USBDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV2USBDecoderTests.swift)
+- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV3DecoderTests.swift)
+- [`IntuosV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV1DecoderTests.swift)
+- [`CintiqV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/CintiqV1DecoderTests.swift)

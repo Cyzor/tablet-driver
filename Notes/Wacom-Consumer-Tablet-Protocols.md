@@ -108,8 +108,8 @@ coordinates in a 480 × 320 space, and the four ExpressKeys in `[1]`
 
 These TabletKit tests check the layouts above, many with frames from real captures:
 
-- [`GraphireDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/GraphireDecoderTests.swift)
-- [`BambooDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/BambooDecoderTests.swift)
-- [`IntuosV1Decoder+BPT3TouchTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV1Decoder+BPT3TouchTests.swift)
-- [`IntuosHT3BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosHT3BTDecoderTests.swift)
-- [`IntuosHTGenerationTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosHTGenerationTests.swift)
+- [`GraphireDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/GraphireDecoderTests.swift)
+- [`BambooDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/BambooDecoderTests.swift)
+- [`IntuosV1Decoder+BPT3TouchTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV1Decoder+BPT3TouchTests.swift)
+- [`IntuosHT3BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosHT3BTDecoderTests.swift)
+- [`IntuosHTGenerationTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosHTGenerationTests.swift)

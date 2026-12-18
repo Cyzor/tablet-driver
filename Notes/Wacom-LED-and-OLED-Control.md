@@ -112,5 +112,5 @@ which mode is active (see [pen displays](Wacom-Pen-Display-Protocols.md#expressk
 
 These TabletKit tests check the layouts above, many with frames from real captures:
 
-- [`WacomOutputProtocolTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/WacomOutputProtocolTests.swift)
-- [`IntuosOLEDImageEncoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosOLEDImageEncoderTests.swift)
+- [`WacomOutputProtocolTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Output/WacomOutputProtocolTests.swift)
+- [`IntuosOLEDImageEncoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Output/IntuosOLEDImageEncoderTests.swift)

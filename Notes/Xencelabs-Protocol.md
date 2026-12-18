@@ -113,5 +113,5 @@ to dim it.
 
 These TabletKit tests check the layouts above, many against real captures:
 
-- [`XencelabsDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/XencelabsDecoderTests.swift)
-- [`XencelabsOutputProtocolTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/XencelabsOutputProtocolTests.swift)
+- [`XencelabsDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/XencelabsDecoderTests.swift)
+- [`XencelabsOutputProtocolTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Output/XencelabsOutputProtocolTests.swift)

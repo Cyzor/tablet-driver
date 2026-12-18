@@ -152,5 +152,5 @@ them yet.
 
 ## Tests
 
-- [`UCLogicTabletInfoTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/UCLogicTabletInfoTests.swift)
-- [`UCLogicDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/UCLogicDecoderTests.swift)
+- [`UCLogicTabletInfoTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/UCLogicTabletInfoTests.swift)
+- [`UCLogicDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/UCLogicDecoderTests.swift)

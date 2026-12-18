@@ -128,9 +128,9 @@ Public recordings of a DTU-1031 and a DTU-2231 decode correctly. (observed) The 
 
 These TabletKit tests check the layouts above, many with frames from real captures:
 
-- [`CintiqV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/CintiqV1DecoderTests.swift) and [`CintiqV1Decoder+PressureDepthTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/CintiqV1Decoder+PressureDepthTests.swift)
-- [`IntuosV1Decoder+ExtendedTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV1Decoder+ExtendedTests.swift) (13HD ExpressKeys)
-- [`Wacom24HDTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Wacom24HDTDecoderTests.swift) and [`PrecisionTouchDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/PrecisionTouchDecoderTests.swift) (27QHD Touch)
-- [`ExpressKeyRemoteDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/ExpressKeyRemoteDecoderTests.swift)
-- [`WacomPLDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/WacomPLDecoderTests.swift)
-- [`DTUDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/DTUDecoderTests.swift) and [`DTUSDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/DTUSDecoderTests.swift)
+- [`CintiqV1DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/CintiqV1DecoderTests.swift) and [`CintiqV1Decoder+PressureDepthTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/CintiqV1Decoder+PressureDepthTests.swift)
+- [`IntuosV1Decoder+ExtendedTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV1Decoder+ExtendedTests.swift) (13HD ExpressKeys)
+- [`Wacom24HDTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/Wacom24HDTDecoderTests.swift) and [`PrecisionTouchDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/PrecisionTouchDecoderTests.swift) (27QHD Touch)
+- [`ExpressKeyRemoteDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/ExpressKeyRemoteDecoderTests.swift)
+- [`WacomPLDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/WacomPLDecoderTests.swift)
+- [`DTUDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/DTUDecoderTests.swift) and [`DTUSDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/DTUSDecoderTests.swift)

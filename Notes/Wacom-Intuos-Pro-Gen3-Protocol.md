@@ -177,4 +177,4 @@ transports do it, so it is the digitizer, not the link. (observed, PTK-870;
 
 These TabletKit tests check the layouts above, many with frames from real captures:
 
-- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV3DecoderTests.swift)
+- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV3DecoderTests.swift)

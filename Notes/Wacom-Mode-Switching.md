@@ -60,5 +60,5 @@ announcing a mode change. The host does not write it. (kernel)
 
 These TabletKit tests check that the write is found in the descriptor and sent to each family:
 
-- [`HIDReportDescriptorParserTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/HIDReportDescriptorParserTests.swift)
-- [`WacomDeviceRegistryTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/WacomDeviceRegistryTests.swift)
+- [`HIDReportDescriptorParserTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/HID/HIDReportDescriptorParserTests.swift)
+- [`WacomDeviceRegistryTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Registry/WacomDeviceRegistryTests.swift)

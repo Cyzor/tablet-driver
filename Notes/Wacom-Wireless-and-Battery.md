@@ -58,7 +58,7 @@ unverified.
 
 These TabletKit tests check the layouts above, many with frames from real captures:
 
-- [`BLEReportDecodingTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/BLEReportDecodingTests.swift)
-- [`IntuosV2BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV2BTDecoderTests.swift)
-- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/IntuosV3DecoderTests.swift)
-- [`ExpressKeyRemoteDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/ExpressKeyRemoteDecoderTests.swift)
+- [`BLEReportDecodingTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/BLEReportDecodingTests.swift)
+- [`IntuosV2BTDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV2BTDecoderTests.swift)
+- [`IntuosV3DecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/IntuosV3DecoderTests.swift)
+- [`ExpressKeyRemoteDecoderTests`](https://github.com/Cyzor/TabletKit/blob/main/Tests/TabletKitTests/Decoders/ExpressKeyRemoteDecoderTests.swift)
