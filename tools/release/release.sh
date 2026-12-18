@@ -91,6 +91,7 @@ fi
 codesign --verify --deep --strict "$APP_PATH"
 
 tools/release/size-watch.sh "$APP_PATH" || echo "size-watch: check failed; continuing (it only warns)"
+tools/release/kit-link-check.py || echo "kit-link-check: continuing (it only warns)"
 tools/release/arch-check.sh "$APP_PATH"
 if [[ "$NAME" == "snapshot" ]]; then
     tools/release/bundle-check.sh "$APP_PATH"
