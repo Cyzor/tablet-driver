@@ -86,7 +86,7 @@ final class CalibrationSession: ObservableObject {
 
     // MARK: - Target advancement
 
-    /// True while we're waiting for the pen to lift before accepting the next tap.
+    /// True while waiting for the pen to lift before accepting the next tap.
     /// Prevents a held tap from bleeding straight into the next target's collection.
     private var waitingForLift = false
 
@@ -107,7 +107,7 @@ final class CalibrationSession: ObservableObject {
     private func handleRawPoint(_ point: TabletPoint) {
         guard point.inProximity else { return }
 
-        // Gate: if we just finished a point, block collection until pen lifts.
+        // After a finished point, block collection until the pen lifts.
         if waitingForLift {
             if point.pressure == 0 { waitingForLift = false }
             return

@@ -17,10 +17,10 @@ import TabletKit
 /// report ID is whatever carries the vendor DATAMODE usage (`0xff0d1002`), and
 /// on Precision-Touchpad-style multitouch interfaces the standard Device Mode
 /// usage (`0x0d`/`0x52`) plays the same role. Either must be read out of the raw
-/// descriptor — IOKit surfaces those fields as `usage 0x00`, so we can't
-/// discover it from the element list. Hence the manual entry: a tester
-/// with modern hardware can try candidate report IDs and ship the outcome back
-/// in the capture file. See Notes/Wacom-Mode-Switching.md.
+/// descriptor — IOKit surfaces those fields as `usage 0x00`, so the element
+/// list can't reveal it. Hence the manual entry: a tester with modern hardware
+/// can try candidate report IDs and ship the outcome back in the capture file.
+/// See Notes/Wacom-Mode-Switching.md.
 struct CaptureInitReport: Codable, Identifiable {
     let reportID: Int
     let value: Int

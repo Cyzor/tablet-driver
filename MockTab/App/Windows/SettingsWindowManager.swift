@@ -769,20 +769,18 @@ final class SettingsWindowManager: ObservableObject {
         } else {
             // Place new window: cascade from the previous window if one exists,
             // otherwise land in the upper-left area of the primary display.
-            // If we have a last-known size for this device, restore it so the
-            // window comes back at the same size the user last had.
+            // Restore this device's last-known size, if any, so the window
+            // comes back at the size the user last had.
             if let lastSize = lastKnownSizes[sizeKey(instanceKey)] {
                 wc.window?.setContentSize(lastSize)
             }
             // Adding the tabs sizes the window to the first tab's preferred
             // width, which can sit below the minimum the toolbar labels need.
             wc.window?.clampToMinSize()
-            // Whether or not we had a last-known size, don't let a later
-            // showTab(at:) snap the window to that tab's per-tab default —
-            // that's the old System-Preferences-style resize-per-tab
-            // behavior, and it can fire on restore whenever saved frame
-            // data is missing/incomplete even though this isn't really a
-            // brand-new window.
+            // Either way, keep a later showTab(at:) from snapping the window
+            // to that tab's default size. That old resize-per-tab behavior
+            // can fire on restore whenever saved frame data is missing or
+            // incomplete, even though this isn't really a new window.
             wc.suppressAutoResize()
 
             let screen = NSScreen.main ?? NSScreen.screens.first

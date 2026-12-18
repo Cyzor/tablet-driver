@@ -273,8 +273,8 @@ final class DeviceContext: ObservableObject, Identifiable {
 
     /// Set when `IOHIDDeviceOpen` fails — almost always another process
     /// (typically the vendor's own driver) holding the interface exclusively.
-    /// Distinct from `isConnected == false`: the device enumerated, we were
-    /// refused access. Without this the two look identical to the user —
+    /// Distinct from `isConnected == false`: the device enumerated, but MockTab
+    /// was refused access. Without this the two look identical to the user —
     /// no input, no error, nothing in the UI. Cleared on the next
     /// successful open.
     @Published var connectionErrorMessage: String? = nil
@@ -607,8 +607,8 @@ final class DeviceContext: ObservableObject, Identifiable {
 
     /// Keep `injector.injectionSnapshot` in sync with the live TabletSettings/ToolSettings.
     ///
-    /// `objectWillChange` fires *before* the new value is published, so we hop through
-    /// `RunLoop.main` and debounce so the rebuild reads the post-update state. Each
+    /// `objectWillChange` fires *before* the new value is published, so this hops through
+    /// `RunLoop.main` and debounces so the rebuild reads the post-update state. Each
     /// rebuild is published onto HIDThread, so inject()
     /// reads the snapshot from the same thread that wrote it (HIDThread is a serial
     /// run-loop thread). The inner ToolSettings subscription is replaced whenever

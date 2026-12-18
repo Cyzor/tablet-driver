@@ -86,7 +86,7 @@ struct CintiqPanelSection: View {
             Text(title)
                 .frame(maxWidth: .infinity, alignment: .leading)
             // While probing the value is unknown, not unavailable: show a bare
-            // track so no knob claims a setting we haven't read.
+            // track so no knob claims a setting not yet read.
             Group {
                 if panel.state == .probing {
                     Capsule()

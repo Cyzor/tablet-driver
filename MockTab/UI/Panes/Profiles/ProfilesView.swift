@@ -1163,7 +1163,7 @@ private struct SingleBackupDrop: DropDelegate {
     let onData: (Data) -> Void
 
     /// Counted from the drag pasteboard, since asking for item providers
-    /// mid-drag reads our own file promise, and macOS 27 cancels the drag.
+    /// mid-drag reads MockTab's own file promise, and macOS 27 cancels the drag.
     private var itemCount: Int { NSPasteboard(name: .drag).pasteboardItems?.count ?? 0 }
 
     /// Several files still pass here, since SwiftUI skips `dropEntered` for

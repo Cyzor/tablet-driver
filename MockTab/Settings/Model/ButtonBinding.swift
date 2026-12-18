@@ -390,7 +390,7 @@ struct ButtonBinding: Codable, Equatable {
         let keyCode = keyCodeForLabel(remaining, modifiers: nsFlags, layout: layout)
         guard let kc = keyCode else { return nil }
 
-        // Build keyLabel using charLabel so it matches what we'd produce normally.
+        // Build keyLabel with charLabel so it matches a normally recorded label.
         let keyLabel = charLabel(keyCode: kc, modifiers: nsFlags, layout: layout)
         return ButtonBinding(
             kind: .keyCombo, keyCode: kc,

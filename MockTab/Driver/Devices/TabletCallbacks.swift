@@ -157,8 +157,8 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         let injector = context.injector
 
         // A pen coming into range or touching down activates its device's context.
-        // Note: `activeContext`'s `didSet` flips `injector.isActive` for both
-        // the outgoing and incoming contexts, so we don't touch it here.
+        // `activeContext`'s `didSet` flips `injector.isActive` for both the
+        // outgoing and incoming contexts, so this path leaves it alone.
         if point.inProximity && manager.activeContext !== context {
             // The owed exit is recorded before `activeContext` makes this
             // tablet active, so whichever pen-thread path takes the handoff

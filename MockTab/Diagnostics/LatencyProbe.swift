@@ -120,13 +120,13 @@ final class LatencyProbe: @unchecked Sendable {
     /// stall alone can't say why; comparing CPU burned across the gap can:
     ///
     ///   - CPU ≈ gap: the thread ran the whole time, busy inside another
-    ///     source or an overrun handler. Ours to fix.
+    ///     source or an overrun handler. MockTab's to fix.
     ///   - CPU ≈ 0: the thread wasn't running. Ambiguous, not necessarily
     ///     unfixable — could be descheduled or paging (nothing userspace
     ///     can do), or blocked in `CGEventPost`'s mach IPC waiting on a busy
-    ///     WindowServer (ours). `totalAverageMs`/`totalWorstMs` separate
-    ///     these: a pipeline-total spike alongside the stall points at the
-    ///     post, not at paging.
+    ///     WindowServer (MockTab's to fix). `totalAverageMs`/`totalWorstMs`
+    ///     separate these: a pipeline-total spike alongside the stall points
+    ///     at the post, not at paging.
     ///
     /// Measured between consecutive callbacks, a superset of the stall, so
     /// near-zero CPU is conclusive while a large delta only points at the

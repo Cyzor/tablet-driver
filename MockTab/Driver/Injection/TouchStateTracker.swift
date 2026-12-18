@@ -1519,7 +1519,7 @@ struct TouchStateTracker {
                 lastPositions = Dictionary(
                     pair.map { ($0.id, $0.screen) },
                     uniquingKeysWith: { first, _ in first })
-                tapAnchor = nil  // tap is off the table once we go to two fingers
+                tapAnchor = nil  // tap is off the table once two fingers are down
                 twoFingerKind = (pinchZoom || rotate || twoFingerRightClick
                     || threeFingerDrag) ? .undecided : .pan
                 twoFingerTapEligible = false

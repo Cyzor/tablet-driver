@@ -167,11 +167,11 @@ final class CaptureEngine: ObservableObject {
         let usage: Int?
     }
 
-    /// Devices from a tablet vendor that the text-entry exclusion dropped.
+    /// Devices from a tablet vendor that the text-entry exclusion skipped.
     ///
     /// The exclusion runs at enumeration, before any result exists, so an
     /// excluded device leaves no trace at all: "the accessory sent nothing"
-    /// and "we never listened to it" read identically in the capture. An
+    /// and "the capture never listened to it" read identically. An
     /// accessory that enumerates on the Consumer page — a button remote, say —
     /// would vanish this way.
     ///
@@ -918,10 +918,10 @@ final class CaptureEngine: ObservableObject {
             notes += ". Recorded \(interfaces.count) interfaces"
             notes += quiet == 0 ? "." : ", \(quiet) of which sent nothing."
         }
-        // Surfaced in the notes line, not just the structured block: the one
-        // number that says whether a touch problem is ours is how many
-        // contacts we decoded versus how many reached a gesture, and it
-        // should be readable without opening the file to the right key.
+        // Surfaced in the notes line, not just the structured block: decoded
+        // contacts versus contacts that reached a gesture is the one number
+        // that says whether a touch problem lies in MockTab, so it should be
+        // readable without opening the file.
         if !touchPipeline.isEmpty {
             notes += " Touch: decoded \(touchPipeline.framesDecoded) frames"
             notes += "/\(touchPipeline.contactsDecoded) contacts, tracked"
@@ -936,7 +936,7 @@ final class CaptureEngine: ObservableObject {
         // Only worth recording if any RSSI sample actually landed — a
         // candidate that resolved to the wrong (or no) device produces a
         // block of pure zeros/nils that would read as "signal is fine"
-        // rather than "we have no data."
+        // rather than "no data."
         let captureBluetoothLink = bluetoothLink.flatMap { $0.sampleCount > 0 ? $0 : nil }
 
         var result = CaptureResult(
@@ -1086,8 +1086,8 @@ final class CaptureEngine: ObservableObject {
 
             // Cross-reference against the parsed descriptor: does it expose a
             // decodable (non-opaque) field for this input report ID? Capture
-            // only observes device->host traffic, so we only ever check the
-            // "input:" direction here.
+            // only observes device->host traffic, so only the "input:"
+            // direction applies.
             let descriptorReadable = descriptor?.reports["input:\(idHex)"]?.isReadable
 
             // Runs regardless of `descriptorReadable`: a report can have a

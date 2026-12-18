@@ -4,9 +4,9 @@
 
 import AppKit
 
-/// Builds `NSApp.mainMenu` from scratch. There is no storyboard/nib in this
-/// app, so unlike a SwiftUI `App`, AppKit gives us nothing for free — every
-/// standard item (About, Services, Hide, Quit, Help) has to be added here.
+/// Builds `NSApp.mainMenu` from scratch. With no storyboard or nib, and unlike
+/// a SwiftUI `App`, AppKit supplies no standard items, so every one (About,
+/// Services, Hide, Quit, Help) is added here.
 ///
 /// The Edit and Window menus are left as empty placeholders: `AppMenuController`
 /// replaces their contents wholesale (`hookEditMenu`, `hookWindowMenu`) so

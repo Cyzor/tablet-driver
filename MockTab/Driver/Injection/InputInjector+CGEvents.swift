@@ -15,7 +15,7 @@ extension InputInjector {
 
     /// Modifier flags for state-change events: physical plus synthetic. Managed
     /// bits (⌘⌥⇧⌃) come from `tapLastPhysicalFlags`, since `hidSystemState` lags
-    /// our own posts (OTD PR #4014). Other bits come from `hidSystemState`.
+    /// MockTab's own posts (OTD PR #4014). Other bits come from `hidSystemState`.
     var currentEventFlags: CGEventFlags {
         CGEventFlags(rawValue: ModifierMath.currentEventFlags(
             systemFlags: CGEventSource.flagsState(.hidSystemState).rawValue,
@@ -84,7 +84,7 @@ extension InputInjector {
         lastSyntheticFlagChangeAt = ProcessInfo.processInfo.systemUptime
 
         // Managed bits come from what's still held, not hidSystemState, which
-        // our own posts pollute.
+        // MockTab's own posts pollute.
         let reconcileFlags = CGEventFlags(rawValue: ModifierMath.releaseEventFlags(
             systemFlags: CGEventSource.flagsState(.hidSystemState).rawValue,
             remainingSyntheticFlags: groundTruthSyntheticFlags.rawValue
@@ -138,8 +138,8 @@ extension InputInjector {
         lastSyntheticFlagChangeAt = ProcessInfo.processInfo.systemUptime
 
         // Keep aux holds, including those on other devices. The system and
-        // physical cache can contain our earlier posts, so don't reuse them
-        // for managed bits.
+        // physical cache can contain MockTab's earlier posts, so don't reuse
+        // them for managed bits.
         let releaseFlags = CGEventFlags(rawValue: ModifierMath.releaseEventFlags(
             systemFlags: CGEventSource.flagsState(.hidSystemState).rawValue,
             remainingSyntheticFlags: SharedAuxModifierState.shared.groundTruthFlags.rawValue))
@@ -329,8 +329,9 @@ extension InputInjector {
             injector.reseedPhysicalFlagsAfterTapDisable(byTimeout: type == .tapDisabledByTimeout)
             return Unmanaged.passUnretained(event)
         }
-        // Hardware keyboard events only (sourceStateID == hidSystemState). Ours
-        // use a private state and would corrupt the cache with phantom keys.
+        // Hardware keyboard events only (sourceStateID == hidSystemState).
+        // MockTab's posts use a private state and would corrupt the cache
+        // with phantom keys.
         let stateID = Int32(truncatingIfNeeded:
             event.getIntegerValueField(.eventSourceStateID))
         guard ModifierMath.shouldUpdatePhysicalCache(sourceStateID: stateID) else {
@@ -347,8 +348,8 @@ extension InputInjector {
     }
 
     /// A key pressed or released while the tap was off never reached the
-    /// cache. `hidSystemState` carries our own posts too, so take its managed
-    /// bits minus the ones MockTab holds.
+    /// cache. `hidSystemState` carries MockTab's own posts too, so take its
+    /// managed bits minus the ones MockTab holds.
     func reseedPhysicalFlagsAfterTapDisable(byTimeout: Bool) {
         let system = CGEventSource.flagsState(.hidSystemState).rawValue & ModifierMath.managedMask
         let synthetic = (groundTruthSyntheticFlags.rawValue
@@ -727,7 +728,8 @@ extension InputInjector {
         // The pen's own tool code, as Wacom reports it. The eraser end sets
         // bit 0x8 (Grip Pen 0x802 → 0x80A), which Photoshop and Krita need to
         // switch tools: Wacom keeps the pen's code but gives the eraser its own
-        // unique ID, and without a serial ours would be identical.
+        // unique ID, and without a serial MockTab's pen and eraser would be
+        // identical.
         var vendorPtr: Int64
         let isArtPen: Bool
         if pen.toolIsMouse {

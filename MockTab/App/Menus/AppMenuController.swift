@@ -35,7 +35,7 @@ extension Notification.Name {
 /// the View menu.
 ///
 /// **Duplicate View menu removal** — SwiftUI generates an empty "View" menu;
-/// we remove it here so only the one with ⌘1–⌘8 shortcuts remains.
+/// this controller removes it so only the one with ⌘1–⌘8 shortcuts remains.
 @MainActor
 final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
@@ -197,7 +197,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         for item in viewMenu.items.filter({ $0.title == textSizeMenuTitle }) {
             guard let idx = viewMenu.items.firstIndex(of: item) else { continue }
             viewMenu.removeItem(at: idx)
-            // Remove the separator immediately before the (now-gone) item if it's ours.
+            // Also remove a separator directly before the removed item.
             if idx > 0, viewMenu.items[idx - 1].isSeparatorItem {
                 viewMenu.removeItem(at: idx - 1)
             }
@@ -544,7 +544,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     private func performFactoryReset() {
         // Tell SettingsWindowManager not to save when willTerminate fires.
-        // This prevents the window state from being re-populated after we clear it.
+        // Otherwise it would re-populate the window state cleared below.
         SettingsWindowManager.shared.skipNextWindowSave()
 
         // Wipe the entire UserDefaults domain in one call.  This removes every
@@ -565,8 +565,8 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         // Relaunch so the new instance reads factory defaults rather than the
         // stale in-memory @Published / @AppStorage state from this session.
         // NSWorkspace.open() won't spawn a second instance while this one is
-        // still alive, so we delegate the open to a detached shell that polls
-        // until our PID exits and then calls `open`.
+        // still alive, so a detached shell polls until this PID exits and
+        // then calls `open`.
         //
         // Waiting for the exit is load-bearing, not incidental: MockTab claims
         // HID devices for the whole process lifetime, so two overlapping

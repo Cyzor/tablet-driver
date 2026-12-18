@@ -8,7 +8,7 @@ import os
 
 /// What a collection session has seen, for the capture sheet's checklist.
 ///
-/// A tick claims only that activity arrived, never that we understood it —
+/// A tick claims only that activity arrived, never that MockTab understood it —
 /// an undecodable stream is one of the things that can be broken, so the
 /// stronger claim would fail exactly when it matters.
 ///

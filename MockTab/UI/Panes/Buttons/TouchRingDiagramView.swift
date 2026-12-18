@@ -57,7 +57,7 @@ struct TouchRingDiagramView: View, Equatable {
     // Quarter slots, indexed 0..3 → top-left, top-right, bottom-right, bottom-left
     // (Mode 1 = upper-left, advancing clockwise. Hardware LED byte sent is
     //  (index + 1) % 4 — see setRingLED — so byte 0 = BL remains the hardware
-    //  origin, but our user-visible slot 0 maps to TL/UL.  SVG IDs ring-slot-1..4
+    //  origin, but user-visible slot 0 maps to TL/UL.  SVG IDs ring-slot-1..4
     //  are TL/TR/BR/BL; listed here as 1, 2, 3, 4.)
     private static let slotsQ: [Path] = [
         Path(svgData: "M30.04,64.81c.97,0,1.82-.7,1.97-1.66,1.22-8.02,5-15.21,10.48-20.68,5.46-5.47,12.66-9.25,20.68-10.48.96-.15,1.66-1,1.66-1.97V7.3c0-1.19-1.03-2.11-2.22-1.99-15.13,1.46-28.75,8.21-38.91,18.38C13.53,33.85,6.78,47.46,5.31,62.6c-.11,1.18.8,2.22,1.99,2.22h22.73Z"),

@@ -287,7 +287,7 @@ extension DisplayView {
         let oldIDs = settings.toggleDisplayIDSet
         var ids = oldIDs
         if ids.isEmpty {
-            // All included implicitly → make explicit so we can exclude one
+            // All included implicitly → make explicit so the toggle can exclude one
             ids = Set(displays.map(\.id))
         }
         if ids.contains(info.id) {

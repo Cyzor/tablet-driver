@@ -44,7 +44,7 @@ final class DiagnosticSession {
 
     // MARK: - Collection scope
 
-    /// Every attached interface from a vendor we know
+    /// Every attached interface from a known vendor
     /// (`TabletManager.knownVendorIDs`), not just the open window's tablet.
     ///
     /// A Cintiq 27QHD Touch is three USB devices (pen 0x032B, touch 0x032C,

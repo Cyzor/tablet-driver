@@ -399,7 +399,7 @@ struct DisplayMapper {
 
         // Apply orientation transform before the active-area crop.
         // The active-area fractions are defined in oriented (post-rotation) space,
-        // so we transform raw hardware coordinates first, then apply the crop.
+        // so the transform runs on raw hardware coordinates first, then the crop.
         let rawX = Double(point.x)
         let rawY = Double(point.y)
         let rawMaxX = Double(point.maxX)

@@ -7,7 +7,7 @@ Format:
   D: n        - selects the active interface index for subsequent R:/E: lines
   R: len ...  - raw HID report descriptor bytes for the interface named by
                 the most recent D: line (len includes itself in some dumps;
-                we don't rely on it, we just keep the byte list)
+                the parser ignores it and keeps the byte list)
   N: ...      - device name string (informational)
   P: ...      - sysfs path (informational)
   I: bus vid pid - bus/vendor/product for the interface
@@ -100,10 +100,9 @@ def summarize(interfaces):
 def export_json(interfaces, pid: int):
     """Merges every interface whose I: line matches `pid` into one
     chronologically-ordered event list, across all report IDs. Decoders
-    self-filter on report[0]/length, so we don't need to guess which
-    interface is "the pen one" — feeding everything and letting the decoder
-    return [] for reports it doesn't recognize mirrors how IOHIDManager
-    actually delivers reports in the real app.
+    self-filter on report[0]/length, so there's no need to guess which
+    interface is "the pen one"; feeding everything mirrors how IOHIDManager
+    delivers reports in the real app.
     """
     import json as _json
 

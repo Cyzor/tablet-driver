@@ -10,12 +10,11 @@ import SwiftUI
 // SwiftUI's semantic font resolver (`Font.body`, `.caption`, …) reads from
 // the same private "is this app text-size-aware" bit that gates the
 // Accessibility → Display → Text Size picker, and unenrolled apps don't
-// flip it. To deliver real, app-wide scaling we use our own env value
-// (`\.textScale`) and our own font modifier (`.appFont(_:)`) that
-// multiplies a known base point size by the scale before constructing
-// the Font. This route works regardless of macOS gating because we never
-// ask the system for a "Dynamic Type size" — we compute point sizes
-// ourselves.
+// flip it. For real, app-wide scaling, MockTab uses its own env value
+// (`\.textScale`) and a font modifier (`.appFont(_:)`) that multiplies a
+// known base point size by the scale before constructing the Font. This
+// works regardless of macOS gating because the app computes point sizes
+// itself and never asks the system for a "Dynamic Type size".
 
 private struct TextScaleKey: EnvironmentKey {
     static let defaultValue: CGFloat = 1.0

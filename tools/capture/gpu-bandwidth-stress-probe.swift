@@ -116,8 +116,8 @@ while !stop && Date() < deadline {
     cmdBuffer.commit()
     dispatches += 1
 
-    // Wait every dispatch — we want sustained back-to-back memory traffic,
-    // not a deep queue of compute-bound work piling up.
+    // Wait on every dispatch for sustained back-to-back memory traffic,
+    // not a deep queue of compute-bound work.
     cmdBuffer.waitUntilCompleted()
 }
 

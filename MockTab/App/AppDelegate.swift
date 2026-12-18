@@ -94,11 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let flat = UserDefaults.standard.object(forKey: "eraserFlatTilt") as? Double ?? 0.97
         InputInjector.eraserFlatTilt = flat <= 0 || flat >= 1 ? 1 : Swift.max(0.5, flat)
 
-        // Set the activation policy here — before applicationDidFinishLaunching —
-        // so the app registers with the Dock as a regular app from the start.
-        // If we defer this, the Dock sees the app launch as an accessory and
-        // never establishes the applicationDockMenu callback, even though the
-        // icon appears.
+        // Set the activation policy before applicationDidFinishLaunching. Any
+        // later, the Dock sees an accessory launch and never sets up the
+        // applicationDockMenu callback, even though the icon appears.
         let showInDock = UserDefaults.standard.object(forKey: "showInDock") == nil
             ? true
             : UserDefaults.standard.bool(forKey: "showInDock")

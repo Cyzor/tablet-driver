@@ -374,7 +374,7 @@ final class UpdateController: ObservableObject {
                        "--target", Bundle.main.bundlePath,
                        "--log", NSHomeDirectory() + "/Library/Logs/MockTabUpdater.log"]
             + (relaunch ? ["--relaunch"] : [])
-        // Detached from our pipes: it must outlive this process.
+        // Detached from MockTab's pipes: the updater must outlive this process.
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         do {

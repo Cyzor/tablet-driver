@@ -219,7 +219,7 @@ struct ControlSlot: Codable, Equatable, Identifiable {
         /// Glyph for the dial-mode badge (`TouchRingModeListView`'s stand-in
         /// for the mode LED this hardware doesn't have).
         ///
-        /// `.rotate`'s symbol postdates our macOS 13 floor, so it carries a
+        /// `.rotate`'s symbol postdates the macOS 13 floor, so it carries a
         /// fallback the badge resolves at runtime — see
         /// `TouchRingModeListCore.resolvedSymbol(_:fallback:)`. `crop.rotate`
         /// is the same gesture drawn on a crop frame, which reads as
@@ -240,7 +240,7 @@ struct ControlSlot: Codable, Equatable, Identifiable {
         }
 
         /// Stand-in for `symbolName` where it doesn't exist yet; nil when the
-        /// preferred glyph ships on every system we run on.
+        /// preferred glyph ships on every supported system.
         var symbolFallbackName: String? {
             switch self {
             case .rotate: return "crop.rotate"

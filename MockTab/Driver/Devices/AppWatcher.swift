@@ -63,7 +63,7 @@ final class AppWatcher {
         }
 
         // Broader safety valves: release synthetic modifiers whenever this app
-        // loses focus or the system is about to lose our input context. The
+        // loses focus or the system is about to lose its input context. The
         // underlying release is idempotent, so overlapping signals are harmless.
         let wsCenter = NSWorkspace.shared.notificationCenter
         let nc = NotificationCenter.default

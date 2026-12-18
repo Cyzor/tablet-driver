@@ -21,7 +21,7 @@ final class CaptureSessionCoordinator: ObservableObject {
     private let onFinalizeRawCapture: (() -> URL?)?
 
     /// Set when the session can't start at all (no device, or a device that
-    /// won't tell us what it is). Distinct from `engine.lastError`, which
+    /// won't identify itself). Distinct from `engine.lastError`, which
     /// covers failures after collection has begun.
     @Published private(set) var startupError: String? = nil
     /// The device identity actually written into the capture file, kept so the
@@ -133,8 +133,8 @@ final class CaptureSessionCoordinator: ObservableObject {
         }
         // No known device at all — rather than error out, profile every HID
         // device on the bus instead. TabletManager's own `IOHIDManager` only
-        // matches vendors we already know, so it can't answer "is the tablet
-        // even visible to the OS." If nothing shows up here either, that's
+        // matches known vendors, so it can't answer "is the tablet even
+        // visible to the OS." If nothing shows up here either, that's
         // itself the diagnosis (unpowered hub, cable fault, wrong port).
         // Likeliest tablet first, since the first device names the hardware
         // in the file and the issue text; IOKit's set has no order.
@@ -424,10 +424,9 @@ final class CaptureSessionCoordinator: ObservableObject {
         let settings = source.settings
         // Omitted only when a spec positively says the device has no finger
         // touch — there the settings are inert and a `false` would read as a
-        // cause. A device with *no* spec is a different case: we can't rule
-        // touch out, and dropping the block left every non-Wacom capture with
-        // no touch configuration at all (an Xencelabs session recorded none,
-        // which is how this was found).
+        // cause. A device with *no* spec is a different case: nothing rules
+        // touch out, and omitting the block left every non-Wacom capture with
+        // no touch configuration at all (an Xencelabs session recorded none).
         if let spec = WacomDeviceRegistry.spec(for: source.productID), !spec.hasFingerTouch {
             return nil
         }

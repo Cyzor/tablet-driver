@@ -21,9 +21,9 @@ import TabletKit
 ///
 /// Confidence is checked at read time rather than assumed: every sample
 /// compares the resolved device's own `isConnected()` against the fact that
-/// we are, ourselves, actively receiving reports from *some* Bluetooth
-/// tablet. A session where they disagree even once is flagged
-/// `addressLikelyWrong` in the summary instead of silently trusted.
+/// MockTab is actively receiving reports from *some* Bluetooth tablet. A
+/// session where they disagree even once is flagged `addressLikelyWrong` in
+/// the summary instead of silently trusted.
 final class BluetoothLinkMonitor {
     /// The capture file's block, filled in directly.
     typealias Summary = CaptureBluetoothLink
@@ -89,11 +89,10 @@ final class BluetoothLinkMonitor {
         let connected = device.isConnected()
         if !connected {
             disconnectedSampleCount += 1
-            // A tablet that is, in fact, still sending us reports right now
-            // cannot itself be disconnected — so the resolved device and our
-            // real one have diverged. One miss can be a momentary bluetoothd
-            // hiccup; not fatal, but recorded as a strike against trusting
-            // this session's numbers.
+            // The tablet sending reports right now cannot be disconnected, so
+            // the resolved device is not that tablet. One miss can be a
+            // momentary bluetoothd hiccup; not fatal, but recorded as a strike
+            // against trusting this session's numbers.
             sawDisagreement = true
             return
         }

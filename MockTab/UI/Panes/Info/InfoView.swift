@@ -124,7 +124,7 @@ struct InfoView: View {
             // A capture only runs while the guide sheet is up, but this view
             // can still disappear under it (tab switch), stopping the poll
             // timer. Resume it, or catch up on the auto-stop if
-            // that fired while we weren't watching.
+            // that fired while the view was gone.
             if rawCaptureRunning {
                 if !HIDCapture.shared.isCapturing {
                     finishRawCaptureTeardown()
@@ -380,9 +380,9 @@ struct InfoView: View {
     }
 
     /// Turn off launch-at-login, falling back to Login Items if the system
-    /// refuses. Worth a real action, not just a link — we register this
-    /// from one click in the same table, so it's the one item here a user
-    /// can enable by accident and needs an easy way back from.
+    /// refuses. Worth a real action, not just a link: one click in the same
+    /// table registers it, so it's the one item here a user can enable by
+    /// accident, and it needs an easy way back.
     func disableLaunchAtLogin() {
         do {
             try SMAppService.mainApp.unregister()

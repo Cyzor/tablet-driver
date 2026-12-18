@@ -179,7 +179,7 @@ extension InfoView {
 
             // Labeled with System Settings' own names. Granted rows keep a
             // button rather than going bare: revoking is the user's to do,
-            // so the one thing we can offer is the trip there —
+            // so the one thing MockTab can offer is the trip there —
             // "Open System Settings" is Apple's own wording (SystemPolicy.framework).
             let reopenToRead = tabletManager.permissionNeeds.reading == .reopen
             row(

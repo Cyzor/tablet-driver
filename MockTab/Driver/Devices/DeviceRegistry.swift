@@ -214,7 +214,7 @@ final class DeviceRegistry: ObservableObject {
             $0.productID == productID && ($0.instance ?? "") == (rowInst ?? "")
         }) {
             var changed = false
-            // Backfill serial if we now have it and didn't before.
+            // Backfill the serial if it's now known and wasn't before.
             if knownTablets[idx].usbSerial == nil, let s = usbSerial, !s.isEmpty {
                 knownTablets[idx].usbSerial = s
                 changed = true
@@ -546,8 +546,8 @@ final class DeviceRegistry: ObservableObject {
         // Snapshot every device-scoped key
         var kv: [String: Data] = [:]
         for (k, v) in ud.dictionaryRepresentation() where k.hasPrefix(prefix) {
-            // We only persist via UserDefaults.set(Any) which stores plist-encodable values.
-            // Use propertyList encoding so we can round-trip arbitrary value types.
+            // Values arrive only through UserDefaults.set(Any), so they're plist-encodable;
+            // propertyList encoding round-trips any of their types.
             if let data = try? PropertyListSerialization.data(
                 fromPropertyList: v, format: .binary, options: 0)
             {

@@ -783,8 +783,8 @@ final class InputInjector: @unchecked Sendable {
     // MARK: - Physical modifier state tap
     //
     // Passive tap on hardware flagsChanged events, keeping
-    // `tapLastPhysicalFlags` current. Our own posts write into hidSystemState
-    // too, so it filters on `sourceStateID` and reads `event.flags`.
+    // `tapLastPhysicalFlags` current. MockTab's own posts write into
+    // hidSystemState too, so it filters on `sourceStateID` and reads `event.flags`.
 
     var flagsChangedTap: CFMachPort?
     var flagsChangedTapSource: CFRunLoopSource?
@@ -792,8 +792,8 @@ final class InputInjector: @unchecked Sendable {
     var keyDownTap: CFMachPort?
     var keyDownTapSource: CFRunLoopSource?
     /// Physical modifier bits (⌘⌥⇧⌃) from the last hardware flagsChanged event.
-    /// Only events with `sourceStateID == hidSystemState` update it, so our own
-    /// synthetic posts can't.
+    /// Only events with `sourceStateID == hidSystemState` update it, so MockTab's
+    /// own synthetic posts can't.
     var tapLastPhysicalFlags: UInt64 = 0
 
     /// When `tapLastPhysicalFlags` was written, on `currentReportTimestampNs`'s
@@ -1157,9 +1157,9 @@ final class InputInjector: @unchecked Sendable {
         (.maskControl,   59),  // left ⌃
     ]
 
-    /// Private-state source. Our posts still write into hidSystemState, so the
-    /// flags tap filters by sourceStateID. Created once: a new source per event
-    /// leaked WindowServer memory.
+    /// Private-state source. Posts from it still write into hidSystemState,
+    /// so the flags tap filters by sourceStateID. Created once: a new source
+    /// per event leaked WindowServer memory.
     let sessionSource: CGEventSource? = CGEventSource(stateID: .privateState)
 
     // MARK: - Screen mapping

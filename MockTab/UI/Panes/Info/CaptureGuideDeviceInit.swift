@@ -182,7 +182,7 @@ extension CaptureGuideView {
     ///
     /// A checkmark means MockTab recognized that activity — not that the row
     /// is a requirement. Rows stay blank for controls the tablet doesn't
-    /// have, and for controls whose reports we can't read yet, which on an
+    /// have, and for controls whose reports MockTab can't read yet, which on an
     /// unsupported device is most of them. Everything that arrives is
     /// recorded either way.
     /// Both lines stay in the layout so the sheet never changes height. The

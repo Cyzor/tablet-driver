@@ -30,8 +30,8 @@ enum LiveHIDDescriptorInspector {
         let unit: UInt32
         let unitExponent: UInt32
 
-        /// A field only carries decodable meaning when its usage page is one we
-        /// understand *and* its usage code is itself meaningful within that page.
+        /// A field only carries decodable meaning when its usage page is a known
+        /// one *and* its usage code is itself meaningful within that page.
         ///
         /// Real captures show more than one opacity pattern, and page alone
         /// cannot distinguish them. An Intuos5 touch descriptor sits on the

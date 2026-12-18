@@ -93,7 +93,7 @@ final class ResizableTabViewController: NSTabViewController {
     /// chosen size is used for all tabs.
     private var userHasResized = false
 
-    /// Guards the toolbar-based minSize computation so we only apply it on the
+    /// Guards the toolbar-based minSize computation so it applies only on the
     /// first appearance, not on every subsequent show (where window.frame.width
     /// could reflect a user-chosen large size and produce an inflated floor).
     private var hasAppliedMinSize = false

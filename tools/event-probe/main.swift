@@ -8,7 +8,7 @@
 // doing the same thing, then run compare.py to see which fields differ.
 //
 // This is how the iWork click fix and the Photoshop rotation fix were found:
-// both "platform limits" turned out to be fields we never sent.
+// both "platform limits" turned out to be fields MockTab never sent.
 //
 // Listen-only: never modifies, swallows, or delays an event.
 

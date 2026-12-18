@@ -107,7 +107,7 @@ final class MomentumTail {
     /// a stationary two-finger grab on a coasting view, rather than a new
     /// gesture. `NSScrollView`-based apps that received the begin/continue
     /// stream are running their own independent coast animation by this point;
-    /// simply stopping our timer never tells them to stop theirs. A real
+    /// stopping this tail's timer never tells them to stop theirs. A real
     /// trackpad senses the touch-down and halts the animation directly — this
     /// is the nearest equivalent that can be posted.
     func stop() {
