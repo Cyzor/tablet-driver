@@ -738,13 +738,20 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.removeAllItems()
 
         settings = SettingsWindowManager.shared.menuTabletSettings()
+        let activateItem = NSMenuItem(
+            title: String(localized: "Activate Profile", comment: "Profiles menu: submenu listing the tablet's profiles"),
+            action: nil, keyEquivalent: "")
         if let settings, !settings.profiles.isEmpty {
+            let submenu = NSMenu()
             ProfileMenuItems.items(
                 for: settings, target: self,
                 defaultsAction: #selector(activateDeviceDefaults), profileAction: #selector(activateProfile(_:))
-            ).forEach(menu.addItem)
-            menu.addItem(.separator())
+            ).forEach(submenu.addItem)
+            // Without a submenu or action, the item grays out.
+            activateItem.submenu = submenu
         }
+        menu.addItem(activateItem)
+        menu.addItem(.separator())
 
         let showItem = NSMenuItem(
             title: String(

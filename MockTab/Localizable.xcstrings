@@ -2561,6 +2561,41 @@
         }
       }
     },
+    "Activate Profile" : {
+      "comment" : "Profiles menu: submenu listing the tablet's profiles",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil aktivieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar perfil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer un profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva profilo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイルをアクティベート"
+          }
+        }
+      }
+    },
     "Active" : {
       "comment" : "Badge label when profile is active\nTouch ring active state in Live Input",
       "localizations" : {
