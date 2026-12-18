@@ -11,7 +11,8 @@
 # "snapshot" tag to HEAD, and prints the command that moves the feed on.
 # From any branch. SNAPSHOT_NOTES=<file>, relative
 # to the repo root, ends the release body with that file's text as one line:
-# the notes the app shows, items separated by "; ".
+# the notes the app shows, items separated by "; ". Without it, the body ends
+# with CHANGELOG.md's Unreleased line.
 #
 # Flow:
 #   1. Sanity: clean working tree, on main, gh installed and authenticated.
@@ -22,12 +23,12 @@
 #   6. Open the draft release in the browser.
 #
 # A numbered release is a draft; nothing is public until you click Publish on
-# GitHub. It takes notes from release-notes/v<version>.md if present, else
-# GitHub generates them from commits since the previous tag.
+# GitHub. It takes notes from release-notes/v<version>.md and stops before
+# building if that file is missing.
 #
 # Pre-flight to add a new release:
 #   1. Bump MARKETING_VERSION in MockTab.xcodeproj.
-#   2. (Optional) Create release-notes/v<new-version>.md.
+#   2. Write release-notes/v<new-version>.md.
 #   3. Turn CHANGELOG.md's Unreleased line into the new version's line.
 #   4. Commit and push.
 #   5. Run this script (or build the "Release" scheme in Xcode).
@@ -71,6 +72,21 @@ fi
 if (( SNAPSHOT )); then
     SHA_SHORT=$(git rev-parse --short HEAD)
     echo "==> Snapshotting MockTab ($SHA_SHORT)"
+    # Without SNAPSHOT_NOTES, the body carries CHANGELOG.md's Unreleased
+    # line, so the release page never goes out with a date alone.
+    NOTES_FILE=${SNAPSHOT_NOTES:-}
+    if [[ -n "$NOTES_FILE" && -s "$NOTES_FILE" ]]; then
+        NOTES_TEXT=$(grep -v '^[[:space:]]*$' "$NOTES_FILE" | tr '\n' ' ' | sed -E 's/ +$//')
+    else
+        NOTES_TEXT=$(awk 'sub(/^- Unreleased — /, "") { print toupper(substr($0, 1, 1)) substr($0, 2); exit }' CHANGELOG.md)
+    fi
+    if [[ -z "$NOTES_TEXT" ]]; then
+        echo "error: no snapshot notes; set SNAPSHOT_NOTES or fill CHANGELOG.md's Unreleased line" >&2
+        exit 1
+    fi
+    NOTES_LINE="
+
+$NOTES_TEXT"
     tools/release/release.sh --snapshot
     DMG_PATH="dist/MockTab-snapshot.dmg"
     [[ -f "$DMG_PATH" ]] || { echo "error: expected $DMG_PATH after tools/release/release.sh" >&2; exit 1; }
@@ -82,17 +98,9 @@ if (( SNAPSHOT )); then
     ASSET="dist/MockTab-snapshot-$STAMP.dmg"
     cp "$DMG_PATH" "$ASSET"
 
-    # update-latest.sh takes the body's last line as the notes; without
-    # notes, it uses CHANGELOG.md's Unreleased line.
+    # update-latest.sh takes the body's last line as the notes.
     # Labeled, so a stamp past midnight UTC doesn't read as tomorrow.
     BUILT_ON=$(date -u +'%Y-%m-%d %H:%M UTC')
-    NOTES_FILE=${SNAPSHOT_NOTES:-}
-    NOTES_LINE=""
-    if [[ -n "$NOTES_FILE" && -s "$NOTES_FILE" ]]; then
-        NOTES_LINE="
-
-$(grep -v '^[[:space:]]*$' "$NOTES_FILE" | tr '\n' ' ' | sed -E 's/ +$//')"
-    fi
     BODY="${BUILT_ON}${NOTES_LINE}"
 
     if gh release view snapshot &>/dev/null; then
@@ -152,6 +160,12 @@ if git ls-remote --tags origin 2>/dev/null | grep -q "refs/tags/$TAG\$"; then
     exit 1
 fi
 
+NOTES_FILE="release-notes/$TAG.md"
+if [[ ! -s "$NOTES_FILE" ]]; then
+    echo "error: $NOTES_FILE is missing or empty; write it before releasing." >&2
+    exit 1
+fi
+
 echo "==> Releasing MockTab $VERSION (tag $TAG)"
 
 # ─── 3. Build, sign, notarize, package ────────────────────────────────────────
@@ -171,20 +185,11 @@ fi
 # Publish uses.
 echo "==> Creating draft GitHub release"
 TARGET=$(git rev-parse HEAD)
-NOTES_FILE="release-notes/$TAG.md"
-if [[ -f "$NOTES_FILE" ]]; then
-    gh release create "$TAG" "$DMG_PATH" \
-        --title "MockTab $VERSION" \
-        --notes-file "$NOTES_FILE" \
-        --target "$TARGET" \
-        --draft
-else
-    gh release create "$TAG" "$DMG_PATH" \
-        --title "MockTab $VERSION" \
-        --generate-notes \
-        --target "$TARGET" \
-        --draft
-fi
+gh release create "$TAG" "$DMG_PATH" \
+    --title "MockTab $VERSION" \
+    --notes-file "$NOTES_FILE" \
+    --target "$TARGET" \
+    --draft
 
 # ─── 5. Tag and push ──────────────────────────────────────────────────────────
 
