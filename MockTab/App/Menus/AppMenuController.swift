@@ -698,6 +698,9 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     private var profilesMenu: NSMenu?
 
+    /// More profiles than this go into an Activate Profile submenu.
+    private static let inlineProfileLimit = 10
+
     private func insertProfilesMenu() {
         guard let mainMenu = NSApp.mainMenu else { return }
         let profilesTitle = String(
@@ -740,20 +743,25 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.removeAllItems()
 
         settings = SettingsWindowManager.shared.menuTabletSettings()
-        let activateItem = NSMenuItem(
-            title: String(localized: "Activate Profile", comment: "Profiles menu: submenu listing the tablet's profiles"),
-            action: nil, keyEquivalent: "")
-        if let settings, !settings.profiles.isEmpty {
-            let submenu = NSMenu()
-            ProfileMenuItems.items(
+        if let settings {
+            let choices = ProfileMenuItems.items(
                 for: settings, target: self,
-                defaultsAction: #selector(activateDeviceDefaults), profileAction: #selector(activateProfile(_:))
-            ).forEach(submenu.addItem)
-            // Without a submenu or action, the item grays out.
-            activateItem.submenu = submenu
+                defaultsAction: #selector(activateDeviceDefaults), profileAction: #selector(activateProfile(_:)))
+            // Listed in place, a profile is one straight move from the menu title;
+            // a long list goes into a submenu instead of crowding the menu.
+            if settings.profiles.count <= Self.inlineProfileLimit {
+                choices.forEach(menu.addItem)
+            } else {
+                let activateItem = NSMenuItem(
+                    title: String(localized: "Activate Profile", comment: "Profiles menu: submenu listing the tablet's profiles"),
+                    action: nil, keyEquivalent: "")
+                let submenu = NSMenu()
+                choices.forEach(submenu.addItem)
+                activateItem.submenu = submenu
+                menu.addItem(activateItem)
+            }
+            menu.addItem(.separator())
         }
-        menu.addItem(activateItem)
-        menu.addItem(.separator())
 
         let showItem = NSMenuItem(
             title: String(
