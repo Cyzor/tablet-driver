@@ -417,7 +417,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
             TouchPipelineProbe.note { $0.framesTouchDisabled += 1 }
             return
         }
-        context.injector.injectTouch(contacts: contacts, settings: context.settings)
+        context.injector.injectTouch(contacts: contacts)
         // Skip the publish path entirely when no UI is observing — the
         // scratchpad sets `isPublishingEnabled` only while it is the
         // active tab and the app is frontmost.

@@ -255,7 +255,7 @@ extension InputInjector {
 
     /// Rearms the idle timer that ends a dial's zoom/rotate gesture. Called on
     /// every tick. The close reads the current gesture kind when it fires.
-    func rearmMechanicalDialGestureIdleTimer(kind: RingGestureKind) {
+    func rearmMechanicalDialGestureIdleTimer() {
         if let t = mechanicalDialGestureIdleTimer { CFRunLoopTimerInvalidate(t) }
         let timer = CFRunLoopTimerCreateWithHandler(
             kCFAllocatorDefault,

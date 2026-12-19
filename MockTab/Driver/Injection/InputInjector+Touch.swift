@@ -29,7 +29,7 @@ extension InputInjector {
     /// its own recognizer (Krita's pinch and rotate handler, say) waits for a
     /// phase-ended event, reads as stuck engaged, and rejects the next gesture.
     /// It never clicks. Hover frames (tracker idle) are left alone.
-    private func windDownTouchGesture(snap: InjectionSnapshot, settings: TabletSettings?, now: TimeInterval) {
+    private func windDownTouchGesture(snap: InjectionSnapshot, now: TimeInterval) {
         guard touchTracker.mode != .idle else { return }
         let windDown = touchTracker.process(
             contacts: [],
@@ -46,10 +46,10 @@ extension InputInjector {
             tapStabilizationPt: snap.touchTapStabilizationPt,
             now: now)
         noteOnsetLifecycle(now: now)
-        handleTouchIntent(windDown, snap: snap, settings: settings)
+        handleTouchIntent(windDown, snap: snap)
     }
 
-    func injectTouch(contacts: [TouchContact], settings: TabletSettings?) {
+    func injectTouch(contacts: [TouchContact]) {
         ThreadContract.expectPenThread()
         rearmWatchdog()
         guard let snap = injectionSnapshot else {
@@ -59,7 +59,7 @@ extension InputInjector {
         guard snap.touchEnabled else {
             TouchPipelineProbe.note { $0.framesTouchDisabled += 1 }
             // Touch turned off mid-gesture: close it like a lift, with no coast.
-            windDownTouchGesture(snap: snap, settings: settings, now: ProcessInfo.processInfo.systemUptime)
+            windDownTouchGesture(snap: snap, now: ProcessInfo.processInfo.systemUptime)
             touchMomentumTail.stop()
             releaseTouchDrag(snapshot: snap)
             return
@@ -127,7 +127,7 @@ extension InputInjector {
             // `!contacts.isEmpty` meant a lift inside a pen-busy window never
             // closed the gesture, and every later touch kept scrolling. Gating
             // on `mode != .idle` keeps hover frames from driving the tracker.
-            windDownTouchGesture(snap: snap, settings: settings, now: now)
+            windDownTouchGesture(snap: snap, now: now)
             return
         }
 
@@ -345,7 +345,7 @@ extension InputInjector {
 
 
         noteOnsetLifecycle(now: now)
-        handleTouchIntent(intent, snap: snap, settings: settings)
+        handleTouchIntent(intent, snap: snap)
         if contacts.isEmpty {
             if let miss = touchTracker.threeFingerTapMiss {
                 let reason = touchSequenceTainted ? "blocked" : miss
@@ -432,7 +432,7 @@ extension InputInjector {
     /// synthetic lift intent, so an open gesture phase always closes.
     private func handleTouchIntent(
         _ intent: TouchStateTracker.Intent,
-        snap: InjectionSnapshot, settings: TabletSettings?
+        snap: InjectionSnapshot
     ) {
         // The diagnostics count resolved intents, not posted CGEvents; the
         // post helpers below have their own failure paths.
@@ -542,7 +542,7 @@ extension InputInjector {
         case .tapClick:
             touchOwnedPointerPosition = nil
             TouchPipelineProbe.note { $0.taps += 1 }
-            postTouchTapClick(snapshot: snap, settings: settings)
+            postTouchTapClick(snapshot: snap)
         case .secondaryClick:
             touchOwnedPointerPosition = nil
             TouchPipelineProbe.note { $0.taps += 1 }
@@ -713,12 +713,12 @@ extension InputInjector {
     private static let iohidEventTypeScroll: Int64 = 6
     private static let iohidEventTypeZoom: Int64 = 8
 
-    private func postTouchTapClick(snapshot: InjectionSnapshot, settings: TabletSettings?) {
+    private func postTouchTapClick(snapshot: InjectionSnapshot) {
         let loc = currentCursorPosition()
         let (clickPt, count) = resolveClick(loc, snapshot: snapshot)
         postMouseDown(
             button: .left, at: clickPt, pressure: 1.0, clickCount: count, snapshot: snapshot)
-        postMouseUp(button: .left, at: clickPt, clickCount: count, snapshot: snapshot)
+        postMouseUp(button: .left, at: clickPt, snapshot: snapshot)
     }
 
     /// Palm diagnostics: once per contact, how far a contact that got past
@@ -761,7 +761,7 @@ extension InputInjector {
 
     private func postTouchDrag(to point: CGPoint, snapshot: InjectionSnapshot) {
         let target = pinTouchPoint(point, snapshot: snapshot)
-        postMouseDrag(button: .left, at: target, pressure: 1.0, pose: (0, 0, 0), snapshot: snapshot)
+        postMouseDrag(button: .left, at: target, pressure: 1.0, pose: (0, 0, 0))
         touchDragPosition = target
     }
 
@@ -771,12 +771,12 @@ extension InputInjector {
     func releaseTouchDrag(snapshot: InjectionSnapshot) {
         guard let loc = touchDragPosition else { return }
         touchDragPosition = nil
-        postMouseUp(button: .left, at: loc, clickCount: 1, snapshot: snapshot)
+        postMouseUp(button: .left, at: loc, snapshot: snapshot)
     }
 
     private func postTouchSecondaryClick(snapshot: InjectionSnapshot) {
         let loc = currentCursorPosition()
         postMouseDown(button: .right, at: loc, pressure: 1.0, clickCount: 1, snapshot: snapshot)
-        postMouseUp(button: .right, at: loc, clickCount: 1, snapshot: snapshot)
+        postMouseUp(button: .right, at: loc, snapshot: snapshot)
     }
 }

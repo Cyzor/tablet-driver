@@ -990,7 +990,7 @@ final class InputInjector: @unchecked Sendable {
                 postMouseDown(
                     button: .left, at: clickPt, pressure: 1.0, clickCount: count, snapshot: snap)
             } else {
-                postMouseUp(button: .left, at: loc, clickCount: activeClickCount, snapshot: snap)
+                postMouseUp(button: .left, at: loc, snapshot: snap)
             }
             lastPostedPoint = loc
             hasPostedPoint = true
@@ -999,7 +999,7 @@ final class InputInjector: @unchecked Sendable {
             if rightNow {
                 postMouseDown(button: .right, at: loc, pressure: 1.0, clickCount: 1, snapshot: snap)
             } else {
-                postMouseUp(button: .right, at: loc, clickCount: 1, snapshot: snap)
+                postMouseUp(button: .right, at: loc, snapshot: snap)
             }
         }
         // Button 3 (bit 2) — routed through configured binding

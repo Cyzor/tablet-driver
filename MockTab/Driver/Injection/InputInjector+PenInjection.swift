@@ -248,8 +248,7 @@ extension InputInjector {
         if tipDown != pen.lastTipDown {
             if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
                 postTabletPointerEvent(
-                    at: screenPoint, pressure: pressure, point: point, pose: pose,
-                    snapshot: snap)
+                    at: screenPoint, pressure: pressure, point: point, pose: pose)
             }
             let tipKind = (activeToolIsEraser ? tool.eraserBinding : tool.tipBinding).kind
             if tipDown {
@@ -365,8 +364,7 @@ extension InputInjector {
             }
             if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents && !isStale {
                 postTabletPointerEvent(
-                    at: screenPoint, pressure: pressure, point: point, pose: pose,
-                    snapshot: snap)
+                    at: screenPoint, pressure: pressure, point: point, pose: pose)
             }
             if dragging {
                 updateTouchdownGuard(at: screenPoint)
@@ -382,7 +380,7 @@ extension InputInjector {
                     replayWithheld(snap: snap)
                     postMouseDrag(
                         button: activeButton, at: screenPoint, pressure: pressure, point: point,
-                        pose: pose, snapshot: snap)
+                        pose: pose)
                 }
             } else if panScroll.isActive {
                 // Panning: motion became scrolling above; the cursor stays put.
@@ -391,7 +389,7 @@ extension InputInjector {
                 // hovering; send drags, as SketchUp expects.
                 postMouseDrag(
                     button: dragBtn, at: screenPoint, pressure: 0, point: point,
-                    pose: pose, snapshot: snap)
+                    pose: pose)
             } else if isStale {
                 // Backlog: skip the post, so the cursor jumps once when live
                 // data resumes instead of replaying history. Logged because it
@@ -415,8 +413,7 @@ extension InputInjector {
                     staleHoverSuppressCount = 0
                 }
                 postMouseMoved(
-                    at: screenPoint, point: point, pose: pose,
-                    snapshot: snap)
+                    at: screenPoint, point: point, pose: pose)
             }
             if dragging && touchdownHeld {
                 // Deferred and debounced releases post here, so they land on
@@ -487,7 +484,7 @@ extension InputInjector {
             Self.currentReportTimestampNs = sample.timestampNs
             postMouseDrag(
                 button: activeButton, at: sample.screen, pressure: sample.pressure,
-                point: sample.point, pose: sample.pose, snapshot: snap)
+                point: sample.point, pose: sample.pose)
             lastPostedPoint = sample.screen
             lastPostedPressure = sample.pressure
         }
@@ -507,7 +504,7 @@ extension InputInjector {
             Self.currentReportTimestampNs = sample.timestampNs
             postMouseDrag(
                 button: activeButton, at: tipDownOrigin, pressure: sample.pressure,
-                point: sample.point, pose: sample.pose, snapshot: snap)
+                point: sample.point, pose: sample.pose)
             lastPostedPressure = sample.pressure
         }
         Self.currentReportTimestampNs = reportTime
@@ -621,13 +618,12 @@ extension InputInjector {
             if usbMouseLeftHeld {
                 postMouseUp(
                     button: .left, at: location,
-                    clickCount: activeClickCount,
                     snapshot: snapshot)
                 usbMouseLeftHeld = false
             }
             if (lastUSBMouseMask & 0x02) != 0 {
                 postMouseUp(
-                    button: .right, at: location, clickCount: 1,
+                    button: .right, at: location,
                     snapshot: snapshot)
             }
             if (lastUSBMouseMask & 0x04) != 0 {
@@ -659,7 +655,7 @@ extension InputInjector {
         clickLocked = false
         hoverDragButton = nil
         pen.clickLockReleased()
-        postMouseUp(button: .left, at: location, clickCount: 1, snapshot: snapshot)
+        postMouseUp(button: .left, at: location, snapshot: snapshot)
     }
 
     /// Release a button held by a click binding or Click Lock, posting the up.
@@ -671,10 +667,10 @@ extension InputInjector {
         switch held {
         case .left:
             postMouseUp(
-                button: .left, at: location, clickCount: activeClickCount,
+                button: .left, at: location,
                 snapshot: snapshot)
         case .right:
-            postMouseUp(button: .right, at: location, clickCount: 1, snapshot: snapshot)
+            postMouseUp(button: .right, at: location, snapshot: snapshot)
         default:
             if let e = CGEvent(
                 mouseEventSource: sessionSource, mouseType: .otherMouseUp,
@@ -828,7 +824,6 @@ extension InputInjector {
             // it withheld is discarded: the pen has already left.
             postMouseUp(
                 button: activeButton, at: touchdownHeld ? tipDownOrigin : exitPoint,
-                clickCount: activeClickCount,
                 snapshot: snap)
         }
         touchdownHeld = false
@@ -850,7 +845,7 @@ extension InputInjector {
         // re-entry doesn't jump; the release (or the safety net) ends it.
         if panScroll.isActive {
             panScroll.suspend()
-            schedulePanScrollSafetyNet(snap: snap)
+            schedulePanScrollSafetyNet()
         }
         hasPostedPoint = false
         // Other devices may move the pointer meanwhile; see `stampMouseDelta`.
@@ -910,7 +905,7 @@ extension InputInjector {
     }
 
     /// Arm the lost-release backstop for a pan open at proximity exit.
-    func schedulePanScrollSafetyNet(snap: InjectionSnapshot) {
+    func schedulePanScrollSafetyNet() {
         panScrollSafetyNetTimer.map { CFRunLoopTimerInvalidate($0) }
         let timer = CFRunLoopTimerCreateWithHandler(
             kCFAllocatorDefault,
@@ -1004,7 +999,7 @@ extension InputInjector {
                 guard let self else { return }
                 // Release where the stroke ended, not where the tip lifted.
                 self.postMouseUp(
-                    button: btn, at: self.lastPostedPoint, clickCount: count,
+                    button: btn, at: self.lastPostedPoint,
                     point: point, snapshot: capturedSnap)
             }
             pendingMouseUp = timer
@@ -1013,7 +1008,7 @@ extension InputInjector {
             }
         } else {
             postMouseUp(
-                button: btn, at: screenPoint, clickCount: count, point: point, snapshot: snap)
+                button: btn, at: screenPoint, point: point, snapshot: snap)
         }
         lastPostedPoint = screenPoint
         lastPostedPressure = pressure
@@ -1028,7 +1023,7 @@ extension InputInjector {
         if !pen.toolIsMouse && activeAppNeedsTabletPointerEvents {
             postTabletPointerEvent(
                 at: lastPostedPoint, pressure: lastPostedPressure, point: pt,
-                pose: resolveEffectivePose(point: pt, snapshot: snap), snapshot: snap)
+                pose: resolveEffectivePose(point: pt, snapshot: snap))
         }
         releaseContactFiredButtons(at: lastPostedPoint, snap: snap, settings: nil)
         releaseTip(at: lastPostedPoint, pressure: lastPostedPressure, point: pt, snap: snap)

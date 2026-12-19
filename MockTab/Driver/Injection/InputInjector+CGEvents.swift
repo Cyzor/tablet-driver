@@ -516,8 +516,7 @@ extension InputInjector {
 
     func postMouseUp(
         button: CGMouseButton, at location: CGPoint,
-        clickCount: Int, point: TabletPoint? = nil,
-        snapshot: InjectionSnapshot
+        point: TabletPoint? = nil, snapshot: InjectionSnapshot
     ) {
         let type: CGEventType
         switch button {
@@ -551,8 +550,7 @@ extension InputInjector {
     func postMouseDrag(
         button: CGMouseButton, at location: CGPoint,
         pressure: Double, point: TabletPoint? = nil,
-        pose: (tiltX: Double, tiltY: Double, rotation: Double),
-        snapshot: InjectionSnapshot
+        pose: (tiltX: Double, tiltY: Double, rotation: Double)
     ) {
         let type: CGEventType
         switch button {
@@ -596,8 +594,7 @@ extension InputInjector {
 
     func postMouseMoved(
         at location: CGPoint, point: TabletPoint? = nil,
-        pose: (tiltX: Double, tiltY: Double, rotation: Double),
-        snapshot: InjectionSnapshot
+        pose: (tiltX: Double, tiltY: Double, rotation: Double)
     ) {
         guard
             let e = CGEvent(
@@ -622,8 +619,7 @@ extension InputInjector {
     func postTabletPointerEvent(
         at location: CGPoint, pressure: Double,
         point: TabletPoint,
-        pose: (tiltX: Double, tiltY: Double, rotation: Double),
-        snapshot: InjectionSnapshot
+        pose: (tiltX: Double, tiltY: Double, rotation: Double)
     ) {
         guard let e = CGEvent(source: sessionSource) else {
             injectLog.error("postTabletPointerEvent: CGEvent creation failed — pen point dropped")
@@ -1176,7 +1172,7 @@ extension InputInjector {
                     mechanicalDialGestureKind = kind
                     postRingGesture(delta: 0, phase: .began, kind: kind)
                 }
-                rearmMechanicalDialGestureIdleTimer(kind: kind)
+                rearmMechanicalDialGestureIdleTimer()
             }
             postRingGesture(delta: delta, phase: .changed, kind: kind)
             return
