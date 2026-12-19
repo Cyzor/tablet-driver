@@ -339,7 +339,7 @@ final class SettingsWindowManager: ObservableObject {
             existing.show()
             return existing
         }
-        let wc = makeWindow(instanceKey: key, tabIndex: 0, frame: nil)
+        let wc = makeWindow(instanceKey: key, frame: nil)
         NSApp.activate(ignoringOtherApps: true)
         wc.show()
         saveWindowState()
@@ -355,7 +355,7 @@ final class SettingsWindowManager: ObservableObject {
 
     @discardableResult
     func openNewWindow() -> SettingsWindowController {
-        let wc = makeWindow(instanceKey: activeDeviceKey(), tabIndex: 0, frame: nil)
+        let wc = makeWindow(instanceKey: activeDeviceKey(), frame: nil)
         NSApp.activate(ignoringOtherApps: true)
         wc.show()
         saveWindowState()
@@ -374,7 +374,7 @@ final class SettingsWindowManager: ObservableObject {
         }
         guard window(for: key) != nil, !TabletManager.shared.isDongleRawProductID(key.productID)
         else { return openWindow(forInstanceKey: key) }
-        let wc = makeWindow(instanceKey: key, tabIndex: 0, frame: nil)
+        let wc = makeWindow(instanceKey: key, frame: nil)
         NSApp.activate(ignoringOtherApps: true)
         wc.show()
         saveWindowState()
@@ -391,7 +391,7 @@ final class SettingsWindowManager: ObservableObject {
 
         old.window?.close()
 
-        let wc = makeWindow(instanceKey: resolveKey(forProductID: pid), tabIndex: tabIndex, frame: frame)
+        let wc = makeWindow(instanceKey: resolveKey(forProductID: pid), frame: frame)
         if wasDefault { defaultWindow = wc }
         wc.showTab(at: tabIndex)
         saveWindowState()
@@ -529,7 +529,7 @@ final class SettingsWindowManager: ObservableObject {
             return NSRect(x: x, y: y, width: w, height: h)
         }()
 
-        let wc = makeWindow(instanceKey: instanceKey, tabIndex: tabIndex, frame: frame)
+        let wc = makeWindow(instanceKey: instanceKey, frame: frame)
         // A first-contact window may have opened while restoring.
         if index == 0, defaultWindow == nil { defaultWindow = wc }
         // Built hidden; the last step shows the whole stack in one frame.
@@ -736,7 +736,7 @@ final class SettingsWindowManager: ObservableObject {
             return dw
         }
         let key = activeDeviceKey()
-        let wc = makeWindow(instanceKey: key, tabIndex: 0, frame: nil)
+        let wc = makeWindow(instanceKey: key, frame: nil)
         // SettingsWindowController.init already sets this autosave name when
         // no device is bound; only needed here for the bound case, where
         // this "default" window is standing in for a specific device.
@@ -750,7 +750,6 @@ final class SettingsWindowManager: ObservableObject {
     @discardableResult
     private func makeWindow(
         instanceKey: DeviceInstanceKey?,
-        tabIndex: Int,
         frame: NSRect?
     ) -> SettingsWindowController {
         // Off the main thread while the window builds; released on last close.

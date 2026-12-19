@@ -33,10 +33,9 @@ final class AppWatcher {
         guard let app = NSWorkspace.shared.frontmostApplication,
               let bundleID = app.bundleIdentifier
         else { return }
-        let name = app.localizedName ?? bundleID
         let needsTabletPointer = Self.qtGtkBundleIDs.contains(bundleID)
         for ctx in TabletManager.shared.deviceContexts.values {
-            ctx.settings.handleAppOverrideActivation(bundleID: bundleID, appName: name)
+            ctx.settings.handleAppOverrideActivation(bundleID: bundleID)
             ctx.injector.setActiveAppNeedsTabletPointerEvents(needsTabletPointer)
         }
     }
@@ -48,7 +47,7 @@ final class AppWatcher {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            // Only the strings cross into the task; the notification isn't Sendable.
+            // Only the string crosses into the task; the notification isn't Sendable.
             guard
                 let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
                     as? NSRunningApplication
@@ -56,9 +55,8 @@ final class AppWatcher {
             // An app with no bundle ID still switches: it matches no override,
             // and held input gets released.
             let bundleID = app.bundleIdentifier ?? ""
-            let name = app.localizedName ?? bundleID
             Task { @MainActor [weak self] in
-                self?.appDidActivate(bundleID: bundleID, name: name)
+                self?.appDidActivate(bundleID: bundleID)
             }
         }
 
@@ -97,12 +95,12 @@ final class AppWatcher {
         }
     }
 
-    private func appDidActivate(bundleID: String, name: String) {
+    private func appDidActivate(bundleID: String) {
         // Which app stays out: captures go to public issues.
         FlightRecorder.shared.note("frontmost app changed")
         let needsTabletPointer = Self.qtGtkBundleIDs.contains(bundleID)
         for ctx in TabletManager.shared.deviceContexts.values {
-            ctx.settings.handleAppOverrideActivation(bundleID: bundleID, appName: name)
+            ctx.settings.handleAppOverrideActivation(bundleID: bundleID)
             ctx.injector.setActiveAppNeedsTabletPointerEvents(needsTabletPointer)
             ctx.injector.releaseOnAppSwitch()
         }

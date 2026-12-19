@@ -553,7 +553,7 @@ struct NormalizedAreaEditor<Background: View, Overlay: View>: View {
             if didSnap { landSnap() }
         }
         if fromCenter {
-            draft = anchorToCenter(edge: edge, draft: draft, origin: o)
+            draft = anchorToCenter(draft: draft, origin: o)
         }
 
         draftRect = draft
@@ -710,7 +710,7 @@ struct NormalizedAreaEditor<Background: View, Overlay: View>: View {
     /// that center instead of the single-sided edge math above, and clamps
     /// so the mirrored rect can't run off either edge of the canvas.
     private func anchorToCenter(
-        edge: CropEdge, draft: NormalizedRect, origin o: NormalizedRect
+        draft: NormalizedRect, origin o: NormalizedRect
     ) -> NormalizedRect {
         var draft = draft
         let centerX = o.x + o.w / 2

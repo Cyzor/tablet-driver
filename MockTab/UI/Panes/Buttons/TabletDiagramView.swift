@@ -142,9 +142,8 @@ private struct TabletDiagramCore: View, Equatable {
             func pixels(_ points: CGFloat) -> CGFloat { max((points * scale).rounded(), 1) / scale }
             let d = figure.drawing(.bezel, in: Self.bounds(size), scale: scale)
 
-            TabletDiagramInk.draw(d, isPenDisplay: figure.isPenDisplay,
-                                  palette: .diagram(dark: context.environment.colorScheme == .dark,
-                                                    accent: .windowAccent(controlActiveState)),
+            TabletDiagramInk.draw(d, palette: .diagram(dark: context.environment.colorScheme == .dark,
+                                                       accent: .windowAccent(controlActiveState)),
                                   lit: lit, pressed: pressed, scale: scale, in: &context)
         }
     }

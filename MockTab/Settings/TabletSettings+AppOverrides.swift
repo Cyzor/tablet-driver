@@ -25,7 +25,7 @@ extension TabletSettings {
     /// right values). Values are reloaded only when that effective source
     /// actually changes — including on return to MockTab, which swaps the
     /// published values back to the user's selection.
-    func handleAppOverrideActivation(bundleID: String, appName: String) {
+    func handleAppOverrideActivation(bundleID: String) {
         let isSelf = bundleID == (Bundle.main.bundleIdentifier ?? "")
         let previousEffective = effectiveOverride?.bundleID
         isSelfFrontmost = isSelf

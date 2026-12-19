@@ -580,8 +580,7 @@ final class TabletManager: ObservableObject {
         if let app = NSWorkspace.shared.frontmostApplication,
             let bundleID = app.bundleIdentifier
         {
-            let name = app.localizedName ?? bundleID
-            context.settings.handleAppOverrideActivation(bundleID: bundleID, appName: name)
+            context.settings.handleAppOverrideActivation(bundleID: bundleID)
             context.injector.setActiveAppNeedsTabletPointerEvents(
                 AppWatcher.qtGtkBundleIDs.contains(bundleID))
         }

@@ -58,8 +58,7 @@ struct TabletBezelView: View, Equatable {
         CGCanvas { context, size in
             let scale = max(context.environment.displayScale, 1)
             let d = figure.drawing(.backdrop, in: Self.bounds(size), scale: scale)
-            TabletDiagramInk.draw(d, isPenDisplay: figure.isPenDisplay,
-                                  palette: .backdrop(dark: context.environment.colorScheme == .dark),
+            TabletDiagramInk.draw(d, palette: .backdrop(dark: context.environment.colorScheme == .dark),
                                   scale: scale, in: &context)
         }
         .allowsHitTesting(false)
@@ -215,7 +214,7 @@ enum TabletDiagramInk {
     }
 
     static func draw(
-        _ d: TabletFigure.Drawing, isPenDisplay: Bool, palette: Palette, lit: UInt64 = 0,
+        _ d: TabletFigure.Drawing, palette: Palette, lit: UInt64 = 0,
         pressed: ControlTarget? = nil, scale: CGFloat, in context: inout CGCanvas.Context
     ) {
         let u = unit(d, scale: scale)
