@@ -15,7 +15,7 @@ extension TabletSettings {
 
     /// UserDefaults key prefix for a specific profile's overridden values.
     func profileKeyPrefix(_ profile: Profile) -> String {
-        "\(devicePrefix)preset-\(profile.id.uuidString)."
+        Arrangement.profilePrefix(tablet: devicePrefix, id: profile.id)
     }
 
     /// Activates `profile` (or pass `nil` to revert to raw device settings)

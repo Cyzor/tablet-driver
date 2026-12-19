@@ -119,8 +119,8 @@ extension TabletSettings {
 
     /// The current arrangement's layer for `bundleID`'s override.
     func arrangementOverridePrefix(_ bundleID: String) -> String {
-        activeProfile.map { profileKeyPrefix($0) + "appOverride-\(bundleID)." }
-            ?? "\(devicePrefix)appOverride-\(bundleID)."
+        Arrangement.overridePrefix(
+            in: activeProfile.map(profileKeyPrefix) ?? devicePrefix, app: bundleID)
     }
 
     /// Removes the current arrangement's settings for `bundleID`, limited to
@@ -190,7 +190,7 @@ extension TabletSettings {
     private var appOverridesKey: String { devicePrefix + "_appOverrides" }
 
     func appOverrideKeyPrefix(_ override: AppOverride) -> String {
-        "\(devicePrefix)appOverride-\(override.bundleID)."
+        Arrangement.overridePrefix(in: devicePrefix, app: override.bundleID)
     }
 
     func saveAppOverrides() {
