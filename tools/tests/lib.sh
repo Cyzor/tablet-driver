@@ -23,6 +23,8 @@ tabletkit_dir() {
 # swift_test NAME [--kit] [--no-opt] [--no-check] SWIFTC_ARGS...
 # Compiles the sources into $WORK/NAME and sets TEST_BIN to it. Builds with -O,
 # the way the app ships, and adds Check.swift, the shared assertion helpers.
+# HARNESS_OPT=none builds every harness without -O, as Debug builds run, which
+# catches access conflicts that optimization hides.
 #   --kit       link TabletKit
 #   --no-opt    build without -O
 #   --no-check  leave out Check.swift
@@ -30,6 +32,7 @@ swift_test() {
     name="$1"
     shift
     opt="-O"
+    [ "${HARNESS_OPT:-}" = none ] && opt=""
     kit=""
     check="$TESTS/Check.swift"
     while :; do

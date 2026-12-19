@@ -30,8 +30,10 @@ under GPL-3.0-or-later.
    Each harness in `tools/tests/` also runs alone, e.g.
    `tools/tests/calibration-tests/run.sh`. Add new app tests there: the
    harnesses compile the real source files, optimized as the app ships,
-   and CI runs them all. In Xcode, ⌘U runs the older `MockTabTests` target,
-   which CI also runs; it takes no new tests.
+   and CI runs them all. `HARNESS_OPT=none tools/tests/run-all-tests.sh`
+   builds them unoptimized, as Debug builds run, which catches access
+   conflicts that optimization can hide. In Xcode, ⌘U runs the older
+   `MockTabTests` target, which CI also runs; it takes no new tests.
 
 3. **Read the "Following a…" sections of [`Architecture.md`](Architecture.md).**
    It follows a pen sample, a settings change, a device plugging in, and
