@@ -358,7 +358,7 @@ final class DeviceRegistry: ObservableObject {
     /// mirrors it into `knownTools` when that tablet is the one loaded.
     private func commitTools(_ list: [KnownTool], for key: DeviceInstanceKey) {
         guard list != tools(for: key) else { return }
-        if let data = try? JSONEncoder().encode(list) { ud.set(data, forKey: toolsKey(key)) }
+        storeTools(list, for: key)
         // A live key carries the unit's serial and its row's key doesn't;
         // both name the same stored list.
         if let loaded = knownToolsKey, toolsKey(loaded) == toolsKey(key) { knownTools = list }
@@ -448,13 +448,10 @@ final class DeviceRegistry: ObservableObject {
     /// under several tablets.
     func renameToolEverywhere(id: String, to name: String) {
         for tablet in knownTablets {
-            guard let data = ud.data(forKey: toolsKey(tablet.instanceKey)),
-                var list = try? JSONDecoder().decode([KnownTool].self, from: data),
-                let idx = list.firstIndex(where: { $0.id == id })
-            else { continue }
+            var list = tools(for: tablet.instanceKey)
+            guard let idx = list.firstIndex(where: { $0.id == id }) else { continue }
             list[idx].nickname = name
-            guard let saved = try? JSONEncoder().encode(list) else { continue }
-            ud.set(saved, forKey: toolsKey(tablet.instanceKey))
+            storeTools(list, for: tablet.instanceKey)
         }
         if let idx = knownTools.firstIndex(where: { $0.id == id }) {
             knownTools[idx].nickname = name
@@ -498,11 +495,9 @@ final class DeviceRegistry: ObservableObject {
             else { continue }
             let before = list.count
             list.removeAll { $0.id == id }
-            guard list.count != before,
-                let saved = try? JSONEncoder().encode(list)
-            else { continue }
+            guard list.count != before else { continue }
             blobs[tablet.id] = data  // pre-removal blob
-            ud.set(saved, forKey: toolsKey(tablet.instanceKey))
+            storeTools(list, for: tablet.instanceKey)
         }
         knownTools.removeAll { $0.id == id }
         rebuildAllTools()
@@ -654,7 +649,7 @@ final class DeviceRegistry: ObservableObject {
             }
         }
         knownTools = list
-        if changed { saveTools(for: key) }
+        if changed { storeTools(list, for: key) }
         rebuildAllTools()
     }
 
@@ -672,10 +667,7 @@ final class DeviceRegistry: ObservableObject {
         var seen = Set<String>()
         var merged = [KnownTool]()
         for tablet in knownTablets {
-            guard let data = ud.data(forKey: toolsKey(tablet.instanceKey)),
-                let list = try? JSONDecoder().decode([KnownTool].self, from: data)
-            else { continue }
-            for tool in list where seen.insert(tool.id).inserted {
+            for tool in tools(for: tablet.instanceKey) where seen.insert(tool.id).inserted {
                 merged.append(tool)
             }
         }
@@ -813,8 +805,9 @@ final class DeviceRegistry: ObservableObject {
         prefix(for: normalizedKey(key)) + "_knownTools"
     }
 
-    private func saveTools(for key: DeviceInstanceKey) {
-        guard let data = try? JSONEncoder().encode(knownTools) else { return }
+    /// Writes `list` as `key`'s stored tools; `tools(for:)` reads them back.
+    private func storeTools(_ list: [KnownTool], for key: DeviceInstanceKey) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
         ud.set(data, forKey: toolsKey(key))
     }
 }
