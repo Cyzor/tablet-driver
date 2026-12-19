@@ -78,8 +78,6 @@ extension CaptureGuideView {
         // Identify the device the way the capture file does, not the way the
         // app guessed. `productID` here is the contexts key, and the old title
         // said "Wacom" regardless of who actually made the tablet.
-        let pidHex = resolvedInfo.map { String(format: "0x%04X", $0.productID) }
-            ?? String(format: "0x%04X", productID)
         let vidHex = resolvedInfo.map { $0.vendorIDHex } ?? "unknown"
         let deviceLabel = resolvedInfo?.name ?? pidHex
         let title = "Device support: \(deviceLabel) (\(vidHex)/\(pidHex))"
@@ -110,14 +108,12 @@ extension CaptureGuideView {
         // user picks one — which is the only path Contributing.md documents.
         // With it, prefill is keyed by the form's field `id`s, not `body`.
         var comps = URLComponents(string: baseURL)!
-        let os = ProcessInfo.processInfo.operatingSystemVersion
         var items = [
             URLQueryItem(name: "template", value: "device-support.yml"),
             URLQueryItem(name: "title", value: title),
             URLQueryItem(name: "labels", value: "device-support"),
             URLQueryItem(name: "model", value: deviceLabel),
-            URLQueryItem(
-                name: "macos", value: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"),
+            URLQueryItem(name: "macos", value: ProcessInfo.processInfo.macOSVersionString),
             URLQueryItem(name: "capture", value: inlineBody),
         ]
         // The dropdown only accepts one of its declared options; anything else
@@ -178,10 +174,13 @@ extension CaptureGuideView {
         return Bundle(url: app)?.bundleIdentifier == "com.apple.mail"
     }
 
+    /// The capture's own product ID when known, else the contexts key.
+    private var pidHex: String {
+        resolvedInfo?.productIDHex ?? String(format: "0x%04X", productID)
+    }
+
     var emailSubject: String {
-        let pidHex = resolvedInfo.map { String(format: "0x%04X", $0.productID) }
-            ?? String(format: "0x%04X", productID)
-        return "MockTab data: \(resolvedInfo?.name ?? pidHex) (\(pidHex))"
+        "MockTab data: \(resolvedInfo?.name ?? pidHex) (\(pidHex))"
     }
 
     /// Prompt, room to answer, then the facts a reply would otherwise ask for.
@@ -190,16 +189,14 @@ extension CaptureGuideView {
             localized: "How well is MockTab working for you? Please describe your experience and what needs to improve.\n\n",
             comment: "Prompt placed in the body of the diagnostics email")
         let device = resolvedInfo.map {
-            "\($0.name) (\($0.vendorIDHex)/" + String(format: "0x%04X", $0.productID) + ")"
-                + ($0.transport.map { ", \($0)" } ?? "")
-        } ?? String(format: "0x%04X", productID)
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        let os = ProcessInfo.processInfo.operatingSystemVersion
+            "\($0.name) (\($0.vendorIDHex)/\(pidHex))" + ($0.transport.map { ", \($0)" } ?? "")
+        } ?? pidHex
+        let version = Bundle.main.shortVersion ?? "?"
+        let build = Bundle.main.buildNumber ?? "?"
+        let macOS = ProcessInfo.processInfo.macOSVersionString
         return prompt + "\n\n—\n"
             + "Tablet: \(device)\n"
-            + "MockTab \(version) (\(build)), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)\n"
+            + "MockTab \(version) (\(build)), macOS \(macOS)\n"
     }
 
     func composeInAppleMail(url: URL) {

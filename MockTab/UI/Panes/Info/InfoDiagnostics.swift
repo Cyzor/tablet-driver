@@ -211,7 +211,7 @@ extension InfoView {
         lines += [String(localized: "Generated : \(DateStamp.full())", comment: "Diagnostic: timestamp when info was generated")]
 
         let ver = Bundle.main.versionLabel
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        let build = Bundle.main.buildNumber ?? "?"
         lines += [String(localized: "App       : MockTab \(ver) (build \(build))", comment: "Diagnostic: app version and build number")]
 
         let os = ProcessInfo.processInfo.operatingSystemVersion

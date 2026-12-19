@@ -131,7 +131,7 @@ final class UpdateController: ObservableObject {
 
     var runningDisplay: String {
         simulationValue(Self.simulateKey)
-            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
+            ?? Bundle.main.shortVersion ?? "?"
     }
 
     private var feedURL: String {

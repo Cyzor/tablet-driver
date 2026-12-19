@@ -401,7 +401,6 @@ final class CaptureSessionCoordinator: ObservableObject {
         }.count
         let names = Set(running.compactMap(\.localizedName) + running.compactMap(\.bundleIdentifier))
         let conflicts = ConflictProcessMatcher.matches(liveNames: names)
-        let os = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
             let architecture = "arm64"
         #else
@@ -415,7 +414,7 @@ final class CaptureSessionCoordinator: ObservableObject {
             otherMockTabCopies: otherCopies,
             competingDrivers: conflicts.drivers.map(\.name),
             otherWacomApps: conflicts.wacomHelpers,
-            macOSVersion: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
+            macOSVersion: ProcessInfo.processInfo.macOSVersionString,
             architecture: architecture)
     }
 

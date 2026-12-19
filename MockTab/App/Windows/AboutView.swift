@@ -10,7 +10,7 @@ struct AboutView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?.?"
+        Bundle.main.shortVersion ?? "?.?"
     }
 
     /// Stamped by the "Stamp Build Date" build phase on every build (Debug,
