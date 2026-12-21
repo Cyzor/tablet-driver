@@ -97,6 +97,7 @@ struct ButtonBindingControl: View, Equatable {
     @State private var isRecording = false
     /// An Open action whose file is gone or whose link no app opens.
     @State private var openTargetMissing = false
+    @ObservedObject private var openTargetNames = OpenTargetNames.shared
     @State private var monitor: Any?
     /// Modifier keys accumulated while recording (before any base key is pressed).
     @State private var pendingModifiers: NSEvent.ModifierFlags = []
@@ -219,7 +220,11 @@ struct ButtonBindingControl: View, Equatable {
         // A target goes missing in another app, so look again on return
         // rather than on every redraw or a timer.
         .onAppear(perform: checkOpenTarget)
-        .onChange(of: binding) { _ in checkOpenTarget() }
+        .onChange(of: binding) { _ in
+            // The mark belongs to the old target, and a check can take a while.
+            openTargetMissing = false
+            checkOpenTarget()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             checkOpenTarget()
         }
@@ -235,6 +240,7 @@ struct ButtonBindingControl: View, Equatable {
             if openTargetMissing { openTargetMissing = false }
             return
         }
+        if let url = checked.openURL, url.isFileURL { OpenTargetNames.lookUp(url.path) }
         Self.openTargetQueue.async {
             let missing = !checked.openTargetExists
             Task { @MainActor in

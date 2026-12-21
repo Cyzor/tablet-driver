@@ -4,7 +4,53 @@
 
 import AppKit
 import Carbon
+import Combine
 import Foundation
+import os
+
+// MARK: - OpenTargetNames
+
+/// Finder's names for the files Open actions name. Finder's answer can wait on
+/// an unreachable drive, so a background lookup gets it, and the path supplies
+/// the name until then. Views that show one observe `shared`.
+@MainActor
+final class OpenTargetNames: ObservableObject {
+    static let shared = OpenTargetNames()
+
+    /// Counts names that turned out different from the one shown.
+    @Published private(set) var changes = 0
+
+    private struct Names {
+        var known: [String: String] = [:]
+        var pending: Set<String> = []
+    }
+    private nonisolated static let names = OSAllocatedUnfairLock(initialState: Names())
+
+    nonisolated static func name(forPath path: String) -> String {
+        if let name = names.withLock({ $0.known[path] }) { return name }
+        lookUp(path)
+        return nameInPath(path)
+    }
+
+    /// Asks Finder again. One lookup per path runs at a time.
+    nonisolated static func lookUp(_ path: String) {
+        guard names.withLock({ $0.pending.insert(path).inserted }) else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let name = FileManager.default.displayName(atPath: path)
+            let changed = names.withLock { names in
+                names.pending.remove(path)
+                return (names.known.updateValue(name, forKey: path) ?? nameInPath(path)) != name
+            }
+            guard changed else { return }
+            Task { @MainActor in shared.changes += 1 }
+        }
+    }
+
+    private nonisolated static func nameInPath(_ path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+}
 
 // MARK: - ButtonBinding
 
@@ -258,7 +304,7 @@ struct ButtonBinding: Codable, Equatable {
         if !keyLabel.isEmpty { return keyLabel }
         guard let url = openURL else { return target }
         guard url.isFileURL else { return target }
-        return FileManager.default.displayName(atPath: url.path)
+        return OpenTargetNames.name(forPath: url.path)
     }
 
     // MARK: JSON helpers

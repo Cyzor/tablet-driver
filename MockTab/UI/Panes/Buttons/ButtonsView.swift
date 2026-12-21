@@ -12,6 +12,8 @@ struct ButtonsView: View {
     @ObservedObject var settings: TabletSettings
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
+    /// Ring mode names, passed down from here, can name a file.
+    @ObservedObject private var openTargetNames = OpenTargetNames.shared
     let instanceKey: DeviceInstanceKey?
     /// Sections only, for an ExpressKey Remote folded into its tablet's pane.
     var isEmbeddedRemote = false

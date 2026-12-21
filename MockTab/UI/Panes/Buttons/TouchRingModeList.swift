@@ -126,6 +126,9 @@ struct TouchRingModeListView: View {
     /// placement as `selected`, for the same equatable-core reason.
     @State private var pressed: RingDiagramRegion? = nil
 
+    /// Observed here, for the same reason, and passed on as a count.
+    @ObservedObject private var openTargetNames = OpenTargetNames.shared
+
     var body: some View {
         TouchRingModeListCore(
             slots: slots,
@@ -147,7 +150,8 @@ struct TouchRingModeListView: View {
             maxSpeed: maxSpeed,
             ledEditor: ledEditor,
             onCenterTap: onCenterTap,
-            centerBinding: centerBinding
+            centerBinding: centerBinding,
+            openTargetNameChanges: openTargetNames.changes
         )
         .equatable()
     }
@@ -181,6 +185,7 @@ private struct TouchRingModeListCore: View, Equatable {
     let ledEditor: ((Int) -> LEDColorControl)?
     let onCenterTap: (() -> Void)?
     let centerBinding: Binding<ButtonBinding>?
+    let openTargetNameChanges: Int
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         // SwiftUI compares views on the main actor.
@@ -196,6 +201,7 @@ private struct TouchRingModeListCore: View, Equatable {
                 && lhs.selected == rhs.selected
                 && lhs.pressed == rhs.pressed
                 && lhs.maxSpeed == rhs.maxSpeed
+                && lhs.openTargetNameChanges == rhs.openTargetNameChanges
                 && (lhs.ledEditor == nil) == (rhs.ledEditor == nil)
                 && (lhs.onCenterTap == nil) == (rhs.onCenterTap == nil)
                 && (lhs.centerBinding == nil) == (rhs.centerBinding == nil)

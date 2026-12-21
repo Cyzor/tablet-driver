@@ -660,6 +660,13 @@ final class DeviceContext: ObservableObject, Identifiable {
             .sink { _ in rebuild() }
             .store(in: &snapshotCancellables)
 
+        // A key's label can name a file, whose name from Finder arrives later.
+        OpenTargetNames.shared.$changes
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.pushDeviceDisplayState() }
+            .store(in: &snapshotCancellables)
+
         // Re-bind the inner tool observer whenever activeTool swaps.
         let bindTool: (ToolSettings) -> Void = { [weak self] tool in
             guard let self else { return }

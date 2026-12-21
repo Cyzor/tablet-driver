@@ -728,6 +728,7 @@ private struct ConfigurationSummaryView: View {
     @Binding var isExpanded: Bool
     /// Screenshot aid, as in the Devices pane: Option-Shift-click a card.
     @State private var decoyingIDs = false
+    @ObservedObject private var openTargetNames = OpenTargetNames.shared
 
     var body: some View {
         DisclosureRow(

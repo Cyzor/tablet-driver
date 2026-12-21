@@ -71,6 +71,18 @@ expect(
     ButtonBinding(opening: URL(fileURLWithPath: "/nonexistent/Nothing.app")).openTargetExists == false,
     "a missing file target should read as missing")
 
+// A file's label never waits on Finder: the path names it first.
+let previewPath = "/System/Applications/Preview.app"
+let openPreview = ButtonBinding(opening: URL(fileURLWithPath: previewPath))
+expect(openPreview.displayLabel == "Open Preview", "a file's name should come from its path at first")
+expect(
+    ButtonBinding(opening: URL(fileURLWithPath: "/nonexistent/notes.txt")).displayLabel == "Open notes.txt",
+    "a document should keep its extension")
+let finderLabel = "Open " + FileManager.default.displayName(atPath: previewPath)
+let lookupDeadline = Date(timeIntervalSinceNow: 5)
+while openPreview.displayLabel != finderLabel, Date() < lookupDeadline { usleep(10_000) }
+expect(openPreview.displayLabel == finderLabel, "a file's label should settle on Finder's name")
+
 // MARK: - Retired Middle Click + Tip loads as Middle Click
 
 let legacyMiddleWithTip = #"{"kind":"middleClickWithTip","keyCode":0,"modifierFlags":0,"keyLabel":""}"#
