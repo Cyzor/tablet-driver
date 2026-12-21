@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
+import Carbon
 import SwiftUI
 
 /// How the Buttons pane names a turned tablet's rings, dials, and modes: by
@@ -214,6 +215,9 @@ struct ButtonBindingControl: View, Equatable {
             clickMenu
         }
         .onDisappear { if isRecording { stopRecording() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            if isRecording { stopRecording() }
+        }
         .onChange(of: recordRequestToken) { _ in
             if !isRecording { startRecording() }
         }
@@ -525,6 +529,7 @@ struct ButtonBindingControl: View, Equatable {
     private func startRecording() {
         stoppingClick = nil
         isRecording = true
+        SystemShortcuts.pause()
         pendingModifiers = []
         // leftMouseDown passes through, so clicking another field starts its
         // recording and ends this one without extra coordination.
@@ -551,6 +556,7 @@ struct ButtonBindingControl: View, Equatable {
             NSEvent.removeMonitor(m)
             monitor = nil
         }
+        SystemShortcuts.resume()
         isRecording = false
         pendingModifiers = []
     }
@@ -584,6 +590,41 @@ struct ButtonBindingControl: View, Equatable {
             binding = ButtonBinding(fromKey: event)
         }
         stopRecording()
+    }
+}
+
+/// Pauses shortcuts macOS would act on itself, such as ⌘Tab and ⌘Space, so
+/// a field can record them. Needs Accessibility; without it, nothing changes.
+/// macOS brings them back by itself when MockTab leaves the front or quits.
+@MainActor
+private enum SystemShortcuts {
+    private static var token: UnsafeMutableRawPointer?
+    private static var resumeTimer: Timer?
+
+    static func pause() {
+        resumeTimer?.invalidate()
+        resumeTimer = nil
+        if token == nil { token = PushSymbolicHotKeyMode(OptionBits(kHIHotKeyModeAllDisabled)) }
+    }
+
+    /// Waits for the modifiers to come up: a recorded ⌘Tab still held would
+    /// otherwise repeat into the app switcher.
+    static func resume() {
+        guard token != nil, resumeTimer == nil, !resumeIfReleased() else { return }
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            MainActor.assumeIsolated { _ = resumeIfReleased() }
+        }
+        resumeTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private static func resumeIfReleased() -> Bool {
+        guard NSEvent.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]) else { return false }
+        resumeTimer?.invalidate()
+        resumeTimer = nil
+        if let token { PopSymbolicHotKeyMode(token) }
+        token = nil
+        return true
     }
 }
 
