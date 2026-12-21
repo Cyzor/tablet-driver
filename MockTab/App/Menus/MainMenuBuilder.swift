@@ -6,7 +6,8 @@ import AppKit
 
 /// Lends AppKit the Services submenu only while the app menu is open. Given it
 /// for good, AppKit fills it to match keyboard shortcuts, ⌘Q included, and
-/// each fill can wait on the Shortcuts service for as long as that hangs.
+/// each fill can wait on the Shortcuts service for as long as that hangs. The
+/// cost is that services' own keyboard shortcuts don't work in MockTab.
 @MainActor
 final class ServicesMenu: NSObject, NSMenuDelegate {
     static let shared = ServicesMenu()
@@ -32,6 +33,8 @@ final class ServicesMenu: NSObject, NSMenuDelegate {
             guard !isLent else { return }
             NSApp.servicesMenu = nil
             menu.delegate = self
+            // Items left behind would still match their shortcuts.
+            menu.removeAllItems()
         }
     }
 
