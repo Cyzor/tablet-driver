@@ -22,7 +22,8 @@ private let board = NSPasteboard(name: .init("open-drop-tests-\(getpid())"))
         for (type, value) in types { item.setString(value, forType: type) }
         return item
     })
-    return ButtonOpenAction.openTarget(on: board)
+    // Longer than the app waits, so a busy machine can't change an answer.
+    return ButtonOpenAction.openTarget(on: board, patience: 30)
 }
 
 let macroID = "F2E047F7-2C14-4BAC-9161-7591E1EE9E31"
@@ -98,6 +99,17 @@ MainActor.assumeIsolated {
     let app = drag([[.fileURL: "file:///System/Applications/Calculator.app/"]])
     expect(app?.url.path == "/System/Applications/Calculator.app", "An app opens: \(String(describing: app))")
     expect(app?.name == "", "An app's name comes from Finder")
+    // Finder can name a file by ID; what's saved is its path. Asked through
+    // the selector, since Swift turns the ID back into a path on its own.
+    let calculator = NSURL(fileURLWithPath: "/System/Applications/Calculator.app")
+    let reference = calculator.perform(#selector(NSURL.fileReferenceURL))?.takeUnretainedValue() as? NSURL
+    if let byID = reference?.absoluteString, byID.contains("/.file/id=") {
+        expect(drag([[.fileURL: byID]])?.url.path == "/System/Applications/Calculator.app",
+               "A file named by ID saves its path")
+        expect(drag([[.fileURL: "file:///.file/id=1.1/"]]) == nil, "An ID that names no file is refused")
+    } else {
+        print("open-drop-tests: no file IDs here, skipping that check")
+    }
     let message = drag([[.URL: "message:%3Cabc@example.com%3E", .init("public.url-name"): "Lunch?", .string: "Lunch?"]])
     expect(message?.url.scheme == "message", "A message opens by link: \(String(describing: message?.url))")
     expect(message?.name == "Lunch?", "It's named by its subject: \(String(describing: message?.name))")

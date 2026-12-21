@@ -116,19 +116,43 @@ enum ButtonOpenAction {
     /// a link. Nil for anything else, several items, a DEVONthink record, a
     /// link longer than `maxLinkLength`, or one no app on this Mac opens.
     /// Reads only types already on the pasteboard, never a promised file.
-    static func openTarget(on pasteboard: NSPasteboard) -> (url: URL, name: String)? {
+    /// Waits up to `patience` seconds to learn whether it opens.
+    static func openTarget(on pasteboard: NSPasteboard, patience: TimeInterval = 0.25) -> (url: URL, name: String)? {
         guard pasteboard.pasteboardItems?.count == 1, !isDEVONthinkDrag(pasteboard) else { return nil }
-        var found = keyboardMaestroMacro(on: pasteboard)
-        if found == nil, let url = pasteboard.readObjects(forClasses: [NSURL.self])?.first as? URL {
+        var found = keyboardMaestroMacro(on: pasteboard).map { (url: $0.url as NSURL, name: $0.name) }
+        if found == nil, let url = pasteboard.readObjects(forClasses: [NSURL.self])?.first as? NSURL {
             // A file's name comes from Finder, so it follows a rename.
             found = (url, url.isFileURL ? "" : linkName(on: pasteboard))
         }
         if found == nil, let text = pasteboard.string(forType: .string),
             text.utf8.count <= maxLinkLength, let url = link(from: text) {
-            found = (url, "")
+            found = (url as NSURL, "")
         }
-        guard let found, found.url.absoluteString.utf8.count <= maxLinkLength, canOpen(found.url) else { return nil }
-        return found
+        guard let found, let link = found.url.absoluteString, link.utf8.count <= maxLinkLength,
+            let url = dropped(link, isFileID: found.url.isFileReferenceURL(), patience: patience)
+        else { return nil }
+        return (url, found.name)
+    }
+
+    /// The URL to save for a dropped `link`, or nil to refuse it. A drop needs
+    /// its answer at once, to slide back what won't open, but a file on an
+    /// unreachable drive can hold the answer up. Past `patience` the drop is
+    /// taken, and its field marks a missing target later. Finder can name a
+    /// file by ID instead of path, and only the drive knows its path, so that
+    /// one is refused.
+    private static func dropped(_ link: String, isFileID: Bool, patience: TimeInterval) -> URL? {
+        let answer = OSAllocatedUnfairLock<URL??>(initialState: nil)
+        let answered = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInteractive).async {
+            // Becoming a URL is what turns a file's ID into its path.
+            let url = NSURL(string: link).map { $0 as URL }
+            let opens = url.flatMap { canOpen($0) ? $0 : nil }
+            answer.withLock { $0 = .some(opens) }
+            answered.signal()
+        }
+        _ = answered.wait(timeout: .now() + patience)
+        if let known = answer.withLock({ $0 }) { return known }
+        return isFileID ? nil : URL(string: link)
     }
 
     /// The URL typed or pasted into Edit URL, read like dragged text. Nil
