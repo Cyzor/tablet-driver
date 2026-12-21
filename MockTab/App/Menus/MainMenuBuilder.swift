@@ -4,6 +4,44 @@
 
 import AppKit
 
+/// Lends AppKit the Services submenu only while the app menu is open. Given it
+/// for good, AppKit fills it to match keyboard shortcuts, ⌘Q included, and
+/// each fill can wait on the Shortcuts service for as long as that hangs.
+@MainActor
+final class ServicesMenu: NSObject, NSMenuDelegate {
+    static let shared = ServicesMenu()
+
+    let menu = NSMenu()
+    private var isLent = false
+
+    private override init() {
+        super.init()
+        menu.delegate = self
+    }
+
+    func appMenuWillOpen() {
+        isLent = true
+        // AppKit replaces the delegate with its own, which fills the menu.
+        NSApp.servicesMenu = menu
+    }
+
+    func appMenuDidClose() {
+        isLent = false
+        // Wait a turn, so a service just chosen runs first.
+        DispatchQueue.main.async { [self] in
+            guard !isLent else { return }
+            NSApp.servicesMenu = nil
+            menu.delegate = self
+        }
+    }
+
+    /// Answers for the menu, so AppKit doesn't fill it to look for a match.
+    func menuHasKeyEquivalent(
+        _ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>,
+        action: UnsafeMutablePointer<Selector?>
+    ) -> Bool { false }
+}
+
 /// Builds `NSApp.mainMenu` from scratch. With no storyboard or nib, and unlike
 /// a SwiftUI `App`, AppKit supplies no standard items, so every one (About,
 /// Services, Hide, Quit, Help) is added here.
@@ -51,9 +89,7 @@ enum MainMenuBuilder {
 
         let servicesItem = NSMenuItem(title: String(localized: "Services", comment: "App menu: Services submenu"),
                                        action: nil, keyEquivalent: "")
-        let servicesMenu = NSMenu()
-        servicesItem.submenu = servicesMenu
-        NSApp.servicesMenu = servicesMenu
+        servicesItem.submenu = ServicesMenu.shared.menu
         appMenu.addItem(servicesItem)
 
         appMenu.addItem(.separator())

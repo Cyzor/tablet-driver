@@ -871,6 +871,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
 
         guard menu === NSApp.mainMenu?.items.first?.submenu else { return }
+        ServicesMenu.shared.appMenuWillOpen()
 
         // Factory Reset visibility is managed explicitly (isAlternate is unusable:
         // macOS 27 force-unhides alternates after window transitions).
@@ -932,6 +933,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
 
         guard menu === NSApp.mainMenu?.items.first?.submenu else { return }
+        ServicesMenu.shared.appMenuDidClose()
         flagsTimer?.invalidate()
         flagsTimer = nil
         // Re-hide all Factory Reset items so that if the delegate is subsequently
