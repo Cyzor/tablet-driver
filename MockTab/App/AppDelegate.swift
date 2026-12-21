@@ -166,6 +166,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TabletManager.shared.appIsFrontmost = false
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        ConfigurationFilePanel.replyToQuit()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         // Install on Quit: the helper waits for this process to exit.
         UpdateController.shared.installIfStaged()

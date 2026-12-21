@@ -216,6 +216,10 @@ struct ProfilesView: View {
                         importResult = nil
                         importError = String(localized: "Drag in one file at a time.",
                                              comment: "Shown when several files are dragged onto the export/import tile")
+                    },
+                    onUnreadable: { message in
+                        importResult = nil
+                        importError = message
                     }
                 )
                 .frame(width: 80, height: 80)
@@ -282,6 +286,7 @@ struct ProfilesView: View {
         let onImportData: (Data) -> Void
         let onImportPicker: () -> Void
         let onRejectMany: () -> Void
+        let onUnreadable: (String) -> Void
 
         @State private var isDropTargeted = false
         @State private var isHovering = false
@@ -325,7 +330,8 @@ struct ProfilesView: View {
                     isHovering = hovering
                 }
                 .onDrop(of: [.json], delegate: SingleBackupDrop(
-                    isTargeted: $isDropTargeted, onRejectMany: onRejectMany, onData: onImportData))
+                    isTargeted: $isDropTargeted, onRejectMany: onRejectMany, onUnreadable: onUnreadable,
+                    onData: onImportData))
                 // A file promise, since Finder on macOS 13 makes nothing from
                 // a data-only SwiftUI drag.
                 .overlay(BackupFileDragSource(
@@ -1130,7 +1136,10 @@ private struct BackupFileDragSource: NSViewRepresentable {
             fileName
         }
 
-        func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) {
+        /// Off the main thread, since the folder can be on a slow drive.
+        func operationQueue(for provider: NSFilePromiseProvider) -> OperationQueue { ConfigurationFilePanel.writes }
+
+        nonisolated func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) {
             do {
                 try ((provider as? BackupPromiseProvider)?.data ?? Data()).write(to: url)
                 completionHandler(nil)
@@ -1161,6 +1170,7 @@ private struct BackupFileDragSource: NSViewRepresentable {
 private struct SingleBackupDrop: DropDelegate {
     @Binding var isTargeted: Bool
     let onRejectMany: () -> Void
+    let onUnreadable: (String) -> Void
     let onData: (Data) -> Void
 
     /// Counted from the drag pasteboard, since asking for item providers
@@ -1188,9 +1198,13 @@ private struct SingleBackupDrop: DropDelegate {
         isTargeted = false
         let providers = info.itemProviders(for: [.json])
         guard providers.count == 1, let provider = providers.first else { return false }
-        provider.loadDataRepresentation(forTypeIdentifier: UTType.json.identifier) { data, _ in
-            guard let data else { return }
-            DispatchQueue.main.async { onData(data) }
+        let turn = ConfigurationFilePanel.beginImport()
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.json.identifier) { data, error in
+            let problem = error?.localizedDescription
+            DispatchQueue.main.async {
+                guard ConfigurationFilePanel.isLatestImport(turn) else { return }
+                if let data { onData(data) } else { onUnreadable(problem ?? ConfigurationImport.message(.damaged)) }
+            }
         }
         return true
     }
