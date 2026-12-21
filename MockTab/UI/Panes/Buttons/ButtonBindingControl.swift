@@ -225,9 +225,23 @@ struct ButtonBindingControl: View, Equatable {
         }
     }
 
+    /// Off the main thread, since a file on an unreachable drive can hold the
+    /// answer up. One at a time, so waits don't pile up threads.
+    private static let openTargetQueue = DispatchQueue(label: "com.cyzor.mocktab.open-target", qos: .userInitiated)
+
     private func checkOpenTarget() {
-        let missing = binding.kind == .open && !binding.openTargetExists
-        if missing != openTargetMissing { openTargetMissing = missing }
+        let checked = binding
+        guard checked.kind == .open else {
+            if openTargetMissing { openTargetMissing = false }
+            return
+        }
+        Self.openTargetQueue.async {
+            let missing = !checked.openTargetExists
+            Task { @MainActor in
+                guard binding == checked, missing != openTargetMissing else { return }
+                openTargetMissing = missing
+            }
+        }
     }
 
     // MARK: - Menu

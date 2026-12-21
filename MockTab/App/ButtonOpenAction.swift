@@ -14,13 +14,29 @@ enum ButtonOpenAction {
     /// A switch that bounces would otherwise open one target many times.
     private static let repeatInterval: TimeInterval = 0.3
     private static var lastOpen: (url: URL, at: TimeInterval)?
+    /// Targets being looked up. Another press adds nothing until that ends.
+    private static var pending: Set<URL> = []
 
     static func open(_ url: URL) {
         let now = ProcessInfo.processInfo.systemUptime
         if let last = lastOpen, last.url == url, now - last.at < repeatInterval { return }
         lastOpen = (url, now)
 
-        if url.isFileURL, !FileManager.default.fileExists(atPath: url.path) {
+        // Off the main thread: a file on an unreachable drive can hold these
+        // lookups up.
+        guard pending.insert(url).inserted else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let missing = url.isFileURL && !FileManager.default.fileExists(atPath: url.path)
+            let inBackground = !missing && handlerRunsInBackground(url)
+            Task { @MainActor in
+                pending.remove(url)
+                launch(url, missing: missing, handlerRunsInBackground: inBackground)
+            }
+        }
+    }
+
+    private static func launch(_ url: URL, missing: Bool, handlerRunsInBackground: Bool) {
+        if missing {
             openLog.error("open target is missing: \(url.path, privacy: .private)")
             NSSound.beep()
             return
@@ -33,7 +49,7 @@ enum ButtonOpenAction {
             // A link for a menu bar app, like a Keyboard Maestro macro, would
             // otherwise take focus from the front window for a moment.
             let configuration = NSWorkspace.OpenConfiguration()
-            configuration.activates = !handlerRunsInBackground(url)
+            configuration.activates = !handlerRunsInBackground
             NSWorkspace.shared.open(url, configuration: configuration) { _, error in
                 guard error != nil else { return }
                 openLog.error("open failed for a \(url.scheme ?? "?", privacy: .public) link")
@@ -43,7 +59,7 @@ enum ButtonOpenAction {
     }
 
     /// Whether the app that opens `url` has no Dock icon or menu bar.
-    private static func handlerRunsInBackground(_ url: URL) -> Bool {
+    private nonisolated static func handlerRunsInBackground(_ url: URL) -> Bool {
         guard let app = NSWorkspace.shared.urlForApplication(toOpen: url),
             let info = Bundle(url: app)?.infoDictionary
         else { return false }
