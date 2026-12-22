@@ -210,10 +210,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(helpItem)
 
         let updatesItem = NSMenuItem(
-            title: String(localized: "Check for Updates…", comment: "App menu: open the update page in the browser"),
+            title: String(localized: "Check for Updates…", comment: "App menu: check for a newer version"),
             action: #selector(AppMenuController.checkForUpdates), keyEquivalent: "")
         updatesItem.target = AppMenuController.shared
-        updatesItem.toolTip = String(localized: "Opens the MockTab website in your browser.", comment: "Tooltip: Check for Updates menu item")
         menu.addItem(updatesItem)
 
         menu.addItem(.separator())

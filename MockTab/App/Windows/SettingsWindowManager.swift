@@ -770,8 +770,9 @@ final class SettingsWindowManager: ObservableObject {
             // otherwise land in the upper-left area of the primary display.
             // Restore this device's last-known size, if any, so the window
             // comes back at the size the user last had.
-            if let lastSize = lastKnownSizes[sizeKey(instanceKey)] {
-                wc.window?.setContentSize(lastSize)
+            // It's a frame size, so it includes the title bar and toolbar.
+            if let lastSize = lastKnownSizes[sizeKey(instanceKey)], let window = wc.window {
+                window.setFrame(NSRect(origin: window.frame.origin, size: lastSize), display: false)
             }
             // Adding the tabs sizes the window to the first tab's preferred
             // width, which can sit below the minimum the toolbar labels need.

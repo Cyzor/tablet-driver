@@ -182,10 +182,8 @@ final class SettingsWindowController: NSWindowController {
         window.tabbingMode = .automatic
         window.tabbingIdentifier = "MockTabSettings"
 
-        // Set a conservative minimum width before autosave frame restoration so a
-        // previously-saved narrow frame cannot be applied. Tab count is computable
-        // from the registry at this point. The deferred measurement in viewDidAppear will refine this once the
-        // toolbar is fully laid out.
+        // Set the minimum width before autosave frame restoration so a
+        // previously saved narrow frame can't be applied.
         // staticSpec resolves non-Wacom devices too (the Wacom registry alone
         // returns nil for them). An aux-only device — the Quick Keys puck:
         // express keys and dial, no pen digitizer — gets a trimmed window of
@@ -198,8 +196,7 @@ final class SettingsWindowController: NSWindowController {
         let isAuxOnly = staticSpec?.isAuxOnly == true
         let hasTouchTab = staticSpec?.hasFingerTouch == true
         let tabCount = isAuxOnly ? 3 : (hasTouchTab ? 9 : 8)
-        window.minSize = NSSize(
-            width: ResizableTabViewController.minimumWidth(forTabCount: tabCount), height: 500)
+        tabVC.toolbarFloorWidth = ResizableTabViewController.minimumWidth(forTabCount: tabCount)
 
         // Don't auto-save frame for device-specific windows — SettingsWindowManager
         // handles manual persistence to support per-device window positions.

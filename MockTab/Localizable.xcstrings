@@ -5961,7 +5961,7 @@
       }
     },
     "Check for Updates" : {
-      "comment" : "Link label in about view: open the update page in the browser",
+      "comment" : "Link label in about view: check for a newer version",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5996,7 +5996,7 @@
       }
     },
     "Check for Updates…" : {
-      "comment" : "App menu: open the update page in the browser",
+      "comment" : "App menu: check for a newer version",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22032,41 +22032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アップデートページを開く"
-          }
-        }
-      }
-    },
-    "Opens the MockTab website in your browser." : {
-      "comment" : "Tooltip: Check for Updates menu item",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet die MockTab-Website in deinem Browser."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre el sitio web de MockTab en tu navegador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre le site web de MockTab dans votre navigateur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apre il sito web di MockTab nel browser."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ブラウザでMockTabのWebサイトを開きます。"
           }
         }
       }

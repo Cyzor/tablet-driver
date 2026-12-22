@@ -123,7 +123,7 @@ struct AboutView: View {
                 Button {
                     AppMenuController.shared.checkForUpdates()
                 } label: {
-                    Label(String(localized: "Check for Updates", comment: "Link label in about view: open the update page in the browser"), systemImage: "arrow.down.circle")
+                    Label(String(localized: "Check for Updates", comment: "Link label in about view: check for a newer version"), systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.link)
                 .disabled(!UpdateController.shared.canCheck)

@@ -419,7 +419,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard let item = menu.items.first(where: { $0.action == #selector(checkForUpdates) }) else { return }
         let title = NSEvent.modifierFlags.contains(.option) && UpdateController.shared.hasHelper
             ? String(localized: "Check for Pre-release…", comment: "App menu while Option is held: check for a newer test build")
-            : String(localized: "Check for Updates…", comment: "App menu: open the update page in the browser")
+            : String(localized: "Check for Updates…", comment: "App menu: check for a newer version")
         if item.title != title { item.title = title }
     }
 
@@ -858,7 +858,8 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
 
             // Update checkmarks in the Text Size submenu to reflect current selection.
-            let activeIndex = UserDefaults.standard.integer(forKey: AppearancePrefs.storageKey)
+            let activeIndex = UserDefaults.standard.object(forKey: AppearancePrefs.storageKey) as? Int
+                ?? AppearancePrefs.defaultIndex
             if let textSizeItem = menu.items.first(where: { $0.title == textSizeMenuTitle }),
                let textSizeSub = textSizeItem.submenu
             {
