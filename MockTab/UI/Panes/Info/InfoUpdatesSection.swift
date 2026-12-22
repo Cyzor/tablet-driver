@@ -306,6 +306,10 @@ struct InfoUpdatesSection: View {
             return UpdateStatus(title: String(localized: "MockTab \(display) needs macOS \(minimum) or later", comment: "Updates section title when the newer version can't run on this Mac's macOS"),
                                 subtitle: String(localized: "MockTab \(version) is the newest for this Mac.", comment: "Updates section subtitle when the newer version needs a newer macOS"),
                                 action: check)
+        case .needsAppleSilicon(let display):
+            return UpdateStatus(title: String(localized: "MockTab \(display) needs a Mac with Apple silicon", comment: "Updates section title when the newer version doesn't run on Intel Macs"),
+                                subtitle: String(localized: "MockTab \(version) is the newest for this Mac.", comment: "Updates section subtitle when the newer version needs a newer macOS"),
+                                action: check)
         case .installFailed(let offer):
             return UpdateStatus(symbol: "exclamationmark.circle.fill", tint: .orange,
                                 title: String(localized: "Couldn't install MockTab \(offer.display)", comment: "Updates section title when the installer couldn't start or the install failed"),

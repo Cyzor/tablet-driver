@@ -24,6 +24,7 @@ def version: type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+$");
 def date: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$");
 def system: type == "string" and test("^[0-9]+\\.[0-9]+$");
 def hash: type == "string" and test("^[0-9a-f]{64}$");
+def architectures: type == "array" and any(.[]; . == "arm64") and all(.[]; . == "arm64" or . == "x86_64");
 def count: type == "number" and . >= 0 and floor == .;
 def download: type == "string"
     and (startswith("https://github.com/Cyzor/tablet-driver/releases/download/")
@@ -45,6 +46,8 @@ def problems($name; $versioned; $hashed):
          else empty end),
         (if has("minimumSystemVersion") and (.minimumSystemVersion | system | not)
          then "\($name).minimumSystemVersion isn'"'"'t MAJOR.MINOR" else empty end),
+        (if has("architectures") and (.architectures | architectures | not)
+         then "\($name).architectures isn'"'"'t a list of arm64, with or without x86_64" else empty end),
         (if has("minimumUpdater") and (.minimumUpdater | count | not)
          then "\($name).minimumUpdater isn'"'"'t a whole number" else empty end)
     end;

@@ -48,6 +48,8 @@ final class UpdateController: ObservableObject {
         case installFailed(Offer)
         /// A newer MockTab exists, but not for this Mac's macOS.
         case needsSystem(display: String, minimum: String)
+        /// A newer MockTab exists, but not for Intel Macs.
+        case needsAppleSilicon(display: String)
         case updated(display: String, notes: [String])
     }
 
@@ -270,8 +272,12 @@ final class UpdateController: ObservableObject {
             case "unsupported":
                 self.noteChecked()
                 if manual {
-                    self.phase = .needsSystem(display: Self.display(from: line),
-                                              minimum: line["minimumSystemVersion"] as? String ?? "")
+                    let display = Self.display(from: line)
+                    if let minimum = line["minimumSystemVersion"] as? String {
+                        self.phase = .needsSystem(display: display, minimum: minimum)
+                    } else {
+                        self.phase = .needsAppleSilicon(display: display)
+                    }
                 }
             case "upToDate":
                 self.noteChecked()

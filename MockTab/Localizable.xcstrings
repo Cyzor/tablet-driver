@@ -18806,6 +18806,41 @@
         }
       }
     },
+    "MockTab %@ needs a Mac with Apple silicon" : {
+      "comment" : "Updates section title when the newer version doesn't run on Intel Macs",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab %@ erfordert einen Mac mit Apple-Chip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab %@ requiere un Mac con chip de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab %@ nécessite un Mac avec puce Apple"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab %@ richiede un Mac con processore Apple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MockTab %@ には Appleシリコン搭載の Mac が必要です"
+          }
+        }
+      }
+    },
     "MockTab %@ needs macOS %@ or later" : {
       "comment" : "Updates section title when the newer version can't run on this Mac's macOS",
       "localizations" : {

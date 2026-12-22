@@ -25,7 +25,8 @@ import Security
 
 /// Bumped when the helper's behavior changes in a way the feed may need to
 /// know about; the feed's `minimumUpdater` refuses helpers older than this.
-/// Version 2 falls back to a bridge when the Mac can't run the newest release.
+/// Version 2 reads `architectures`, and falls back to a bridge when the Mac
+/// can't run the newest release.
 let updaterVersion = 2
 
 // MARK: - Output
@@ -121,6 +122,34 @@ func systemMeets(_ minimum: String) -> Bool {
     parseSystemVersion(minimum).map(ProcessInfo.processInfo.isOperatingSystemAtLeast) ?? false
 }
 
+/// This Mac's processor, even when the helper itself runs translated.
+let macArchitecture: String = {
+    #if arch(arm64)
+    return "arm64"
+    #else
+    var translated: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    let known = sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0
+    return known && translated == 1 ? "arm64" : "x86_64"
+    #endif
+}()
+
+enum Fit: Equatable { case fits, needsProcessor, needsSystem(String), unreadable }
+
+/// Whether this Mac can run what a feed entry offers. The processor comes
+/// first, since no macOS update changes it.
+func fit(_ entry: [String: Any]) -> Fit {
+    if let value = entry["architectures"] {
+        guard let architectures = value as? [String] else { return .unreadable }
+        if !architectures.contains(macArchitecture) { return .needsProcessor }
+    }
+    if let value = entry["minimumSystemVersion"] {
+        guard let minimum = value as? String, parseSystemVersion(minimum) != nil else { return .unreadable }
+        if !systemMeets(minimum) { return .needsSystem(minimum) }
+    }
+    return .fits
+}
+
 /// Why the app can't run on this Mac, or nil when it can.
 func systemMismatch(app: String) -> String? {
     guard let bundle = Bundle(path: app),
@@ -129,11 +158,7 @@ func systemMismatch(app: String) -> String? {
     if let minimum = info["LSMinimumSystemVersion"] as? String, !systemMeets(minimum) {
         return "it needs macOS \(minimum) or later"
     }
-    #if arch(arm64)
-    let native = NSBundleExecutableArchitectureARM64
-    #else
-    let native = NSBundleExecutableArchitectureX86_64
-    #endif
+    let native = macArchitecture == "arm64" ? NSBundleExecutableArchitectureARM64 : NSBundleExecutableArchitectureX86_64
     guard bundle.executableArchitectures?.contains(NSNumber(value: native)) == true else {
         return "it isn't built for this Mac's processor"
     }
@@ -270,13 +295,13 @@ func check() {
 
     var releaseOffer: [String: Any] = ["channel": "release", "version": relVersion, "url": relURL,
                                        "notes": rel["notes"] ?? [], "sha256": rel["sha256"] ?? NSNull()]
-    if let minimum = rel["minimumSystemVersion"] { releaseOffer["minimumSystemVersion"] = minimum }
+    for key in ["minimumSystemVersion", "architectures"] { releaseOffer[key] = rel[key] }
 
     var offer: [String: Any]
     if snapAhead && (wantSnapshot ? snapPastRelease : !relAhead) {
         offer = ["channel": "snapshot", "version": relVersion, "date": snapDateS, "url": snapURL,
                  "notes": snap["notes"] ?? [], "sha256": snap["sha256"] ?? NSNull()]
-        if let minimum = snap["minimumSystemVersion"] { offer["minimumSystemVersion"] = minimum }
+        for key in ["minimumSystemVersion", "architectures"] { offer[key] = snap[key] }
     } else if relAhead {
         offer = releaseOffer
     } else {
@@ -300,22 +325,22 @@ func check() {
         }
     }
 
-    if let minimum = offer["minimumSystemVersion"] {
-        guard let minimum = minimum as? String, parseSystemVersion(minimum) != nil else { fail(.feed, "feed malformed") }
-        if !systemMeets(minimum) {
-            // The newest one this Mac can run: the release, when a snapshot
-            // is what doesn't fit, then a bridge.
-            let releaseFits = releaseOffer["minimumSystemVersion"].map { systemMeets($0 as? String ?? "") } ?? true
-            if offer["channel"] as? String == "snapshot", relAhead, releaseFits {
-                releaseOffer["installable"] = offer["installable"]
-                offer = releaseOffer
-            } else if let bridge = bestBridge(json["bridges"], running: running, schema: schema, local: local) {
-                offer = bridge
-            } else {
-                emit(["state": "unsupported", "channel": offer["channel"]!, "version": offer["version"]!,
-                      "minimumSystemVersion": minimum])
-                return
-            }
+    let offerFit = fit(offer)
+    if offerFit == .unreadable { fail(.feed, "feed malformed") }
+    if offerFit != .fits {
+        // The newest one this Mac can run: the release, when a snapshot is
+        // what doesn't fit, then a bridge.
+        if offer["channel"] as? String == "snapshot", relAhead, fit(releaseOffer) == .fits {
+            releaseOffer["installable"] = offer["installable"]
+            offer = releaseOffer
+        } else if let bridge = bestBridge(json["bridges"], running: running, schema: schema, local: local) {
+            offer = bridge
+        } else {
+            var result: [String: Any] = ["state": "unsupported", "channel": offer["channel"]!, "version": offer["version"]!]
+            // Without a minimum, the processor is what doesn't fit.
+            if case .needsSystem(let minimum) = offerFit { result["minimumSystemVersion"] = minimum }
+            emit(result)
+            return
         }
     }
     offer["state"] = "available"
@@ -334,11 +359,9 @@ func bestBridge(_ value: Any?, running: Label, schema: Int, local: Bool) -> [Str
               let url = entry["url"] as? String, trusted(url, allowLocal: local) != nil,
               (entry["minimumUpdater"] as? Int ?? 0) <= updaterVersion,
               schema < 1 || entry["sha256"] is String,
-              compareVersions(version, running.version) > 0, running.stamp.map({ date >= $0 }) ?? true
+              compareVersions(version, running.version) > 0, running.stamp.map({ date >= $0 }) ?? true,
+              fit(entry) == .fits
         else { continue }
-        if let minimum = entry["minimumSystemVersion"] {
-            guard let minimum = minimum as? String, systemMeets(minimum) else { continue }
-        }
         if let best, compareVersions(version, best.version) <= 0 { continue }
         best = (version, ["channel": "release", "version": version, "url": url, "notes": entry["notes"] ?? [],
                           "sha256": entry["sha256"] ?? NSNull(), "installable": true, "bridge": true])

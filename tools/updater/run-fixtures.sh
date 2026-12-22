@@ -52,7 +52,7 @@ if s == "available":
     out = [s, r["channel"], r["version"], "installable" if r.get("installable") else "download-only"]
     if r.get("bridge"): out.append("bridge")
 elif s == "upToDate": out = [s] + (["snapshot-waits"] if "snapshot" in r else [])
-elif s == "unsupported": out = [s, r["minimumSystemVersion"]]
+elif s == "unsupported": out = [s, r.get("minimumSystemVersion", "processor")]
 elif s == "failed": out = [s, r["kind"], r["reason"]]
 else: out = [s]
 print(" ".join(out))'
@@ -61,8 +61,10 @@ print(" ".join(out))'
 # MARK: - Feeds
 
 python3 -I - $T <<'PY'
-import json, sys
+import json, platform, sys
 T = sys.argv[1]
+MINE = platform.machine()
+OTHER = "x86_64" if MINE == "arm64" else "arm64"
 P = "https://github.com/Cyzor/tablet-driver/releases/download/"
 H = "a" * 64
 def feed(name, omit=None, **over):
@@ -103,6 +105,16 @@ feed("floorsnap", release=dict(NEW, minimumSystemVersion="13.0"), bridges=FITS,
      snapshot={"date": "2027-03-10T12:00Z", "minimumSystemVersion": "99.0"})
 feed("snaponly", snapshot={"minimumSystemVersion": "99.0"})
 feed("floorboth", release=NEW, bridges=FITS, snapshot={"date": "2027-03-10T12:00Z", "minimumSystemVersion": "99.0"})
+# A newest release for the other processor.
+ELSEWHERE = {"version": "0.9.0", "date": "2027-03-01T12:00Z", "architectures": [OTHER]}
+BOTH = [bridge("0.8.0", "2027-02-01T12:00Z", architectures=["arm64", "x86_64"]),
+        bridge("0.8.5", "2027-02-15T12:00Z", architectures=[OTHER]),
+        bridge("0.8.6", "2027-02-16T12:00Z", architectures="any")]
+feed("cpu", minimumUpdater=2, release=ELSEWHERE, bridges=BOTH)
+feed("cpunofit", release=dict(ELSEWHERE, minimumSystemVersion="99.0"), bridges=BOTH[1:])
+feed("cpumine", release=dict(ELSEWHERE, architectures=[MINE]), bridges=BOTH)
+feed("cpusnap", snapshot={"architectures": [OTHER]})
+feed("cpubad", release=dict(ELSEWHERE, architectures="arm64"))
 for name, url in [("site", "https://mocktab.org/download/MockTab-0.6.1.dmg"),
                   ("site-near", "https://mocktab.org/downloads/MockTab-0.6.1.dmg"),
                   ("site-climb", "https://mocktab.org/download/../latest.json"),
@@ -156,6 +168,15 @@ check floorsnap 0.9.0 "unsupported 99.0" --snapshot
 check snaponly 0.6.0 "available release 0.6.1 installable" --snapshot
 check floorboth 0.6.3 "available release 0.8.0 installable bridge" --snapshot
 check floorboth 0.8.0 "unsupported 99.0" --snapshot
+
+# The same for the processor.
+check cpu 0.6.3 "available release 0.8.0 installable bridge"
+check cpu 0.8.0 "unsupported processor"
+check cpunofit 0.6.3 "unsupported processor"
+check cpumine 0.6.3 "available release 0.9.0 installable"
+check cpusnap 0.6.0 "available release 0.6.1 installable" --snapshot
+check cpusnap 0.6.1 "unsupported processor" --snapshot
+check cpubad 0.6.3 "failed feed feed malformed"
 
 # Sources.
 check site 0.6.0 "available release 0.6.1 installable"
