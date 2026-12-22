@@ -284,40 +284,35 @@ struct ButtonsView: View {
 
     // MARK: - Reset to Defaults
 
-    /// Restores every field `AppOverrideBar.buttonKeys` tracks to its shipped
-    /// default. Buttons 3–5, the wheel, and bezel buttons are deliberately
-    /// left alone — they aren't in `buttonKeys`, so they aren't part of the
-    /// per-app-override system either, and touching them here would reset
-    /// state this pane's own override scoping doesn't otherwise cover.
-    private typealias ButtonToolState = (
-        tip: ButtonBinding, eraser: ButtonBinding, pen1: ButtonBinding, pen2: ButtonBinding
-    )
+    /// Restores every setting in `AppOverrideBar.buttonKeys` to its shipped
+    /// default. Pen and bezel buttons are cleared rather than set, so each
+    /// tool and model falls back to its own.
     private typealias ButtonSettingsState = (
-        expressKeys: [ButtonBinding], touchRingButton: ButtonBinding, touchRingButton2: ButtonBinding,
+        expressKeys: [ButtonBinding], bezelButtons: String, touchRingButton: ButtonBinding, touchRingButton2: ButtonBinding,
         touchRingSlots: [ControlSlot], touchRingActiveSlot: Int, touchRingActiveSlot2: Int,
         rotaries: RotarySet, reverseRingDirection: Bool
     )
 
     private func resetToDefaults() {
-        let toolOld: ButtonToolState = (tool.tipBinding, tool.eraserBinding, tool.penButton1Binding, tool.penButton2Binding)
+        // The Global chip selects Global just before this; the companion
+        // would otherwise follow only after the pane redraws.
+        followChipSelection()
         let settingsOld: ButtonSettingsState = (
-            settings.expressKeyBindings, settings.touchRingButtonBinding, settings.touchRingButtonBinding2,
+            settings.expressKeyBindings, settings.bezelButtonRaw, settings.touchRingButtonBinding, settings.touchRingButtonBinding2,
             settings.touchRingSlots, settings.touchRingActiveSlotIndex, settings.touchRingActiveSlotIndex2,
             settings.rotaries, settings.reverseRingDirection
         )
-        let isMouse = activeToolSpec?.toolType == .mouse
-        let toolDefaults: ButtonToolState = (.leftClick, .eraser, .rightClick, isMouse ? .rightClick : .middleClick)
         let vendorID = tabletManager.context(forKey: instanceKey)?.vendorID ?? 0x056A
         let settingsDefaults: ButtonSettingsState = (
             TabletSettings.defaultExpressKeyBindings(
                 vendorID: vendorID, splitPad: hasSplitPadLayout,
                 modeKeys: spec.map { TabletControlMap.modeKeyDefaults(productID: $0.productID, spec: $0) } ?? [:]),
-            ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
+            "", ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
             ControlSlot.defaults, 0, 0, settings.rotaries.resetToDefaults(slots: settings.defaultRingSlots), false
         )
 
         settings.undoManager?.beginUndoGrouping()
-        applyButtonToolReset(toolDefaults, undoTo: toolOld, on: settings.activeTool)
+        applyButtonToolReset(.init(), undoTo: settings.activeTool.storedBindings, on: settings.activeTool)
         applyButtonSettingsReset(settingsDefaults, undoTo: settingsOld)
 
         // A connected companion puck/dongle (Quick Keys) keeps its own,
@@ -328,7 +323,8 @@ struct ButtonsView: View {
         // folded into this same pane.
         if let companionSettings = companionContext?.settings {
             let companionSettingsOld: ButtonSettingsState = (
-                companionSettings.expressKeyBindings, companionSettings.touchRingButtonBinding,
+                companionSettings.expressKeyBindings, companionSettings.bezelButtonRaw,
+                companionSettings.touchRingButtonBinding,
                 companionSettings.touchRingButtonBinding2,
                 companionSettings.touchRingSlots, companionSettings.touchRingActiveSlotIndex,
                 companionSettings.touchRingActiveSlotIndex2,
@@ -337,7 +333,7 @@ struct ButtonsView: View {
             let companionVendorID = companionContext?.vendorID ?? vendorID
             let companionSettingsDefaults: ButtonSettingsState = (
                 TabletSettings.defaultExpressKeyBindings(vendorID: companionVendorID),
-                ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
+                "", ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
                 ControlSlot.defaults, 0, 0, companionSettings.rotaries.resetToDefaults(), false
             )
             applyButtonSettingsReset(
@@ -348,11 +344,8 @@ struct ButtonsView: View {
     }
 
     /// Self-recursive so "Reset to Defaults" also redoes the tool-owned half.
-    private func applyButtonToolReset(_ new: ButtonToolState, undoTo old: ButtonToolState, on t: ToolSettings) {
-        t.tipBinding = new.tip
-        t.eraserBinding = new.eraser
-        t.penButton1Binding = new.pen1
-        t.penButton2Binding = new.pen2
+    private func applyButtonToolReset(_ new: ToolSettings.StoredBindings, undoTo old: ToolSettings.StoredBindings, on t: ToolSettings) {
+        t.storedBindings = new
         settings.objectWillChange.send()
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applyButtonToolReset(old, undoTo: new, on: t)
@@ -368,6 +361,7 @@ struct ButtonsView: View {
     ) {
         let target = target ?? settings
         target.expressKeyBindings = new.expressKeys
+        target.bezelButtonRaw = new.bezelButtons
         target.touchRingButtonBinding = new.touchRingButton
         target.touchRingButtonBinding2 = new.touchRingButton2
         target.touchRingSlots = new.touchRingSlots

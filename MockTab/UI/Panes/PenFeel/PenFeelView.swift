@@ -321,7 +321,8 @@ struct PenFeelView: View {
             settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
             settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact
         )
-        let toolDefaults: ToolResetState = (.linear, 0, 0, 0, 1.0, false, false)
+        let threshold = ToolSettings.deviceDefaultPressureThreshold(prefix: settings.devicePrefix)
+        let toolDefaults: ToolResetState = (.linear, 0, 0, threshold, 1.0, false, false)
         let settingsDefaults: SettingsResetState = (
             SettingKey.doubleClickTravel.defaultDouble, false, false, 0.0, TouchdownGuard.defaultRadius, []
         )

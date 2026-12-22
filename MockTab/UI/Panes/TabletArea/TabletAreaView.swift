@@ -359,24 +359,24 @@ struct TabletAreaView: View {
 
                 Section("Orientation") {
                     OrientationPickerView(
-                        settings: settings, figure: tabletFigure,
-                        ringLampsTurn: boundProductID.flatMap(WacomDeviceRegistry.spec(for:))
-                            .map(TabletControlMap.ringLampsTurn) ?? false)
+                        settings: settings, figure: tabletFigure, ringLampsTurn: ringLampsTurn)
                 }
         }
     }
 
     // MARK: - Reset to Defaults
 
-    /// Restores every field `AppOverrideBar.areaKeys` tracks to its shipped
-    /// default: full-surface active area, proportional mapping on, no
-    /// parallax offset, landscape orientation, primary display, all displays
-    /// toggle-eligible. Calibration and touch-area fields aren't in
-    /// `areaKeys` and already have their own dedicated reset controls above.
+    /// Its ring has a lamp at each corner; see `TabletControlMap.ringLampsTurn`.
+    private var ringLampsTurn: Bool {
+        boundProductID.flatMap(WacomDeviceRegistry.spec(for:)).map(TabletControlMap.ringLampsTurn) ?? false
+    }
+
+    /// Restores this pane's settings to their shipped defaults: full-surface
+    /// active area, proportional mapping on, no parallax offset, landscape
+    /// orientation. Calibration has its own reset control above.
     private typealias AreaState = (
         x: Double, y: Double, w: Double, h: Double, proportional: Bool,
-        parallaxX: Double, parallaxY: Double, orientation: TabletOrientation,
-        displayIndex: Int, toggleIDs: String
+        parallaxX: Double, parallaxY: Double
     )
 
     private func resetToDefaults() {
@@ -384,12 +384,16 @@ struct TabletAreaView: View {
             settings.activeAreaX, settings.activeAreaY,
             settings.activeAreaWidth, settings.activeAreaHeight,
             settings.proportionalMapping,
-            settings.parallaxOffsetX, settings.parallaxOffsetY,
-            settings.tabletOrientation,
-            settings.targetDisplayIndex, settings.toggleDisplayIDs
+            settings.parallaxOffsetX, settings.parallaxOffsetY
         )
-        let defaults: AreaState = (0, 0, 1, 1, true, 0, 0, .landscape, 0, "")
+        let defaults: AreaState = (0, 0, 1, 1, true, 0, 0)
+        settings.undoManager?.beginUndoGrouping()
+        // Turned as the picker turns it, so the assignments move back too.
+        settings.turn(to: .landscape, undoName: String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) { [tabletFigure, ringLampsTurn] old, new in
+            tabletFigure.turnCarry(from: old, to: new, ringLampsTurn: ringLampsTurn)
+        }
         applyAreaState(defaults, undoTo: old)
+        settings.undoManager?.endUndoGrouping()
     }
 
     /// Self-recursive so "Reset to Defaults" also redoes: each invocation
@@ -401,9 +405,7 @@ struct TabletAreaView: View {
         (settings.activeAreaX, settings.activeAreaY,
          settings.activeAreaWidth, settings.activeAreaHeight,
          settings.proportionalMapping,
-         settings.parallaxOffsetX, settings.parallaxOffsetY,
-         settings.tabletOrientation,
-         settings.targetDisplayIndex, settings.toggleDisplayIDs) = new
+         settings.parallaxOffsetX, settings.parallaxOffsetY) = new
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applyAreaState(old, undoTo: new)
         }

@@ -45,10 +45,16 @@ struct AppOverrideBar: View {
 
     // MARK: - Domain key sets
 
+    // The settings each pane shows that an app can override. The chip's dot
+    // and the app's Reset Pane to Defaults go by these; settings-catalog-tests
+    // checks that every such setting is in exactly one.
+
     static let areaKeys: Set<String> = [
         "activeAreaX", "activeAreaY", "activeAreaWidth", "activeAreaHeight",
-        "proportionalMapping", "parallaxOffsetX", "parallaxOffsetY",
-        "tabletOrientation",
+        "proportionalMapping",
+    ]
+
+    static let displayKeys: Set<String> = [
         "targetDisplayIndex", "targetDisplayUUID", "toggleDisplayIDs",
         "displayRegionX", "displayRegionY", "displayRegionWidth", "displayRegionHeight",
     ]
@@ -62,9 +68,10 @@ struct AppOverrideBar: View {
     ]
 
     static let buttonKeys: Set<String> = [
-        "penButton1Binding", "penButton2Binding",
-        "tipBinding", "eraserBinding",
-        "expressKeyBindings",
+        "penButton1Binding", "penButton2Binding", "penButton3Binding",
+        "penButton4Binding", "penButton5Binding",
+        "tipBinding", "eraserBinding", "wheelBinding",
+        "expressKeyBindings", "bezelButtonBindings",
         "touchRingButtonBinding", "touchRingButtonBinding2",
         "touchRingSlotsJSON", "touchRingActiveSlotIndex", "touchRingActiveSlotIndex2", "reverseRingDirection",
         "rotariesJSON",
@@ -73,7 +80,7 @@ struct AppOverrideBar: View {
     static let touchKeys: Set<String> = [
         "touchEnabled", "tapToClick", "twoFingerRightClick", "threeFingerDrag", "touchSensitivity",
         "twoFingerScroll", "naturalScrolling", "twoFingerScrollMomentum",
-        "pinchZoomEnabled",
+        "pinchZoomEnabled", "rotateEnabled",
         "touchAreaX", "touchAreaY", "touchAreaWidth", "touchAreaHeight",
     ]
 
@@ -83,10 +90,8 @@ struct AppOverrideBar: View {
     let domainKeys: Set<String>
     let productID: Int?
     /// Restores this pane's fields to shipped defaults on the Global layer.
-    /// Shown in the Global chip's context menu only while Global is selected;
-    /// applying it to a chip that isn't the active layer would silently write
-    /// to whichever layer *is* active instead, since panes read/write through
-    /// `settings`/`tool`'s current override, not through the clicked chip.
+    /// While MockTab is frontmost it writes to the selected chip's layer, so
+    /// the Global chip's menu selects Global before calling it.
     var onResetToDefaults: (() -> Void)? = nil
     /// Runs after an app chip's pane reset, for settings this pane shows that
     /// belong to another device.
@@ -614,6 +619,7 @@ struct AppOverrideBar: View {
                 }
             } else if let onResetToDefaults {
                 Button {
+                    settings.selectAppOverride(bundleID: nil)
                     onResetToDefaults()
                 } label: {
                     Label("Reset Pane to Defaults", systemImage: "arrow.counterclockwise")

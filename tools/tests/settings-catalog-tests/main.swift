@@ -173,6 +173,20 @@ for key in SettingKey.all where !key.retired {
     expect(used, "\(key.name) is in the catalog but no source names it")
 }
 
+// Every setting an app can override is in exactly one pane's list, so a chip's
+// dot and Reset Pane to Defaults cover all of them.
+if let bar = try? String(contentsOfFile: "\(root)/MockTab/UI/Shared/AppOverrideBar.swift", encoding: .utf8) {
+    let lists = matches(listPattern, in: bar)
+    let listed = lists.flatMap { matches(#""([^"]+)""#, in: $0) }
+    let overridable = SettingKey.all.filter { !$0.retired && ($0.group == .tablet || $0.group == .pen) }.map(\.name)
+    expect(lists.count == 5, "found \(lists.count) pane key lists; the pattern may have stopped matching")
+    expect(Set(listed).count == listed.count, "a setting is in more than one pane key list")
+    for name in Set(overridable).subtracting(listed).sorted() { expect(false, "\(name) is in no pane key list") }
+    for name in Set(listed).subtracting(overridable).sorted() { expect(false, "\(name) can't be overridden but is in a pane key list") }
+} else {
+    expect(false, "can't read AppOverrideBar.swift")
+}
+
 // Every SettingKey the catalog file declares is in `all`.
 if let catalogText = try? String(contentsOfFile: catalogFile, encoding: .utf8) {
     let declared = Set(matches(#"SettingKey\(\s*"([^"]+)""#, in: catalogText))

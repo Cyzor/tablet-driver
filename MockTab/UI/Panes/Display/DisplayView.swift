@@ -50,7 +50,7 @@ struct DisplayView: View {
         let _ = BodyCounter.note("Display")
         SettingsPane(
             settings: settings, tabletManager: tabletManager, registry: registry,
-            instanceKey: instanceKey, overrideKeys: AppOverrideBar.areaKeys,
+            instanceKey: instanceKey, overrideKeys: AppOverrideBar.displayKeys,
             onResetToDefaults: resetToDefaults
         ) {
             canvasSection
@@ -77,12 +77,8 @@ struct DisplayView: View {
 
     // MARK: - Reset to Defaults
 
-    /// Restores the `AppOverrideBar.areaKeys` fields this pane owns —
-    /// `targetDisplayIndex`, `toggleDisplayIDSet`, and the four
-    /// `displayRegion*` fields — to their shipped defaults (primary display,
-    /// no toggle set, full-display region). The other `areaKeys` fields
-    /// (active area, parallax, orientation) belong to `TabletAreaView` and
-    /// aren't touched here.
+    /// Restores the settings in `AppOverrideBar.displayKeys` to their shipped
+    /// defaults: primary display, no toggle set, full-display region.
     private func resetToDefaults() {
         applyDisplayReset(index: 0, ids: [], undoIndex: settings.targetDisplayIndex, undoIDs: settings.toggleDisplayIDSet)
         let snap = TabletSettings.AreaSnapshot(

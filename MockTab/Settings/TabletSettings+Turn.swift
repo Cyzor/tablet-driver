@@ -13,14 +13,15 @@ extension TabletSettings {
     /// Turns the tablet to `orientation`, moving its saved assignments with
     /// it. `carry` says what a turn between two orientations moves. One undo
     /// step reverts the orientation and the assignments together.
-    func turn(to orientation: TabletOrientation, carry: (TabletOrientation, TabletOrientation) -> TurnCarry) {
+    func turn(to orientation: TabletOrientation, undoName: String = String(localized: "Orientation"),
+              carry: (TabletOrientation, TabletOrientation) -> TurnCarry) {
         guard orientation != tabletOrientation else { return }
         let before = turnSnapshot()
         let turned = carry(tabletOrientation, orientation)
         tabletOrientation = orientation
         writeTurned(turned)
         reloadAll()
-        recordTurn(String(localized: "Orientation"), from: before, to: turnSnapshot())
+        recordTurn(undoName, from: before, to: turnSnapshot())
     }
 
     /// Moves the assignments as `carry` would without turning the tablet:

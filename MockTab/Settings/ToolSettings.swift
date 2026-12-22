@@ -151,6 +151,24 @@ final class ToolSettings: ObservableObject {
         }
     }
 
+    /// The actions as stored. An empty one reads as the tool's built-in
+    /// action, so clearing them suits a pen and a mouse sharing one layer.
+    struct StoredBindings {
+        var tip = "", eraser = "", pen1 = "", pen2 = "", pen3 = "", pen4 = "", pen5 = "", wheel = ""
+    }
+
+    var storedBindings: StoredBindings {
+        get {
+            StoredBindings(tip: tipRaw, eraser: eraserRaw, pen1: pen1Raw, pen2: pen2Raw,
+                           pen3: pen3Raw, pen4: pen4Raw, pen5: pen5Raw, wheel: wheelRaw)
+        }
+        set {
+            (tipRaw, eraserRaw, wheelRaw) = (newValue.tip, newValue.eraser, newValue.wheel)
+            (pen1Raw, pen2Raw, pen3Raw) = (newValue.pen1, newValue.pen2, newValue.pen3)
+            (pen4Raw, pen5Raw) = (newValue.pen4, newValue.pen5)
+        }
+    }
+
     private var _tipBinding: ButtonBinding = .leftClick
     private var _eraserBinding: ButtonBinding = .eraser
 

@@ -143,6 +143,23 @@ MainActor.assumeIsolated {
     for t in [a, b, c, generic] { arrange(t, profile: p, app: app) }
     let after = ud.dictionaryRepresentation().filter { $0.key.hasPrefix(device) }.count
     expectEqual(after, before, "reloading writes nothing")
+
+    // Reset clears the stored button actions, so a mouse and a pen sharing
+    // the tablet's layer each fall back to their own, and Undo puts back
+    // exactly what was stored.
+    ud.removePersistentDomain(forName: domain)
+    let mouse = ToolSettings(prefix: device, isMouse: true, toolID: "mouse")
+    arrange(mouse)
+    mouse.penButton1Binding = .middleClick
+    let actions = mouse.storedBindings
+    mouse.storedBindings = .init()
+    expect(mouse.penButton1Binding == .leftClick && mouse.penButton3Binding == .middleClick, "a cleared mouse has its own actions")
+    let penAfterMouse = serialPen("0xD")
+    arrange(penAfterMouse)
+    expect(penAfterMouse.penButton1Binding == .rightClick && penAfterMouse.penButton2Binding == .middleClick
+        && penAfterMouse.penButton3Binding == .none, "a mouse's reset leaves the pen its own actions")
+    mouse.storedBindings = actions
+    expect(mouse.penButton1Binding == .middleClick, "undoing a reset restores the stored action")
 }
 
 ud.removePersistentDomain(forName: domain)
