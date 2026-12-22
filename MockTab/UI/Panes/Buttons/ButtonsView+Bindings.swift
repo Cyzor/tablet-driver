@@ -5,291 +5,11 @@
 import SwiftUI
 import TabletKit
 
-// Binding<T> accessors for ButtonsView's rows: touch ring slot
-// direction/action/speed, and pen/tip/eraser/wheel. Split out from the main
-// file because it's mechanical boilerplate, not view logic — every property
-// here is a pure get/set closure over `settings`, pre-allocated as a stored
-// property (rather than built fresh per call) so SwiftUI view identity
-// stays stable across the ~16 Hz liveButtons invalidations that redraw
-// these rows.
+// The bindings behind ButtonsView's rows, each recording Undo: pen buttons,
+// tip, and eraser, then ring, strip, and dial modes.
 extension ButtonsView {
-    // Pre-allocated touch ring slot bindings — one Binding per slot per direction.
-    // Eliminates per-call closure allocation in touchRingSlotsSection during
-    // ~16 Hz liveButtons invalidations (same pattern as penNBinding / tipBinding).
-    var slot0CWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(0) else { return .none }
-                return self.settings.touchRingSlots[0].cwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(0) else { return }
-                var newSlots = oldSlots
-                newSlots[0].cwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 1 CW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot0CCWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(0) else { return .none }
-                return self.settings.touchRingSlots[0].ccwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(0) else { return }
-                var newSlots = oldSlots
-                newSlots[0].ccwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 1 CCW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot1CWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(1) else { return .none }
-                return self.settings.touchRingSlots[1].cwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(1) else { return }
-                var newSlots = oldSlots
-                newSlots[1].cwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 2 CW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot1CCWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(1) else { return .none }
-                return self.settings.touchRingSlots[1].ccwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(1) else { return }
-                var newSlots = oldSlots
-                newSlots[1].ccwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 2 CCW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot2CWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(2) else { return .none }
-                return self.settings.touchRingSlots[2].cwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(2) else { return }
-                var newSlots = oldSlots
-                newSlots[2].cwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 3 CW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot2CCWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(2) else { return .none }
-                return self.settings.touchRingSlots[2].ccwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(2) else { return }
-                var newSlots = oldSlots
-                newSlots[2].ccwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 3 CCW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot3CWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(3) else { return .none }
-                return self.settings.touchRingSlots[3].cwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(3) else { return }
-                var newSlots = oldSlots
-                newSlots[3].cwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 4 CW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot3CCWBinding: Binding<ButtonBinding> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(3) else { return .none }
-                return self.settings.touchRingSlots[3].ccwBinding
-            },
-            set: { newBinding in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(3) else { return }
-                var newSlots = oldSlots
-                newSlots[3].ccwBinding = newBinding
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 4 CCW", comment: "Undo action name: touch ring slot rotation binding in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-
-    /// Direction for slotBinding(for:direction:).
+    /// Direction for `slotBinding(control:for:direction:)`.
     enum SlotDirection { case cw, ccw }
-
-    // Pre-allocated touch ring slot action bindings — one Binding per slot.
-    // Eliminates per-call closure allocation in touchRingSlotsSection during
-    // ~16 Hz liveButtons invalidations (same pattern as slot0CWBinding etc.).
-    var slot0ActionBinding: Binding<ControlSlot.Action> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(0) else { return .scroll }
-                return self.settings.touchRingSlots[0].action
-            },
-            set: { newAction in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(0) else { return }
-                var newSlots = oldSlots
-                newSlots[0].setAction(newAction)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 1 Action", comment: "Undo action name: touch ring slot action mode in the Buttons pane"), from: oldSlots, to: newSlots) {
-                    self.settings.touchRingSlots = $0
-                }
-            }
-        )
-    }
-    var slot1ActionBinding: Binding<ControlSlot.Action> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(1) else { return .scroll }
-                return self.settings.touchRingSlots[1].action
-            },
-            set: { newAction in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(1) else { return }
-                var newSlots = oldSlots
-                newSlots[1].setAction(newAction)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 2 Action", comment: "Undo action name: touch ring slot action mode in the Buttons pane"), from: oldSlots, to: newSlots) {
-                    self.settings.touchRingSlots = $0
-                }
-            }
-        )
-    }
-    var slot2ActionBinding: Binding<ControlSlot.Action> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(2) else { return .scroll }
-                return self.settings.touchRingSlots[2].action
-            },
-            set: { newAction in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(2) else { return }
-                var newSlots = oldSlots
-                newSlots[2].setAction(newAction)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 3 Action", comment: "Undo action name: touch ring slot action mode in the Buttons pane"), from: oldSlots, to: newSlots) {
-                    self.settings.touchRingSlots = $0
-                }
-            }
-        )
-    }
-    var slot3ActionBinding: Binding<ControlSlot.Action> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(3) else { return .scroll }
-                return self.settings.touchRingSlots[3].action
-            },
-            set: { newAction in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(3) else { return }
-                var newSlots = oldSlots
-                newSlots[3].setAction(newAction)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 4 Action", comment: "Undo action name: touch ring slot action mode in the Buttons pane"), from: oldSlots, to: newSlots) {
-                    self.settings.touchRingSlots = $0
-                }
-            }
-        )
-    }
-
-    // Pre-allocated touch ring slot speed bindings — one Binding per slot.
-    // Eliminates per-call closure allocation during ~16 Hz liveButtons invalidations.
-    var slot0SpeedBinding: Binding<Double> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(0) else { return 1.0 }
-                return self.settings.touchRingSlots[0].speed
-            },
-            set: { newSpeed in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(0) else { return }
-                var newSlots = oldSlots
-                newSlots[0].speed = ControlSlot.clampedSpeed(newSpeed, for: newSlots[0].action)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 1 Speed", comment: "Undo action name: touch ring slot rotation speed in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot1SpeedBinding: Binding<Double> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(1) else { return 1.0 }
-                return self.settings.touchRingSlots[1].speed
-            },
-            set: { newSpeed in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(1) else { return }
-                var newSlots = oldSlots
-                newSlots[1].speed = ControlSlot.clampedSpeed(newSpeed, for: newSlots[1].action)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 2 Speed", comment: "Undo action name: touch ring slot rotation speed in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot2SpeedBinding: Binding<Double> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(2) else { return 1.0 }
-                return self.settings.touchRingSlots[2].speed
-            },
-            set: { newSpeed in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(2) else { return }
-                var newSlots = oldSlots
-                newSlots[2].speed = ControlSlot.clampedSpeed(newSpeed, for: newSlots[2].action)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 3 Speed", comment: "Undo action name: touch ring slot rotation speed in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
-    var slot3SpeedBinding: Binding<Double> {
-        Binding(
-            get: {
-                guard self.settings.touchRingSlots.indices.contains(3) else { return 1.0 }
-                return self.settings.touchRingSlots[3].speed
-            },
-            set: { newSpeed in
-                let oldSlots = self.settings.touchRingSlots
-                guard oldSlots.indices.contains(3) else { return }
-                var newSlots = oldSlots
-                newSlots[3].speed = ControlSlot.clampedSpeed(newSpeed, for: newSlots[3].action)
-                self.settings.touchRingSlots = newSlots
-                self.settings.recordToggle(String(localized: "Ring Slot 4 Speed", comment: "Undo action name: touch ring slot rotation speed in the Buttons pane"), from: oldSlots, to: newSlots) { self.settings.touchRingSlots = $0 }
-            }
-        )
-    }
 
     var pen1Binding: Binding<ButtonBinding> {
         Binding(
@@ -397,56 +117,7 @@ extension ButtonsView {
         )
     }
 
-    // MARK: - Touch ring slot helpers
-
-    /// Array index → slot action binding (pre-allocated stored properties survive
-    /// ~16 Hz liveButtons invalidations in touchRingSlotsSection).
-    func slotBinding(at index: Int) -> Binding<ControlSlot.Action> {
-        switch index {
-        case 0: return slot0ActionBinding
-        case 1: return slot1ActionBinding
-        case 2: return slot2ActionBinding
-        case 3: return slot3ActionBinding
-        default: return Binding(get: { .scroll }, set: { _ in })
-        }
-    }
-
-    /// Array index → pre-allocated speed binding for touch ring slot.
-    func slotSpeedBinding(at index: Int) -> Binding<Double> {
-        switch index {
-        case 0: return slot0SpeedBinding
-        case 1: return slot1SpeedBinding
-        case 2: return slot2SpeedBinding
-        case 3: return slot3SpeedBinding
-        default: return Binding(get: { 1.0 }, set: { _ in })
-        }
-    }
-
-    /// Index → pre-allocated CW/CCW binding for touch ring slot.
-    /// Called from touchRingSlotsSection only; the pre-allocated stored
-    /// properties (slot0CWBinding etc.) survive ~16 Hz liveButtons invalidations.
-    func slotBinding(for index: Int, direction: SlotDirection) -> Binding<ButtonBinding> {
-        switch (index, direction) {
-        case (0, .cw): return slot0CWBinding
-        case (0, .ccw): return slot0CCWBinding
-        case (1, .cw): return slot1CWBinding
-        case (1, .ccw): return slot1CCWBinding
-        case (2, .cw): return slot2CWBinding
-        case (2, .ccw): return slot2CCWBinding
-        case (3, .cw): return slot3CWBinding
-        case (3, .ccw): return slot3CCWBinding
-        default: return Binding(get: { .none }, set: { _ in })
-        }
-    }
-
-    // MARK: - Per-control slot bindings
-
-    /// Slot bindings for a second control, or any control on independent
-    /// hardware. The pre-allocated bindings above write `touchRingSlots`,
-    /// which independent dials don't read.
-    private func usesLegacySlotBindings(_ control: RotaryIndex) -> Bool {
-        control == .first && !settings.controlsAreIndependent
-    }
+    // MARK: - Ring, strip, and dial modes
 
     private func rotarySlots(_ control: RotaryIndex) -> [ControlSlot] {
         settings.rotary(control).slots
@@ -467,8 +138,7 @@ extension ButtonsView {
     }
 
     func slotActionBinding(control: RotaryIndex, at index: Int) -> Binding<ControlSlot.Action> {
-        guard !usesLegacySlotBindings(control) else { return slotBinding(at: index) }
-        return Binding(
+        Binding(
             get: {
                 let slots = self.rotarySlots(control)
                 return slots.indices.contains(index) ? slots[index].action : .scroll
@@ -476,20 +146,14 @@ extension ButtonsView {
             set: { newAction in
                 self.writeRotarySlot(
                     control, index,
-                    String(localized: "Ring Slot Action",
-                           comment: "Undo action name: ring/dial mode action in the Buttons pane")
-                ) { slot in
-                    slot.action = newAction
-                    // Mirrors slotNActionBinding: a fresh action whose speed
-                    // range differs must not inherit an out-of-range speed.
-                    if let seed = newAction.defaultSpeedOnSwitch { slot.speed = seed }
-                }
+                    String(localized: "Ring Slot \(index + 1) Action",
+                           comment: "Undo action name: touch ring slot action mode in the Buttons pane")
+                ) { $0.setAction(newAction) }
             })
     }
 
     func slotSpeedBinding(control: RotaryIndex, at index: Int) -> Binding<Double> {
-        guard !usesLegacySlotBindings(control) else { return slotSpeedBinding(at: index) }
-        return Binding(
+        Binding(
             get: {
                 let slots = self.rotarySlots(control)
                 return slots.indices.contains(index) ? slots[index].speed : 1.0
@@ -497,32 +161,31 @@ extension ButtonsView {
             set: { newSpeed in
                 self.writeRotarySlot(
                     control, index,
-                    String(localized: "Ring Slot Speed",
-                           comment: "Undo action name: ring/dial mode speed in the Buttons pane")
-                ) { $0.speed = newSpeed }
+                    String(localized: "Ring Slot \(index + 1) Speed",
+                           comment: "Undo action name: touch ring slot rotation speed in the Buttons pane")
+                ) { $0.speed = ControlSlot.clampedSpeed(newSpeed, for: $0.action) }
             })
     }
 
     func slotBinding(
         control: RotaryIndex, for index: Int, direction: SlotDirection
     ) -> Binding<ButtonBinding> {
-        guard !usesLegacySlotBindings(control) else { return slotBinding(for: index, direction: direction) }
-        return Binding(
+        Binding(
             get: {
                 let slots = self.rotarySlots(control)
                 guard slots.indices.contains(index) else { return .none }
                 return direction == .cw ? slots[index].cwBinding : slots[index].ccwBinding
             },
             set: { newBinding in
-                self.writeRotarySlot(
-                    control, index,
-                    String(localized: "Ring Slot Rotation",
-                           comment: "Undo action name: ring/dial mode rotation binding in the Buttons pane")
-                ) { slot in
+                let undoName = direction == .cw
+                    ? String(localized: "Ring Slot \(index + 1) CW",
+                             comment: "Undo action name: touch ring slot rotation binding in the Buttons pane")
+                    : String(localized: "Ring Slot \(index + 1) CCW",
+                             comment: "Undo action name: touch ring slot rotation binding in the Buttons pane")
+                self.writeRotarySlot(control, index, undoName) { slot in
                     if direction == .cw { slot.cwBinding = newBinding }
                     else { slot.ccwBinding = newBinding }
                 }
             })
     }
-
 }

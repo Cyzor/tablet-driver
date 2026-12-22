@@ -27360,667 +27360,142 @@
         }
       }
     },
-    "Ring Slot 1 Action" : {
+    "Ring Slot %lld Action" : {
       "comment" : "Undo action name: touch ring slot action mode in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ringfeld 1 – Aktion"
+            "value" : "Ringfeld %lld – Aktion"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo 1: acción"
+            "value" : "Ranura del anillo %lld: acción"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anneau, emplacement 1 : action"
+            "value" : "Anneau, emplacement %lld : action"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anello, slot 1: azione"
+            "value" : "Anello, slot %lld: azione"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リングスロット1：アクション"
+            "value" : "リングスロット%lld：アクション"
           }
         }
       }
     },
-    "Ring Slot 1 CCW" : {
+    "Ring Slot %lld CCW" : {
       "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ringfeld 1 – Gegenuhrzeigersinn"
+            "value" : "Ringfeld %lld – Gegenuhrzeigersinn"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo 1: antihorario"
+            "value" : "Ranura del anillo %lld: antihorario"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anneau, emplacement 1 : antihoraire"
+            "value" : "Anneau, emplacement %lld : antihoraire"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anello, slot 1: antiorario"
+            "value" : "Anello, slot %lld: antiorario"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リングスロット1：反時計回り"
+            "value" : "リングスロット%lld：反時計回り"
           }
         }
       }
     },
-    "Ring Slot 1 CW" : {
+    "Ring Slot %lld CW" : {
       "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ringfeld 1 – Uhrzeigersinn"
+            "value" : "Ringfeld %lld – Uhrzeigersinn"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo 1: horario"
+            "value" : "Ranura del anillo %lld: horario"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anneau, emplacement 1 : horaire"
+            "value" : "Anneau, emplacement %lld : horaire"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anello, slot 1: orario"
+            "value" : "Anello, slot %lld: orario"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リングスロット1：時計回り"
+            "value" : "リングスロット%lld：時計回り"
           }
         }
       }
     },
-    "Ring Slot 1 Speed" : {
+    "Ring Slot %lld Speed" : {
       "comment" : "Undo action name: touch ring slot rotation speed in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ringfeld 1 – Geschwindigkeit"
+            "value" : "Ringfeld %lld – Geschwindigkeit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo 1: velocidad"
+            "value" : "Ranura del anillo %lld: velocidad"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anneau, emplacement 1 : vitesse"
+            "value" : "Anneau, emplacement %lld : vitesse"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anello, slot 1: velocità"
+            "value" : "Anello, slot %lld: velocità"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リングスロット1：速度"
-          }
-        }
-      }
-    },
-    "Ring Slot 2 Action" : {
-      "comment" : "Undo action name: touch ring slot action mode in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 2 – Aktion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 2: acción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 2 : action"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 2: azione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット2：アクション"
-          }
-        }
-      }
-    },
-    "Ring Slot 2 CCW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 2 – Gegenuhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 2: antihorario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 2 : antihoraire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 2: antiorario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット2：反時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 2 CW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 2 – Uhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 2: horario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 2 : horaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 2: orario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット2：時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 2 Speed" : {
-      "comment" : "Undo action name: touch ring slot rotation speed in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 2 – Geschwindigkeit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 2: velocidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 2 : vitesse"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 2: velocità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット2：速度"
-          }
-        }
-      }
-    },
-    "Ring Slot 3 Action" : {
-      "comment" : "Undo action name: touch ring slot action mode in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 3 – Aktion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 3: acción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 3 : action"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 3: azione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット3：アクション"
-          }
-        }
-      }
-    },
-    "Ring Slot 3 CCW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 3 – Gegenuhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 3: antihorario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 3 : antihoraire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 3: antiorario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット3：反時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 3 CW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 3 – Uhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 3: horario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 3 : horaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 3: orario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット3：時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 3 Speed" : {
-      "comment" : "Undo action name: touch ring slot rotation speed in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 3 – Geschwindigkeit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 3: velocidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 3 : vitesse"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 3: velocità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット3：速度"
-          }
-        }
-      }
-    },
-    "Ring Slot 4 Action" : {
-      "comment" : "Undo action name: touch ring slot action mode in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 4 – Aktion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 4: acción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 4 : action"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 4: azione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット4：アクション"
-          }
-        }
-      }
-    },
-    "Ring Slot 4 CCW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 4 – Gegenuhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 4: antihorario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 4 : antihoraire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 4: antiorario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット4：反時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 4 CW" : {
-      "comment" : "Undo action name: touch ring slot rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 4 – Uhrzeigersinn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 4: horario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 4 : horaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 4: orario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット4：時計回り"
-          }
-        }
-      }
-    },
-    "Ring Slot 4 Speed" : {
-      "comment" : "Undo action name: touch ring slot rotation speed in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld 4 – Geschwindigkeit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo 4: velocidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anneau, emplacement 4 : vitesse"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anello, slot 4: velocità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット4：速度"
-          }
-        }
-      }
-    },
-    "Ring Slot Action" : {
-      "comment" : "Undo action name: ring/dial mode action in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld – Aktion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo: acción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Action de l’emplacement de l’anneau"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Azione dello slot dell’anello"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット：アクション"
-          }
-        }
-      }
-    },
-    "Ring Slot Rotation" : {
-      "comment" : "Undo action name: ring/dial mode rotation binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld – Drehung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo: giro"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotation de l’emplacement de l’anneau"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotazione dello slot dell’anello"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット：回転"
-          }
-        }
-      }
-    },
-    "Ring Slot Speed" : {
-      "comment" : "Undo action name: ring/dial mode speed in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ringfeld – Geschwindigkeit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ranura del anillo: velocidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vitesse de l’emplacement de l’anneau"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Velocità dello slot dell’anello"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リングスロット：速度"
+            "value" : "リングスロット%lld：速度"
           }
         }
       }
