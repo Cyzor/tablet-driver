@@ -385,40 +385,6 @@ extension TabletSettings {
         touchRingSlots = ControlSlot.defaults
     }
 
-    // MARK: - Reset
-
-    func resetToDefaults() {
-        activeAreaX = 0
-        activeAreaY = 0
-        activeAreaWidth = 1
-        activeAreaHeight = 1
-        proportionalMapping = true
-        parallaxOffsetX = 0
-        parallaxOffsetY = 0
-        calibrationJSON = ""
-        tabletOrientation = .landscape
-        targetDisplayIndex = 0
-        targetDisplayUUID = ""
-        displayRegionX = 0
-        displayRegionY = 0
-        displayRegionWidth = 1
-        displayRegionHeight = 1
-        toggleDisplayIDs = ""
-        pressureCurve = .linear
-        smoothingStrength = 0.0
-        doubleClickTravel = SettingKey.doubleClickTravel.defaultDouble
-        pen1Raw = ""
-        pen2Raw = ""
-        expressKeyRaw = ""
-        bezelButtonRaw = ""
-        touchRingButtonRaw = ""
-        touchRingButtonRaw2 = ""
-        touchRingSlots = ControlSlot.defaults
-        touchRingActiveSlotIndex = 0
-        touchRingActiveSlotIndex2 = 0
-        rotaries = rotaries.resetToDefaults(slots: defaultRingSlots)
-    }
-
     // MARK: - First-run defaults
 
     /// Writes the default ExpressKey bindings to the device layer if it holds none. Never through `persist()`, which

@@ -39,12 +39,4 @@ final class SettingsStore: @unchecked Sendable {
     func set(_ value: Any, forKey key: String, at prefix: String) {
         defaults.set(value, forKey: prefix + key)
     }
-
-    /// Writes `value` for `key` in `target`, and returns `target` so the
-    /// caller can record that the layer holds the key.
-    @discardableResult
-    func set(_ value: Any, forKey key: String, in target: SettingsWriteTarget) -> SettingsWriteTarget {
-        defaults.set(value, forKey: target.prefix + key)
-        return target
-    }
 }

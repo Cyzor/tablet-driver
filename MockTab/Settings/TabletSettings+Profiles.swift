@@ -6,8 +6,7 @@ import AppKit
 import Foundation
 import SwiftUI
 
-// Profiles: management and persistence, the full-state snapshots behind
-// profile-activation undo, and import. Their stored state lives on the main
+// Profiles: management and persistence. Their stored state lives on the main
 // class body, since extensions can't hold stored properties.
 extension TabletSettings {
 
@@ -228,110 +227,7 @@ extension TabletSettings {
         }
     }
 
-    // MARK: - Full state snapshots (for profile activation undo)
-
-    /// Captures all current in-memory setting values for undo/redo of structural
-    /// operations like profile activation that republish all settings at once.
-    struct FullSnapshot: Equatable {
-        var activeAreaX: Double
-        var activeAreaY: Double
-        var activeAreaWidth: Double
-        var activeAreaHeight: Double
-        var proportionalMapping: Bool
-        var parallaxOffsetX: Double
-        var parallaxOffsetY: Double
-        var calibrationJSON: String
-        var tabletOrientation: TabletOrientation
-        var targetDisplayIndex: Int
-        var targetDisplayUUID: String
-        var toggleDisplayIDs: String
-        var smoothingStrength: Double
-        var doubleClickTravel: Double
-        var pressureCurve: BezierCurve
-        var pen1Raw: String
-        var pen2Raw: String
-        var expressKeyRaw: String
-        var bezelButtonRaw: String
-        var touchRingButtonRaw: String
-        var touchRingButtonRaw2: String
-        var touchRingSlots: [ControlSlot]
-        var touchRingActiveSlotIndex: Int
-        var touchRingActiveSlotIndex2: Int
-        var rotaries: RotarySet
-    }
-
-    /// Creates a snapshot of all current settings values.
-    func snapshot() -> FullSnapshot {
-        FullSnapshot(
-            activeAreaX: activeAreaX,
-            activeAreaY: activeAreaY,
-            activeAreaWidth: activeAreaWidth,
-            activeAreaHeight: activeAreaHeight,
-            proportionalMapping: proportionalMapping,
-            parallaxOffsetX: parallaxOffsetX,
-            parallaxOffsetY: parallaxOffsetY,
-            calibrationJSON: calibrationJSON,
-            tabletOrientation: tabletOrientation,
-            targetDisplayIndex: targetDisplayIndex,
-            targetDisplayUUID: targetDisplayUUID,
-            toggleDisplayIDs: toggleDisplayIDs,
-            smoothingStrength: smoothingStrength,
-            doubleClickTravel: doubleClickTravel,
-            pressureCurve: pressureCurve,
-            pen1Raw: pen1Raw,
-            pen2Raw: pen2Raw,
-            expressKeyRaw: expressKeyRaw,
-            bezelButtonRaw: bezelButtonRaw,
-            touchRingButtonRaw: touchRingButtonRaw,
-            touchRingButtonRaw2: touchRingButtonRaw2,
-            touchRingSlots: touchRingSlots,
-            touchRingActiveSlotIndex: touchRingActiveSlotIndex,
-            touchRingActiveSlotIndex2: touchRingActiveSlotIndex2,
-            rotaries: rotaries)
-    }
-
-    /// Applies a previously captured snapshot, registering undo for the prior state.
-    /// Used for profile activation, deletion, and other structural operations.
-    func restoreSnapshot(_ snap: FullSnapshot, actionName: String) {
-        record(actionName) { [weak self] in
-            guard let self else { return }
-            let current = self.snapshot()
-            self.applySnapshot(snap)
-            self.restoreSnapshot(current, actionName: actionName)
-        }
-    }
-
-    /// Restores all settings from a snapshot without triggering undo registration.
-    /// This is the actual work function called during undo/redo replay.
-    func applySnapshot(_ snap: FullSnapshot) {
-        activeAreaX = snap.activeAreaX
-        activeAreaY = snap.activeAreaY
-        activeAreaWidth = snap.activeAreaWidth
-        activeAreaHeight = snap.activeAreaHeight
-        proportionalMapping = snap.proportionalMapping
-        parallaxOffsetX = snap.parallaxOffsetX
-        parallaxOffsetY = snap.parallaxOffsetY
-        calibrationJSON = snap.calibrationJSON
-        tabletOrientation = snap.tabletOrientation
-        targetDisplayIndex = snap.targetDisplayIndex
-        targetDisplayUUID = snap.targetDisplayUUID
-        toggleDisplayIDs = snap.toggleDisplayIDs
-        smoothingStrength = snap.smoothingStrength
-        doubleClickTravel = snap.doubleClickTravel
-        pressureCurve = snap.pressureCurve
-        pen1Raw = snap.pen1Raw
-        pen2Raw = snap.pen2Raw
-        expressKeyRaw = snap.expressKeyRaw
-        bezelButtonRaw = snap.bezelButtonRaw
-        touchRingButtonRaw = snap.touchRingButtonRaw
-        touchRingButtonRaw2 = snap.touchRingButtonRaw2
-        touchRingSlots = snap.touchRingSlots
-        touchRingActiveSlotIndex = snap.touchRingActiveSlotIndex
-        touchRingActiveSlotIndex2 = snap.touchRingActiveSlotIndex2
-        rotaries = snap.rotaries
-    }
-
-    // MARK: - Profile import / export
+    // MARK: - First connection
 
     /// Applies pen-display defaults for the first connection of a pen display:
     /// map to its own screen, with proportional mapping off because the

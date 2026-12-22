@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Jay Petronis (Cyzor)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Compares SettingsStore with the routing rules it replaced (oracle.swift)
+// Compares the legacy read rules with the ones they replaced (oracle.swift)
 // on generated domains: random values in every layer, held lists that
 // disagree with what's stored, bare keys, serial and generic pens, values
 // of the wrong type, and data that doesn't decode.
@@ -58,12 +58,6 @@ func randomKeys() -> Set<String> {
     Set(keys.filter { _ in rng.chance(0.35) })
 }
 
-func snapshot() -> [String: String] {
-    var out: [String: String] = [:]
-    for (k, v) in ud.persistentDomain(forName: suiteName) ?? [:] { out[k] = "\(v)" }
-    return out
-}
-
 var compared = 0
 for round in 0..<rounds {
     ud.removePersistentDomain(forName: suiteName)
@@ -94,15 +88,9 @@ for round in 0..<rounds {
         expect(new.prefix == old.prefix && new.seeds == old.seedsFromShared,
                "round \(round): rotaries layer (seeds \(seeds)) — got \(new), expected \(old)")
     }
-    expectEqual(store.legacy.tabletCurveData(in: context),
-                Oracle.tabletCurveData(ud, device: tablet, override: override, profile: profile),
-                "round \(round): tablet curve")
-    expectEqual(store.legacy.tabletWriteTarget(in: context).prefix,
-                Oracle.tabletWritePrefix(device: tablet, override: override, profile: profile),
-                "round \(round): tablet write")
-    compared += 5
+    compared += 3
 
-    // Pen reads and writes, for a serial pen and the generic pen.
+    // Pen reads, for a serial pen and the generic pen.
     for serial in [false, true] {
         let own = serial ? penPrefix : tablet
         let fallback: String? = serial ? tablet : nil
@@ -120,33 +108,8 @@ for round in 0..<rounds {
                                             profileKeys: profile?.keys ?? [])
         expectEqual(store.legacy.penCurveData(in: pen), Oracle.penCurveData(ud, layers: oldLayers),
                     "round \(round): pen curve, serial \(serial)")
-        let (oldPrefix, oldMark) = Oracle.penWrite(prefix: own, fallbackPrefix: fallback,
-                                                   overridePrefix: override?.prefix, profilePrefix: profile?.prefix)
-        let target = store.legacy.penWriteTarget(in: pen)
-        let mark: Int
-        switch target {
-        case .override: mark = 1
-        case .profile: mark = 2
-        case .base: mark = 0
-        }
-        expect(target.prefix == oldPrefix && mark == oldMark,
-               "round \(round): pen write, serial \(serial) — got \(target), expected \(oldPrefix) mark \(oldMark)")
-        compared += 2
+        compared += 1
     }
-
-    // A write through the store changes exactly the key the old code wrote.
-    let key = rng.pick(keys)
-    let value = randomValue(for: key)
-    let before = snapshot()
-    store.set(value, forKey: key, in: store.legacy.tabletWriteTarget(in: context))
-    let written = Oracle.tabletWritePrefix(device: tablet, override: override, profile: profile) + key
-    var after = snapshot(), others = before
-    after[written] = nil
-    others[written] = nil
-    expectEqual(after, others, "round \(round): other keys after writing \(key)")
-    expect((ud.object(forKey: written) as? NSObject)?.isEqual(value) == true,
-           "round \(round): \(written) holds \(String(describing: ud.object(forKey: written))), expected \(value)")
-    compared += 1
 }
 ud.removePersistentDomain(forName: suiteName)
 

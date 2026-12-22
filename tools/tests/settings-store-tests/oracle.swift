@@ -63,40 +63,6 @@ enum Oracle {
         return (device, seed)
     }
 
-    // TabletSettings.loadPressureCurve, the data it reads
-    static func tabletCurveData(_ ud: UserDefaults, device: String,
-                                override: OracleLayer?, profile: OracleLayer?) -> Data? {
-        let data: Data?
-        if let override = override, override.keys.contains("pressureCurve") {
-            data =
-                ud.data(forKey: override.prefix + "pressureCurve")
-                ?? ud.data(forKey: device + "pressureCurve")
-                ?? ud.data(forKey: "pressureCurve")
-        } else if let preset = profile, preset.keys.contains("pressureCurve") {
-            data =
-                ud.data(forKey: preset.prefix + "pressureCurve")
-                ?? ud.data(forKey: device + "pressureCurve")
-                ?? ud.data(forKey: "pressureCurve")
-        } else {
-            data =
-                ud.data(forKey: device + "pressureCurve")
-                ?? ud.data(forKey: "pressureCurve")
-        }
-        return data
-    }
-
-    // TabletSettings.persist and the curve, ring slot, and rotary savers:
-    // the prefix each writes to.
-    static func tabletWritePrefix(device: String, override: OracleLayer?, profile: OracleLayer?) -> String {
-        if let override {
-            return override.prefix
-        } else if let preset = profile {
-            return preset.prefix
-        } else {
-            return device
-        }
-    }
-
     // ToolSettings.readPrefixes
     static func readPrefixes(_ key: String, prefix: String, fallbackPrefix: String?,
                              overridePrefix: String?, profilePrefix: String?, profileKeys: Set<String>) -> [String] {
@@ -113,19 +79,5 @@ enum Oracle {
     static func penCurveData(_ ud: UserDefaults, layers: [String]) -> Data? {
         layers.lazy.compactMap { ud.data(forKey: $0 + "pressureCurve") }.first
             ?? ud.data(forKey: "pressureCurve")  // legacy unprefixed key
-    }
-
-    // ToolSettings.write: the prefix it writes to, and whether it marks the
-    // key in the override (1) or the profile (2).
-    static func penWrite(prefix: String, fallbackPrefix: String?,
-                         overridePrefix: String?, profilePrefix: String?) -> (String, Int) {
-        let isSerialPen = fallbackPrefix != nil
-        if let overridePrefix {
-            return (overridePrefix, 1)
-        } else if !isSerialPen, let profilePrefix {
-            return (profilePrefix, 2)
-        } else {
-            return (prefix, 0)
-        }
     }
 }

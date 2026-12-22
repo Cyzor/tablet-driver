@@ -11,7 +11,7 @@ struct SettingsLayer: Equatable, Sendable {
     let keys: Set<String>
 }
 
-/// Where a tablet setting read and wrote under the legacy rules: the tablet,
+/// Where a tablet setting read under the legacy rules: the tablet,
 /// and the app override and profile in effect.
 struct SettingsContext: Equatable, Sendable {
     var tablet: String
@@ -19,7 +19,7 @@ struct SettingsContext: Equatable, Sendable {
     var profile: SettingsLayer?
 }
 
-/// Where a pen setting read and wrote under the legacy rules. A serial pen
+/// Where a pen setting read under the legacy rules. A serial pen
 /// has its own prefix above the tablet's; the generic pen uses the tablet's.
 struct PenContext: Equatable, Sendable {
     /// The pen's own prefix: `device-X.tool-T.` for a serial pen, else the tablet's.
@@ -31,17 +31,6 @@ struct PenContext: Equatable, Sendable {
     var profile: SettingsLayer?
 
     var isSerial: Bool { base != nil }
-}
-
-/// The layer a legacy write landed in.
-enum SettingsWriteTarget: Equatable, Sendable {
-    case override(String), profile(String), base(String)
-
-    var prefix: String {
-        switch self {
-        case .override(let p), .profile(let p), .base(let p): return p
-        }
-    }
 }
 
 /// The rules settings followed before layout 2: profiles and app overrides
@@ -95,16 +84,6 @@ struct LegacyRules {
         return (context.tablet, seeds)
     }
 
-    /// The tablet's stored pressure curve. A held override or profile comes
-    /// first; missing data falls through to the tablet, then the bare key.
-    func tabletCurveData(in context: SettingsContext) -> Data? {
-        let key = SettingKey.pressureCurve.name
-        let held = [context.override, context.profile].compactMap { $0 }.first { $0.keys.contains(key) }
-        return held.flatMap { data($0.prefix + key) }
-            ?? data(context.tablet + key)
-            ?? data(key)
-    }
-
     // MARK: - Pen reads
 
     /// The layers `key` reads from, highest first: the override (any stored
@@ -125,22 +104,4 @@ struct LegacyRules {
         return penLayers(for: key, in: pen).lazy.compactMap { self.data($0 + key) }.first
             ?? data(key)
     }
-
-    // MARK: - Writes
-
-    /// Where a tablet edit goes: the override, else the profile, else the tablet.
-    func tabletWriteTarget(in context: SettingsContext) -> SettingsWriteTarget {
-        if let override = context.override { return .override(override.prefix) }
-        if let profile = context.profile { return .profile(profile.prefix) }
-        return .base(context.tablet)
-    }
-
-    /// Where a pen edit goes: the override, else the profile for the generic
-    /// pen, else the pen's own prefix.
-    func penWriteTarget(in pen: PenContext) -> SettingsWriteTarget {
-        if let override = pen.override { return .override(override) }
-        if !pen.isSerial, let profile = pen.profile { return .profile(profile.prefix) }
-        return .base(pen.own)
-    }
-
 }
