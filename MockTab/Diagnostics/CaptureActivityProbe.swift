@@ -28,6 +28,10 @@ enum CaptureActivityProbe {
     struct Seen: Equatable, Sendable {
         var decoded: Set<Row> = []
         var rawReports = 0
+        /// Every report a tablet's decoder got nothing from, by product ID,
+        /// then report ID. Goes in the file. Unlike `rawReports`, counts ones
+        /// the decoder knows and may ignore on purpose.
+        var unreadReports: [Int: [UInt8: Int]] = [:]
         /// Features this session exercised, for the file's coverage list.
         /// Finer than the rows: tilt, and rings apart from strips.
         var features: Set<TabletFeature> = []
@@ -126,5 +130,14 @@ enum CaptureActivityProbe {
     /// pen motion, buttons and eraser all on 0x02.
     static func noteUndecoded() {
         state.withLock { $0.rawReports += 1 }
+    }
+
+    /// Record one report a tablet's decoder got nothing from. `isKnown` when
+    /// it recognizes the report ID, so the sheet doesn't call it unreadable.
+    static func noteUnread(productID: Int, reportID: UInt8, isKnown: Bool) {
+        state.withLock {
+            if !isKnown { $0.rawReports += 1 }
+            $0.unreadReports[productID, default: [:]][reportID, default: 0] += 1
+        }
     }
 }

@@ -303,10 +303,8 @@ final class CaptureSessionCoordinator: ObservableObject {
 
     private func everSeenToolsSnapshot(_ source: DeviceContext?) -> [String]? {
         let registry = DeviceRegistry.shared
-        guard let source,
-            registry.knownTablets.contains(where: { $0.productID == source.productID })
-        else { return nil }
-        return registry.allKnownTools.map(Self.captureName)
+        guard let source, let row = registry.row(forKey: source.instanceKey) else { return nil }
+        return registry.tools(for: row.instanceKey).map(Self.captureName)
     }
 
     private static func captureName(_ tool: DeviceRegistry.KnownTool) -> String {

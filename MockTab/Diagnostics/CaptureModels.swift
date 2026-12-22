@@ -127,7 +127,9 @@ struct CaptureResult: Codable {
     /// - 36: `appSettings` pressure curve and smoothing come from the pen
     ///   named in `penBindingsTool`, not the tablet-wide values.
     /// - 37: `settingsIdentity` profile and override counts, and `lastImport`.
-    var captureVersion: Int = 37
+    /// - 38: `unreadReports`; `everSeenTools` lists this tablet's tools only.
+    ///   Before, it listed every tablet's.
+    var captureVersion: Int = 38
     /// App marketing version and build-date stamp (`MockTabBuildDate` from the
     /// bundle) of the binary that recorded this capture. Nil only if the keys
     /// are somehow absent.
@@ -140,7 +142,7 @@ struct CaptureResult: Codable {
     /// The primary interface's reports: the pen interface when there is one
     /// (`captureVersion` 14+ picks it by descriptor contents). Triage reads
     /// this block, so it repeats `interfaces[0]` when there are several.
-    let reports: [String: CaptureReportSummary]
+    var reports: [String: CaptureReportSummary]
     /// Likewise the primary interface's descriptor.
     var hidReportDescriptor: LiveHIDDescriptorInspector.Parsed?
     /// Every interface recorded, primary first — present only when there was
@@ -171,6 +173,9 @@ struct CaptureResult: Codable {
     /// leaves that empty however much the pen is used, so tool codes alone
     /// cannot answer "was a pen used". Both findings below read this instead.
     var observedPenActivity: Bool?
+    /// Reports from this tablet that decoded to nothing, by report ID. Nil
+    /// when there were none. A working tablet sends a few, such as status.
+    var unreadReports: [String: Int]?
     /// Reports of a pen the tablet sensed but never identified, and the
     /// longest stretch of them. Nil when there were none.
     var senseOnlyPen: CaptureSenseOnlyPen?
@@ -400,6 +405,26 @@ func captureFindings(for result: CaptureResult) -> [CaptureFinding] {
                     pen.longestSeconds, pen.reports)))
     }
 
+    // Reports arrived but none decoded as a pen. Without this, a decoder that
+    // rejects every pen report reads as a pen nobody used. A pen in range
+    // sends over a hundred a second, and its position, pressure, and tilt
+    // change many bytes; an idle status stream changes one or two.
+    let varying = allInterfaces.filter { $0.3 == pid }.flatMap { $0.1 }
+        .filter { $0.value.varyingBytes.count >= 4 }.map(\.key)
+    let unread = (result.unreadReports ?? [:]).filter { varying.contains($0.key) }
+    let penUnread = !senseOnly && result.observedPenActivity != true
+        && (result.observedToolCodes?.isEmpty ?? true) && unread.values.reduce(0, +) >= 50
+    if penUnread {
+        let list = unread.sorted { $0.key < $1.key }.map { "\($0.value) of \($0.key)" }.joined(separator: ", ")
+        found.append(
+            CaptureFinding(
+                kind: "reportsNotRead",
+                productID: pid,
+                detail: "MockTab read no pen, but this tablet sent reports it got nothing from: \(list). "
+                    + "If the pen was used, MockTab failed to read it, which is a fault in MockTab "
+                    + "and not in the tablet or the pen."))
+    }
+
     // Already in `notes` as prose; here as a structured fact.
     if result.observedToolCodes?.isEmpty ?? true {
         found.append(
@@ -415,6 +440,9 @@ func captureFindings(for result: CaptureResult) -> [CaptureFinding] {
                     if senseOnly {
                         return base
                             + "The tablet sensed the pen but never identified it; see penSensedWithoutIdentity."
+                    }
+                    if penUnread {
+                        return base + "Reports arrived that MockTab could not read; see reportsNotRead."
                     }
                     if result.observedPenActivity == true {
                         return base
@@ -453,7 +481,7 @@ func captureFindings(for result: CaptureResult) -> [CaptureFinding] {
     var untested: [String] = []
     // Decoded frames, not tool codes — a tool code is absent for a whole
     // protocol family whose pen works fine.
-    if result.observedPenActivity != true, !senseOnly, result.observedToolCodes?.isEmpty ?? true {
+    if result.observedPenActivity != true, !senseOnly, !penUnread, result.observedToolCodes?.isEmpty ?? true {
         untested.append("the pen")
     }
     let sawTouch = (result.interfaces ?? []).contains { iface in

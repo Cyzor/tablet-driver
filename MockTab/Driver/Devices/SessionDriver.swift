@@ -195,10 +195,11 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
                 tag: tag, report: pointer, length: report.count, decoded: events, productID: spec.productID)
         }
         if events.isEmpty {
-            // Neither a report the decoder knows and ignores nor a stretch of
-            // silence (no report at all) is unreadable.
-            if report.count > 0, spec.format.reads(reportID: report.pointer[0]) != true {
-                CaptureActivityProbe.noteUndecoded()
+            // Not a stretch of silence, which has no report at all.
+            if report.count > 0 {
+                let id = report.pointer[0]
+                CaptureActivityProbe.noteUnread(
+                    productID: interface.productID, reportID: id, isKnown: spec.format.reads(reportID: id) == true)
             }
         } else {
             CaptureActivityProbe.note(events)

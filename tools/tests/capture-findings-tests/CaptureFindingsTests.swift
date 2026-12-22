@@ -254,6 +254,38 @@ do {
            "a short lead-in is not a finding")
 }
 
+// Xencelabs Pen Tablet Medium, 2026-12-22: a decoder threw away over 1,600
+// pen reports, and the file said the pen was just not used while recording.
+do {
+    func moving(_ bytes: Int) -> [String: CaptureReportSummary] {
+        ["0x02": CaptureReportSummary(
+            reportID: 2, length: 10, maxLength: 10, lengthVaried: false, sampleCount: 1649,
+            varyingBytes: Array(1...bytes), constantBytes: [])]
+    }
+    var result = makeResult(productID: "0x5201", toolCodes: [], penActivity: false)
+    result.reports = moving(9)
+    result.everSeenTools = ["Grip Pen (0x00000001)"]
+    result.unreadReports = ["0x02": 1649]
+    let found = captureFindings(for: result)
+    let notRead = found.first { $0.kind == "reportsNotRead" }?.detail ?? ""
+    expect(notRead.contains("1649 of 0x02") && notRead.contains("fault in MockTab"), "unread reports are named")
+    let noTool = found.first { $0.kind == "noToolCodeObserved" }?.detail ?? ""
+    expect(!noTool.contains("not used") && noTool.contains("reportsNotRead"), "the pen isn't called unused")
+    expect(!found.contains { $0.kind == "subsystemsNotExercised" }, "the pen isn't called unexercised")
+    // A few status reports, or a pen that decoded, say nothing.
+    result.unreadReports = ["0x02": 3]
+    let few = captureFindings(for: result)
+    expect(!few.contains { $0.kind == "reportsNotRead" } && few.contains { $0.kind == "subsystemsNotExercised" },
+           "a few unread reports leave the pen untried")
+    // A wireless receiver repeating its status, with no pen in use.
+    result.unreadReports = ["0x02": 900]
+    result.reports = moving(2)
+    expect(!captureFindings(for: result).contains { $0.kind == "reportsNotRead" }, "an idle stream is no pen")
+    result.reports = moving(9)
+    result.observedPenActivity = true
+    expect(!captureFindings(for: result).contains { $0.kind == "reportsNotRead" }, "a pen that decoded is no fault")
+}
+
 // Without pen activity the original wording stands — an untouched pen really
 // is untried, which is the issue #14 case the findings exist for.
 expect(

@@ -970,6 +970,11 @@ final class CaptureEngine: ObservableObject {
             observedToolCodes: toolCodeHex.isEmpty ? nil : toolCodeHex,
             everSeenTools: capturedEverSeenTools,
             observedPenActivity: penActivitySeen,
+            unreadReports: {
+                let unread = CaptureActivityProbe.snapshot().unreadReports[deviceInfo.productID] ?? [:]
+                guard !unread.isEmpty else { return nil }
+                return Dictionary(uniqueKeysWithValues: unread.map { (String(format: "0x%02X", $0.key), $0.value) })
+            }(),
             senseOnlyPen: {
                 let seen = CaptureActivityProbe.snapshot()
                 guard seen.senseOnlyReports > 0 else { return nil }
