@@ -25,7 +25,8 @@ import Security
 
 /// Bumped when the helper's behavior changes in a way the feed may need to
 /// know about; the feed's `minimumUpdater` refuses helpers older than this.
-let updaterVersion = 1
+/// Version 2 falls back to a bridge when the Mac can't run the newest release.
+let updaterVersion = 2
 
 // MARK: - Output
 
@@ -267,15 +268,17 @@ func check() {
     let snapAhead = running.stamp.map { snapDate > $0 }
         ?? (wantSnapshot && snapPastRelease && compareVersions(relVersion, running.version) >= 0)
 
+    var releaseOffer: [String: Any] = ["channel": "release", "version": relVersion, "url": relURL,
+                                       "notes": rel["notes"] ?? [], "sha256": rel["sha256"] ?? NSNull()]
+    if let minimum = rel["minimumSystemVersion"] { releaseOffer["minimumSystemVersion"] = minimum }
+
     var offer: [String: Any]
     if snapAhead && (wantSnapshot ? snapPastRelease : !relAhead) {
         offer = ["channel": "snapshot", "version": relVersion, "date": snapDateS, "url": snapURL,
                  "notes": snap["notes"] ?? [], "sha256": snap["sha256"] ?? NSNull()]
         if let minimum = snap["minimumSystemVersion"] { offer["minimumSystemVersion"] = minimum }
     } else if relAhead {
-        offer = ["channel": "release", "version": relVersion, "url": relURL,
-                 "notes": rel["notes"] ?? [], "sha256": rel["sha256"] ?? NSNull()]
-        if let minimum = rel["minimumSystemVersion"] { offer["minimumSystemVersion"] = minimum }
+        offer = releaseOffer
     } else {
         // Tells a release build that a snapshot check would find something,
         // so the app can mention it.
@@ -300,9 +303,19 @@ func check() {
     if let minimum = offer["minimumSystemVersion"] {
         guard let minimum = minimum as? String, parseSystemVersion(minimum) != nil else { fail(.feed, "feed malformed") }
         if !systemMeets(minimum) {
-            emit(["state": "unsupported", "channel": offer["channel"]!, "version": offer["version"]!,
-                  "minimumSystemVersion": minimum])
-            return
+            // The newest one this Mac can run: the release, when a snapshot
+            // is what doesn't fit, then a bridge.
+            let releaseFits = releaseOffer["minimumSystemVersion"].map { systemMeets($0 as? String ?? "") } ?? true
+            if offer["channel"] as? String == "snapshot", relAhead, releaseFits {
+                releaseOffer["installable"] = offer["installable"]
+                offer = releaseOffer
+            } else if let bridge = bestBridge(json["bridges"], running: running, schema: schema, local: local) {
+                offer = bridge
+            } else {
+                emit(["state": "unsupported", "channel": offer["channel"]!, "version": offer["version"]!,
+                      "minimumSystemVersion": minimum])
+                return
+            }
         }
     }
     offer["state"] = "available"

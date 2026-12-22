@@ -83,15 +83,26 @@ feed("schema2nohash", schema=2, omit=("snapshot", "sha256"))
 feed("sys99", release={"minimumSystemVersion": "99.0"})
 feed("sys13", release={"minimumSystemVersion": "13.0"})
 feed("sysbad", release={"minimumSystemVersion": "fourteen"})
-feed("min2", minimumUpdater=2, release={"version": "0.8.0", "date": "2027-02-01T12:00Z"})
-feed("bridges", minimumUpdater=3, release={"version": "0.8.0", "date": "2027-02-01T12:00Z"}, bridges=[
+feed("min3", minimumUpdater=3, release={"version": "0.8.0", "date": "2027-02-01T12:00Z"})
+feed("bridges", minimumUpdater=4, release={"version": "0.8.0", "date": "2027-02-01T12:00Z"}, bridges=[
     bridge("0.6.5", "2026-12-01T12:00Z"),
-    bridge("0.7.0", "2027-01-01T12:00Z", minimumUpdater=1),
-    bridge("0.7.5", "2027-01-15T12:00Z", minimumUpdater=2),
+    bridge("0.7.0", "2027-01-01T12:00Z", minimumUpdater=2),
+    bridge("0.7.5", "2027-01-15T12:00Z", minimumUpdater=3),
     bridge("0.7.2", "2027-01-10T12:00Z", minimumSystemVersion="99.0"),
     {"version": "0.7.9", "shape": "future"},
     bridge("0.7.8", "2027-01-20T12:00Z", url="https://example.com/x.dmg"),
     {"version": "0.7.7", "date": "2027-01-19T12:00Z", "url": P + "v0.7.7/x.dmg"}])
+# A newest release this Mac can't run, with and without older ones it can.
+NEW = {"version": "0.9.0", "date": "2027-03-01T12:00Z", "minimumSystemVersion": "99.0"}
+FITS = [bridge("0.7.0", "2027-01-01T12:00Z", minimumSystemVersion="13.0"),
+        bridge("0.8.0", "2027-02-01T12:00Z", minimumSystemVersion="13.0"),
+        bridge("0.8.5", "2027-02-15T12:00Z", minimumSystemVersion="98.0")]
+feed("floor", minimumUpdater=2, release=NEW, bridges=FITS)
+feed("floornofit", release=NEW, bridges=FITS[2:])
+feed("floorsnap", release=dict(NEW, minimumSystemVersion="13.0"), bridges=FITS,
+     snapshot={"date": "2027-03-10T12:00Z", "minimumSystemVersion": "99.0"})
+feed("snaponly", snapshot={"minimumSystemVersion": "99.0"})
+feed("floorboth", release=NEW, bridges=FITS, snapshot={"date": "2027-03-10T12:00Z", "minimumSystemVersion": "99.0"})
 for name, url in [("site", "https://mocktab.org/download/MockTab-0.6.1.dmg"),
                   ("site-near", "https://mocktab.org/downloads/MockTab-0.6.1.dmg"),
                   ("site-climb", "https://mocktab.org/download/../latest.json"),
@@ -127,10 +138,24 @@ check schema2nohash 0.6.0 "failed feed feed lacks a checksum"
 check sys99 0.6.0 "unsupported 99.0"
 check sys13 0.6.0 "available release 0.6.1 installable"
 check sysbad 0.6.0 "failed feed feed malformed"
-check min2 0.6.1 "available release 0.8.0 download-only"
+check min3 0.6.1 "available release 0.8.0 download-only"
 check bridges 0.6.1 "available release 0.7.0 installable bridge"
 check bridges 0.7.0 "available release 0.8.0 download-only"
 check bridges 0.6.1-snapshot-20261220T1000Z "available release 0.7.0 installable bridge"
+
+# Fallback to the newest version this Mac can run.
+check floor 0.6.3 "available release 0.8.0 installable bridge"
+check floor 0.7.0 "available release 0.8.0 installable bridge"
+check floor 0.8.0 "unsupported 99.0"
+check floor 0.6.3-snapshot-20261222T1841Z "available release 0.8.0 installable bridge"
+check floor 0.8.0-snapshot-20270210T1000Z "unsupported 99.0"
+check floornofit 0.6.3 "unsupported 99.0"
+check floorsnap 0.6.3 "available release 0.9.0 installable" --snapshot
+check floorsnap 0.6.3 "available release 0.9.0 installable"
+check floorsnap 0.9.0 "unsupported 99.0" --snapshot
+check snaponly 0.6.0 "available release 0.6.1 installable" --snapshot
+check floorboth 0.6.3 "available release 0.8.0 installable bridge" --snapshot
+check floorboth 0.8.0 "unsupported 99.0" --snapshot
 
 # Sources.
 check site 0.6.0 "available release 0.6.1 installable"

@@ -23,6 +23,11 @@
 #              (bundle-check.sh keeps it in line with the built executables).
 # Refuses drafts: the page must never link to a download that isn't public.
 #
+# When a release needs a newer macOS than the last one, add the last release
+# that didn't to the feed's "bridges" by hand, keeping its minimumSystemVersion,
+# and set the feed's minimumUpdater to 2. Older Macs are then offered that
+# release. The bridge must contain updater version 2 or later (after 0.6.3).
+#
 # Writes $MOCKTAB_WEB/latest.json (default: ../mocktab-web beside this repo)
 # and commits it there. Does not push. Sets schema 1 once both entries carry
 # a checksum, and refuses to commit a feed that fails feed-check.sh.
