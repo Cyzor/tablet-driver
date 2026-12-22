@@ -58,6 +58,7 @@ extension DisplayView {
                     Slider(
                         value: settings.recordingBinding(
                             String(localized: "Display Brightness", comment: "Undo action name: display calibration/mapping control in the Displays pane"),
+                            returning: false,
                             // Before the user ever touches the slider (-1), park
                             // the knob at the vendor default without sending.
                             get: { Double(settings.displayBrightness >= 0 ? settings.displayBrightness : 75) },
@@ -80,6 +81,7 @@ extension DisplayView {
                     Spacer()
                     Picker("Color Space", selection: settings.recordingBinding(
                         String(localized: "Display Color Space", comment: "Undo action name: display calibration/mapping control in the Displays pane"),
+                        returning: false,
                         get: { settings.displayColorMode >= 0 ? settings.displayColorMode : 0 },
                         undoGet: { settings.displayColorMode },
                         set: { settings.displayColorMode = $0 })) {
@@ -106,6 +108,7 @@ extension DisplayView {
                         Slider(
                             value: settings.recordingBinding(
                                 String(localized: "Display Contrast", comment: "Undo action name: display calibration/mapping control in the Displays pane"),
+                                returning: false,
                                 get: { Double(settings.displayContrast >= 0 ? settings.displayContrast : 50) },
                                 undoGet: { Double(settings.displayContrast) },
                                 set: { settings.displayContrast = Int($0.rounded()) }),
@@ -126,6 +129,7 @@ extension DisplayView {
                         Spacer()
                         Picker("Gamma", selection: settings.recordingBinding(
                             String(localized: "Display Gamma", comment: "Undo action name: display calibration/mapping control in the Displays pane"),
+                            returning: false,
                             get: { settings.displayGamma >= 0 ? settings.displayGamma : 22 },
                             undoGet: { settings.displayGamma },
                             set: { settings.displayGamma = $0 })) {

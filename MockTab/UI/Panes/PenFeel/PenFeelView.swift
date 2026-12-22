@@ -243,7 +243,7 @@ struct PenFeelView: View {
     @ViewBuilder
     private var pressureCurveSection: some View {
         Section {
-            PressureCurveCanvas(tool: tool)
+            PressureCurveCanvas(settings: settings, tool: tool)
                 .frame(height: 180)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
@@ -253,7 +253,7 @@ struct PenFeelView: View {
                     let tool = self.tool  // undo targets this pen, not whichever is active later
                     let old = tool.pressureCurve
                     tool.pressureCurve = .linear
-                    tool.recordToggle(String(localized: "Linear Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .linear) { tool.pressureCurve = $0 }
+                    settings.recordToggle(String(localized: "Linear Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .linear) { tool.pressureCurve = $0 }
                 }
                 .help(
                     "Linear response. Equal pen force produces equal pressure output. Best for general use.")
@@ -261,7 +261,7 @@ struct PenFeelView: View {
                     let tool = self.tool  // undo targets this pen, not whichever is active later
                     let old = tool.pressureCurve
                     tool.pressureCurve = .soft
-                    tool.recordToggle(String(localized: "Soft Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .soft) { tool.pressureCurve = $0 }
+                    settings.recordToggle(String(localized: "Soft Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .soft) { tool.pressureCurve = $0 }
                 }
                 .help(
                     "Soft response. Light pressure reaches full output quickly. Good for loose, expressive work.")
@@ -269,7 +269,7 @@ struct PenFeelView: View {
                     let tool = self.tool  // undo targets this pen, not whichever is active later
                     let old = tool.pressureCurve
                     tool.pressureCurve = .firm
-                    tool.recordToggle(String(localized: "Firm Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .firm) { tool.pressureCurve = $0 }
+                    settings.recordToggle(String(localized: "Firm Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .firm) { tool.pressureCurve = $0 }
                 }
                 .help(
                     "Firm response. It takes more force to reach full output. Good for precise detail work.")
@@ -337,7 +337,7 @@ struct PenFeelView: View {
     private func applyToolReset(_ new: ToolResetState, undoTo old: ToolResetState, on tool: ToolSettings) {
         (tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
          tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse) = new
-        tool.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
+        settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applyToolReset(old, undoTo: new, on: tool)
         }
     }
@@ -538,6 +538,7 @@ private struct PressureCurveCanvas: View {
     @Environment(\.controlActiveState) private var controlActiveState
     private var accent: Color { .windowAccent(controlActiveState) }
 
+    let settings: TabletSettings
     @ObservedObject var tool: ToolSettings
 
     @State private var draggingP1 = false
@@ -573,7 +574,7 @@ private struct PressureCurveCanvas: View {
                         // Register one undo entry for the entire drag
                         if draggingP1 || draggingP2, let dragCurve {
                             tool.pressureCurve = dragCurve
-                            tool.recordToggle(String(localized: "Pressure Curve"), from: self.pressureCurveSnapshot, to: tool.pressureCurve) {
+                            settings.recordToggle(String(localized: "Pressure Curve"), from: self.pressureCurveSnapshot, to: tool.pressureCurve) {
                                 tool.pressureCurve = $0
                             }
                         }
@@ -648,7 +649,7 @@ private struct PressureCurveCanvas: View {
                 }
                 guard curve.p1 != tool.pressureCurve.p1 || curve.p2 != tool.pressureCurve.p2 else { return }
                 tool.pressureCurve = curve
-                tool.recordToggle(String(localized: "Pressure Curve"), from: snapshot, to: curve) { tool.pressureCurve = $0 }
+                settings.recordToggle(String(localized: "Pressure Curve"), from: snapshot, to: curve) { tool.pressureCurve = $0 }
             }
         )
     }
@@ -666,7 +667,7 @@ private struct PressureCurveCanvas: View {
         }
         guard curve.p1 != tool.pressureCurve.p1 || curve.p2 != tool.pressureCurve.p2 else { return }
         tool.pressureCurve = curve
-        tool.recordToggle(String(localized: "Pressure Curve"), from: snapshot, to: curve) { tool.pressureCurve = $0 }
+        settings.recordToggle(String(localized: "Pressure Curve"), from: snapshot, to: curve) { tool.pressureCurve = $0 }
     }
 
     // MARK: - Drawing helpers

@@ -45,15 +45,17 @@ extension LEDSwatch {
 @MainActor private final class LEDUndoCoalescer {
     private var snapshot: ControlSlot.LEDColor?
     private var hasSnapshot = false
+    private var place: TabletSettings.PlaceOfEdit?
     private var pending: DispatchWorkItem?
 
     func noteChange(
-        settings: TabletSettings, label: String,
+        settings: TabletSettings, label: String, returning: Bool,
         current: ControlSlot.LEDColor?, restore: @escaping (ControlSlot.LEDColor?) -> Void
     ) {
         if !hasSnapshot {
             snapshot = current
             hasSnapshot = true
+            place = returning ? settings.placeOfEdit() : nil
         }
         pending?.cancel()
         // Holds the coalescer, so an edit made just before the control
@@ -65,7 +67,7 @@ extension LEDSwatch {
                 let snap = snapshot
                 hasSnapshot = false
                 snapshot = nil
-                settings.record(label) { restore(snap) }
+                settings.record(label, at: place) { restore(snap) }
             }
         }
         pending = work
@@ -134,6 +136,8 @@ struct LEDColorControl: View, Equatable {
     let defaultWire: (r: UInt8, g: UInt8, b: UInt8)
     let undoLabel: String
     let settings: TabletSettings
+    /// False for a light every profile shares; see `TabletSettings.record`.
+    var undoReturns = true
     var palette: [LEDSwatch] = LEDSwatch.xencelabsPalette
 
     @State private var coalescer = LEDUndoCoalescer()
@@ -337,7 +341,7 @@ struct LEDColorControl: View, Equatable {
 
     private func setColor(_ newValue: ControlSlot.LEDColor?) {
         coalescer.noteChange(
-            settings: settings, label: undoLabel, current: color,
+            settings: settings, label: undoLabel, returning: undoReturns, current: color,
             restore: { self.color = $0 })
         color = newValue
     }

@@ -369,7 +369,7 @@ struct ButtonsView: View {
         target.touchRingActiveSlotIndex2 = new.touchRingActiveSlot2
         target.rotaries = new.rotaries
         target.reverseRingDirection = new.reverseRingDirection
-        settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
+        target.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applyButtonSettingsReset(old, undoTo: new, on: target)
         }
     }

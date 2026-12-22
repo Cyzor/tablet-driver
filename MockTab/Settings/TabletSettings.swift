@@ -74,8 +74,17 @@ final class TabletSettings: ObservableObject {
     /// menu showing stale, orphaned undo entries. Companion devices (the
     /// Xencelabs Quick Keys puck) explicitly adopt their owner's manager so
     /// the two share one undo timeline within the same window — hence this
-    /// stays settable rather than a `let`.
-    var undoManager: UndoManager? = UndoManager()
+    /// stays settable rather than a `let`; see `shareUndo(with:)`.
+    private(set) var undoManager: UndoManager? = UndoManager()
+
+    /// The device whose undo manager this companion shares.
+    private weak var undoOwner: TabletSettings?
+
+    /// Joins `owner`'s undo timeline, for a companion shown in its window.
+    func shareUndo(with owner: TabletSettings) {
+        undoManager = owner.undoManager
+        undoOwner = owner
+    }
 
     let ud = UserDefaults.standard
     /// Decides which layer a setting reads from and where an edit goes.
@@ -88,7 +97,6 @@ final class TabletSettings: ObservableObject {
     /// swapped by TabletManager on tool-enter.
     @Published var activeTool: ToolSettings = ToolSettings(prefix: "device-default.") {
         didSet {
-            activeTool.undoManager = undoManager
             // Tool swaps can happen while any app is frontmost, so the layers
             // follow the effective override, not the chip-bar selection.
             configureToolLayers(activeTool)
@@ -116,7 +124,6 @@ final class TabletSettings: ObservableObject {
                 isMouse: isMouse,
                 toolID: id)
         }
-        ts.undoManager = undoManager
         configureToolLayers(ts)
         ts.reload()
         toolCache[id] = ts
@@ -1044,7 +1051,6 @@ final class TabletSettings: ObservableObject {
             loadAppOverrides()
         }
         activeTool = lastUsedTool()
-        activeTool.undoManager = undoManager
         reloadAll()
     }
 
@@ -1077,7 +1083,6 @@ final class TabletSettings: ObservableObject {
         devicePrefix = prefix
         toolCache.removeAll()
         activeTool = lastUsedTool()
-        activeTool.undoManager = undoManager
         // Clear undo stack to prevent cross-device undo entries
         undoManager?.removeAllActions()
         loadProfileList()
@@ -1180,55 +1185,75 @@ final class TabletSettings: ObservableObject {
 
 }
 
-extension TabletSettings: UndoRecording {}
-
 // MARK: - Undo registration
 
-/// Undo and redo for a settings object, shared by `TabletSettings` and
-/// `ToolSettings`, which each hold the device's undo manager.
-@MainActor
-protocol UndoRecording: AnyObject {
-    var undoManager: UndoManager? { get }
-}
-
-extension UndoRecording {
-    /// Registers an undoable action with the current undoManager.
+extension TabletSettings {
+    /// Registers an undoable action with the device's undo manager.
     ///
-    /// `NSUndoManager` treats any `registerUndo` call made while it is
-    /// actively undoing as belonging to the *redo* stack — so an `undo`
-    /// closure that itself calls `record(...)` again (typically by calling
-    /// the same mutating method with before/after swapped, as
-    /// `recordAreaDrag` and `renameAppOverride` already do) gets real,
-    /// indefinite undo/redo toggling for free. Call sites whose `undo`
-    /// closure is a one-shot "restore to the old value" (most property
-    /// setters) won't redo unless they're written the same self-recursive
-    /// way. The undo block is responsible for restoring state; `persist()`
-    /// fires normally either way.
-    func record(_ actionName: String, undo: @escaping () -> Void) {
+    /// Undoing first goes back to the profile and app selected now, so a
+    /// replayed edit lands where it was made. `returning: false` is for what
+    /// every profile shares (the settings `SettingsRules.isTabletOnly` names)
+    /// and for undos that restore stored values or profiles themselves.
+    ///
+    /// `NSUndoManager` files a registration made while it's undoing as the
+    /// redo, so an `undo` closure that calls `record` again, usually through
+    /// the same method with before and after swapped, also redoes. The
+    /// closure restores the state; `persist()` runs as for any edit.
+    func record(_ actionName: String, returning: Bool = true, undo: @escaping () -> Void) {
+        record(actionName, at: returning ? placeOfEdit() : nil, undo: undo)
+    }
+
+    /// `record` for an edit registered after it was made, with the place it
+    /// was made in.
+    func record(_ actionName: String, at place: PlaceOfEdit?, undo: @escaping () -> Void) {
         guard let um = undoManager else { return }
         um.setActionName(actionName)
-        um.registerUndo(withTarget: self) { [weak self] target in
-            // Liveness check only — don't replay undo against a deallocated
-            // settings object. `self` itself is deliberately unused.
-            guard self != nil else { return }
-            undo()
+        um.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated {
+                if let place, !target.goBack(to: place) { return }
+                undo()
+            }
         }
     }
 
-    /// Records an undoable/redoable change to a single value, given its old
-    /// and new states and a closure that applies either one. Each invocation
-    /// (by Undo or by Redo) re-registers itself with the two values swapped,
-    /// so the change toggles back and forth indefinitely — the mechanical
-    /// shape most `record(...)` call sites in this codebase already have
-    /// (`let old = x; x = new; record("Name") { self.x = old }`), just
-    /// generalized so it also supports redo. Prefer this over calling
-    /// `record` directly for a plain property swap; use `record` directly
-    /// when the change touches more than one value (see e.g.
-    /// `removeAppOverride`).
-    func recordToggle<T>(_ actionName: String, from oldValue: T, to newValue: T, apply: @escaping (T) -> Void) {
-        record(actionName) { [weak self] in
+    /// Records an undoable and redoable change to one value, given a closure
+    /// that applies either state. For a change to several values, use `record`
+    /// (see `removeAppOverride`).
+    func recordToggle<T>(
+        _ actionName: String, from oldValue: T, to newValue: T, returning: Bool = true, apply: @escaping (T) -> Void
+    ) {
+        record(actionName, returning: returning) { [weak self] in
             apply(oldValue)
-            self?.recordToggle(actionName, from: newValue, to: oldValue, apply: apply)
+            self?.recordToggle(actionName, from: newValue, to: oldValue, returning: returning, apply: apply)
         }
+    }
+
+    /// The profile and app an edit was made in.
+    struct PlaceOfEdit {
+        var profile: UUID?
+        var app: AppOverride?
+    }
+
+    func placeOfEdit() -> PlaceOfEdit { PlaceOfEdit(profile: activeProfile?.id, app: activeAppOverride) }
+
+    /// Selects the profile and app an edit was made in. False, changing
+    /// nothing in that place, when either is gone.
+    private func goBack(to place: PlaceOfEdit) -> Bool {
+        if activeProfile?.id != place.profile {
+            let profile = profiles.first { $0.id == place.profile }
+            guard profile != nil || place.profile == nil else { return false }
+            activate(profile)
+        }
+        if let owner = undoOwner {
+            // The owner's window shows one app for both devices.
+            owner.selectAppOverride(bundleID: place.app?.bundleID)
+            followAppOverride(bundleID: place.app?.bundleID, appName: place.app?.appName)
+        } else {
+            selectAppOverride(bundleID: place.app?.bundleID)
+        }
+        guard activeAppOverride?.bundleID == place.app?.bundleID else { return false }
+        // The edit may belong to a pen other than the one in use.
+        toolCache.values.forEach(configureToolLayers)
+        return true
     }
 }

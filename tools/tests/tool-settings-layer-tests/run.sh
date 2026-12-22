@@ -1,7 +1,7 @@
 #!/bin/sh
 # Compile and run the per-pen settings layer checks against the real
-# ToolSettings. The stub supplies the logger and the undo protocol, which
-# live in TabletSettings.swift alongside most of the app's dependencies.
+# ToolSettings. The stub supplies the logger, which
+# lives in TabletSettings.swift alongside most of the app's dependencies.
 set -e
 
 DIR="$(cd "$(dirname "$0")" && pwd)"

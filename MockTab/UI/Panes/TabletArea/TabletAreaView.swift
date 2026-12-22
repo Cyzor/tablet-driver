@@ -421,7 +421,7 @@ struct TabletAreaView: View {
         guard toX != undoX || toY != undoY else { return }
         settings.parallaxOffsetX = toX
         settings.parallaxOffsetY = toY
-        settings.record(name) {
+        settings.record(name, returning: false) {
             self.applyParallaxChange(
                 toX: undoX, toY: undoY, undoX: toX, undoY: toY, name: name)
         }
@@ -549,7 +549,7 @@ struct TabletAreaView: View {
         entries.removeAll { $0.key == key }
         settings.calibrationEntries = entries
         let newJSON = settings.calibrationJSON
-        settings.recordToggle(String(localized: "Reset Calibration", comment: "Undo action name: clearing calibration data in the Tablet Area pane"), from: oldJSON, to: newJSON) {
+        settings.recordToggle(String(localized: "Reset Calibration", comment: "Undo action name: clearing calibration data in the Tablet Area pane"), from: oldJSON, to: newJSON, returning: false) {
             settings.calibrationJSON = $0
         }
         tabletManager.activeContext?.injector.invalidateCalibrationCache()

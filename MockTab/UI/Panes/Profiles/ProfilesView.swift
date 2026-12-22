@@ -262,7 +262,7 @@ struct ProfilesView: View {
                 pendingImport = nil
                 do {
                     importResult = try ConfigurationImport.apply(chosen, manager: tabletManager) { name, action in
-                        settings.record(name, undo: action)
+                        settings.record(name, returning: false, undo: action)
                     }
                 } catch {
                     importError = error.localizedDescription
@@ -442,7 +442,7 @@ struct ProfilesView: View {
             // a stale captured `preset` (old name) would stop matching after
             // the first rename. Re-fetch the live profile by id each time
             // this fires, so repeated undo/redo cycles keep working.
-            settings.recordToggle(String(localized: "Rename Profile", comment: "Undo action name: renaming a preset in the Profiles pane"), from: oldName, to: trimmed) { name in
+            settings.recordToggle(String(localized: "Rename Profile", comment: "Undo action name: renaming a preset in the Profiles pane"), from: oldName, to: trimmed, returning: false) { name in
                 guard let current = settings.profiles.first(where: { $0.id == presetID }) else { return }
                 settings.renameProfile(current, to: name)
             }

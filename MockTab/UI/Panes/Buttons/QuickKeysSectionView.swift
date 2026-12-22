@@ -178,6 +178,7 @@ struct QuickKeysSectionView: View {
                     // as much as the protocol notes actually establish.
                     Picker("Rotation", selection: settings.recordingBinding(
                         String(localized: "Quick Keys Rotation", comment: "Undo action name: Quick Keys hardware setting in the Buttons pane"),
+                        returning: false,
                         get: { settings.quickKeysOrientation >= 0 ? settings.quickKeysOrientation : 0 },
                         set: { settings.quickKeysOrientation = $0 })) {
                         Text("Standard", comment: "Quick Keys rotation: unrotated").tag(0)
@@ -198,6 +199,7 @@ struct QuickKeysSectionView: View {
                     Spacer()
                     Picker("OLED Brightness", selection: settings.recordingBinding(
                         String(localized: "Quick Keys OLED Brightness", comment: "Undo action name: Quick Keys hardware setting in the Buttons pane"),
+                        returning: false,
                         get: { settings.quickKeysOledBrightness >= 0 ? settings.quickKeysOledBrightness : 3 },
                         set: { settings.quickKeysOledBrightness = $0 })) {
                         Text("Off", comment: "Quick Keys screen brightness level").tag(0)
@@ -220,7 +222,9 @@ struct QuickKeysSectionView: View {
                     // sleepTimerPayload sends (0 = never sleep) — no index
                     // mapping in between to get wrong.
                     Picker("Sleep After", selection: settings.recordingBinding(
-                        String(localized: "Quick Keys Sleep Timer", comment: "Undo action name: Quick Keys hardware setting in the Buttons pane"),                    get: { settings.quickKeysSleepMinutes >= 0 ? settings.quickKeysSleepMinutes : 60 },
+                        String(localized: "Quick Keys Sleep Timer", comment: "Undo action name: Quick Keys hardware setting in the Buttons pane"),
+                        returning: false,
+                        get: { settings.quickKeysSleepMinutes >= 0 ? settings.quickKeysSleepMinutes : 60 },
                         set: { settings.quickKeysSleepMinutes = $0 })) {
                         Text("30 minutes", comment: "Quick Keys sleep timer choice").tag(30)
                         Text("60 minutes", comment: "Quick Keys sleep timer choice").tag(60)

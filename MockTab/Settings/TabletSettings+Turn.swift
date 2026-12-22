@@ -213,7 +213,7 @@ extension TabletSettings {
 
     /// Undo puts every layer back as it was before the turn; redo, after.
     private func recordTurn(_ name: String, from before: TurnSnapshot, to after: TurnSnapshot) {
-        record(name) { [weak self] in
+        record(name, returning: false) { [weak self] in
             self?.restore(before)
             self?.recordTurn(name, from: after, to: before)
         }

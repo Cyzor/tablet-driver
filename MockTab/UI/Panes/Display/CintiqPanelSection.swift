@@ -122,7 +122,7 @@ struct CintiqPanelSection: View {
                 let value = Int(new.rounded())
                 guard value != old else { return }
                 set(value)
-                settings?.recordToggle(undoName, from: old, to: value, apply: set)
+                settings?.recordToggle(undoName, from: old, to: value, returning: false, apply: set)
             })
     }
 }

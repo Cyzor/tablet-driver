@@ -14,16 +14,14 @@ import TabletKit
 extension TabletSettings {
     /// Creates a binding that registers an undo entry for each change.
     ///
-    /// Undo is always recorded against this `TabletSettings` — its
-    /// `undoManager` is reliably wired by `SettingsWindowController`,
-    /// whereas `ToolSettings.undoManager` can be nil (e.g. before
-    /// proximity entry) and would drop the registration silently.
+    /// `returning: false` marks a setting every profile shares; see `record`.
     /// For bindings that mutate a `ToolSettings`, pass `toolOwned: true`
     /// so `objectWillChange` propagates — tool mutations don't reach
     /// `settings.objectWillChange` automatically.
     func recordingBinding<T: Sendable>(
         _ name: String,
         toolOwned: Bool = false,
+        returning: Bool = true,
         get: @escaping @MainActor @Sendable () -> T,
         set: @escaping @MainActor @Sendable (T) -> Void
     ) -> Binding<T> {
@@ -32,7 +30,7 @@ extension TabletSettings {
             set: { newValue in
                 MainActor.assumeIsolated {
                     let oldValue = get()
-                    self.applyRecordedChange(name, value: newValue, undoTo: oldValue, toolOwned: toolOwned, set: set)
+                    self.applyRecordedChange(name, value: newValue, undoTo: oldValue, toolOwned: toolOwned, returning: returning, set: set)
                 }
             }
         )
@@ -45,6 +43,7 @@ extension TabletSettings {
     func recordingBinding<T: Equatable & Sendable>(
         _ name: String,
         toolOwned: Bool = false,
+        returning: Bool = true,
         get: @escaping @MainActor @Sendable () -> T,
         undoGet: (@MainActor @Sendable () -> T)? = nil,
         set: @escaping @MainActor @Sendable (T) -> Void
@@ -55,7 +54,7 @@ extension TabletSettings {
                 MainActor.assumeIsolated {
                     guard newValue != get() else { return }
                     let oldValue = undoGet?() ?? get()
-                    self.applyRecordedChange(name, value: newValue, undoTo: oldValue, toolOwned: toolOwned, set: set)
+                    self.applyRecordedChange(name, value: newValue, undoTo: oldValue, toolOwned: toolOwned, returning: returning, set: set)
                 }
             }
         )
@@ -67,13 +66,13 @@ extension TabletSettings {
     /// shape as `recordToggle`, just also handling the `toolOwned`
     /// `objectWillChange` propagation `recordingBinding` needs.
     private func applyRecordedChange<T>(
-        _ name: String, value: T, undoTo oldValue: T, toolOwned: Bool,
+        _ name: String, value: T, undoTo oldValue: T, toolOwned: Bool, returning: Bool,
         set: @escaping @MainActor @Sendable (T) -> Void
     ) {
         set(value)
         if toolOwned { self.objectWillChange.send() }
-        self.record(name) { [weak self] in
-            self?.applyRecordedChange(name, value: oldValue, undoTo: value, toolOwned: toolOwned, set: set)
+        self.record(name, returning: returning) { [weak self] in
+            self?.applyRecordedChange(name, value: oldValue, undoTo: value, toolOwned: toolOwned, returning: returning, set: set)
         }
     }
 }

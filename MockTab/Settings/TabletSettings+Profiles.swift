@@ -54,7 +54,7 @@ extension TabletSettings {
         let index = profiles.firstIndex(where: { $0.id == profile.id }).map { $0 + 1 } ?? profiles.count
         profiles.insert(copy, at: index)
         saveProfileList()
-        record(String(localized: "Duplicate Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
+        record(String(localized: "Duplicate Profile", comment: "Undo action name for a preset/profile change"), returning: false) { [weak self] in
             guard let self, let current = self.profiles.first(where: { $0.id == copy.id }) else { return }
             self.deleteProfileRecordingUndo(current)
         }
@@ -102,7 +102,7 @@ extension TabletSettings {
 
         deleteProfile(profile)
 
-        record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
+        record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change"), returning: false) { [weak self] in
             guard let self else { return }
             let restored = profile
             if let index, index <= self.profiles.count {
@@ -113,7 +113,7 @@ extension TabletSettings {
             for (key, value) in snapshot { self.ud.set(value, forKey: key) }
             self.saveProfileList()
             if wasActive { self.activate(restored) }
-            self.record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change")) { [weak self] in
+            self.record(String(localized: "Delete Profile", comment: "Undo action name for a preset/profile change"), returning: false) { [weak self] in
                 self?.deleteProfileRecordingUndo(restored)
             }
         }
@@ -124,14 +124,14 @@ extension TabletSettings {
     /// profile back, with anything edited in it, and activates it again.
     func recordSaveProfile(_ profile: Profile, previous previousID: UUID?) {
         let name = String(localized: "Save Profile", comment: "Undo action name: creating a new named preset in the Profiles pane")
-        record(name) { [weak self] in
+        record(name, returning: false) { [weak self] in
             guard let self else { return }
             let stored = self.storedValues(withPrefix: self.profileKeyPrefix(profile))
             let current = self.profiles.first(where: { $0.id == profile.id }) ?? profile
             let index = self.profiles.firstIndex(where: { $0.id == profile.id })
             self.deleteProfile(current)
             self.activate(previousID.flatMap { id in self.profiles.first(where: { $0.id == id }) })
-            self.record(name) { [weak self] in
+            self.record(name, returning: false) { [weak self] in
                 guard let self else { return }
                 if let index, index <= self.profiles.count {
                     self.profiles.insert(current, at: index)
@@ -164,7 +164,7 @@ extension TabletSettings {
         if activeID != nil { activate(nil) }
 
         let name = String(localized: "Delete All Profiles", comment: "Undo action name: Option-click Delete All in the Profiles pane")
-        record(name) { [weak self] in
+        record(name, returning: false) { [weak self] in
             guard let self else { return }
             for (key, value) in snapshot { self.ud.set(value, forKey: key) }
             self.profiles = captured
@@ -172,7 +172,7 @@ extension TabletSettings {
             if let activeID, let restored = captured.first(where: { $0.id == activeID }) {
                 self.activate(restored)
             }
-            self.record(name) { [weak self] in self?.deleteAllProfilesRecordingUndo() }
+            self.record(name, returning: false) { [weak self] in self?.deleteAllProfilesRecordingUndo() }
         }
     }
 

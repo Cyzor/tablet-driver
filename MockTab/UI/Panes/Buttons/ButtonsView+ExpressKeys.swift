@@ -297,7 +297,7 @@ extension ButtonsView {
     var quickKeysSection: some View {
         if companionProductID == DeviceCompanions.expressKeyRemoteProductID,
            let companion = companionContext {
-            let _ = (companion.settings.undoManager = settings.undoManager)
+            let _ = companion.settings.shareUndo(with: settings)
             ButtonsView(
                 settings: companion.settings, tabletManager: tabletManager, registry: registry,
                 instanceKey: companion.instanceKey, isEmbeddedRemote: true)
@@ -306,7 +306,7 @@ extension ButtonsView {
             // window's controller, which wires only its own settings to the
             // window undo manager — the companion borrows it here or its
             // edits record no undo actions at all.
-            let _ = (companionSettings.undoManager = settings.undoManager)
+            let _ = companionSettings.shareUndo(with: settings)
             // Editable regardless of connection, same as the pen/bezel
             // sections — the companion's capability spec is already known
             // from its stub, so there's no reason to block edits just
@@ -415,7 +415,7 @@ extension ButtonsView {
                             set: { settings.bezelLEDColorValue = $0 }),
                         defaultWire: (r: 0xF7, g: 0x00, b: 0x00),
                         undoLabel: "Bezel Button Backlight",
-                        settings: settings)
+                        settings: settings, undoReturns: false)
                         .equatable()
                         // Ease off the window edge a touch — flush-trailing
                         // reads cramped next to the bordered rows above.

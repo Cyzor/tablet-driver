@@ -299,11 +299,6 @@ final class ToolSettings: ObservableObject {
     /// equivalent `*LoadFailed` flags.
     var pressureCurveLoadFailed = false
 
-    /// Undo manager shared with the owning `TabletSettings` instance (see
-    /// its `undoManager` for why this is the device's own manager, not
-    /// something each window creates).
-    weak var undoManager: UndoManager?
-
     /// The tool these settings belong to; nil for the tablet-wide set.
     let toolID: String?
 
@@ -445,5 +440,3 @@ final class ToolSettings: ObservableObject {
         pressureCurve = curve
     }
 }
-
-extension ToolSettings: UndoRecording {}

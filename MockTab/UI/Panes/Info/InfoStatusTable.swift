@@ -390,6 +390,7 @@ extension InfoView {
                 String(localized: "Sleep Timer", comment: "Quick Keys auto-sleep timer row label"),
                 selection: settings.recordingBinding(
                     String(localized: "Sleep Timer", comment: "Quick Keys auto-sleep timer row label"),
+                    returning: false,
                     get: { max(settings.wirelessSleepMinutes, 0) },
                     set: { settings.wirelessSleepMinutes = $0 })
             ) {
