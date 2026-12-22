@@ -326,7 +326,6 @@ extension SettingKey {
         // App-wide.
         SettingKey("_knownTablets", .registry, .data),
         SettingKey("_instanceClaims", .registry, .data),
-        SettingKey("_hardwareSerials", .registry, .data),
         SettingKey("_captureFingerprintSalt", .registry, .data),
         SettingKey("_lastLaunchedBuild", .registry, .string),
         SettingKey("_settingsLayout", .registry, .int),
@@ -352,6 +351,7 @@ extension SettingKey {
         SettingKey("touchStrip2Mode", .tablet, .string, retired: true),
         SettingKey("touchAbsoluteMode", .appWide, .bool, retired: true),
         SettingKey("experimentalBackgroundActivationWorkaround", .appWide, .bool, retired: true),
+        SettingKey("_hardwareSerials", .registry, .data, retired: true),
         SettingKey("_placeholderSerialInstancesMerged", .registry, .bool, retired: true),
         SettingKey("_quickKeysDongleIdentityMerged", .registry, .bool, retired: true),
     ]

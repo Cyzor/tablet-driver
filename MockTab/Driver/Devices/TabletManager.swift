@@ -1347,11 +1347,6 @@ extension TabletManager: TabletSessionDelegate {
             comment: "Shown when IOHIDDeviceOpen fails, with the IOReturn code substituted")
     }
 
-    func session(_ session: TabletSession, transport: TabletTransport, didReadSerial serial: UInt32) {
-        guard let probe = transportProbes[transport.id] else { return }
-        DeviceRegistry.shared.recordHardwareSerial(serial, forDevice: probe.productID)
-    }
-
     func session(_ session: TabletSession, transport: TabletTransport, didPairWith productID: Int) {
         sessionDrivers[transport.id]?.pairedTabletChanged()
         guard let probe = transportProbes[transport.id] else { return }
