@@ -263,36 +263,20 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // Set synchronously: pen points inject inline on this thread, so
         // the main-actor Task below loses the race by ~6 ms, and
         // `postProximityEvent` reads the tool code (losing it reported the Art
-        // Pen as a Grip Pen, and apps ignored its rotation). The main-actor
-        // block needs the code this one replaced.
-        let previousToolCode = context?.injector.enterTool(identity)
+        // Pen as a Grip Pen, and apps ignored its rotation).
+        context?.injector.enterTool(identity)
         // Only handed back to main.
         nonisolated(unsafe) let device = device
         Task { @MainActor [weak manager, weak context] in
             guard manager != nil, let context else { return }
-            Self.toolEnteredOnMain(identity, previousToolCode: previousToolCode, context: context, device: device)
+            Self.toolEnteredOnMain(identity, context: context, device: device)
         }
     }
 
     @MainActor
     private static func toolEnteredOnMain(
-        _ identity: ToolIdentity, previousToolCode: UInt16?, context: DeviceContext, device: IOHIDDevice?
+        _ identity: ToolIdentity, context: DeviceContext, device: IOHIDDevice?
     ) {
-        // A different tool just came into range, so the previous one is off
-        // the tablet and anything it was holding must come up. Hop to
-        // HIDThread: the held-button state is confined there, same as
-        // `releaseOnAppSwitch`. See `releaseBindingHeldButton` for why a
-        // tool change is the right trigger and proximity exit is not.
-        //
-        // Compares the pre-overwrite value: the injector already holds
-        // this tool's code, so reading it here would make every swap look
-        // like "same tool" and strand the outgoing tool's held buttons.
-        if identity.toolCode != previousToolCode {
-            let injector = context.injector
-            HIDThread.shared.perform {
-                injector.releaseHeldStateForToolChange()
-            }
-        }
         // Each published value changes only when the tool's differs, so a
         // repeated enter from the same tool doesn't redraw the panes.
         if context.activeToolSerial != identity.serial { context.activeToolSerial = identity.serial }

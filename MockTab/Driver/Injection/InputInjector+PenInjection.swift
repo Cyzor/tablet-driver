@@ -625,16 +625,16 @@ extension InputInjector {
                     button: .right, at: location,
                     snapshot: snapshot)
             }
-            if (lastUSBMouseMask & 0x04) != 0 {
-                if let e = CGEvent(
-                    mouseEventSource: sessionSource, mouseType: .otherMouseUp,
-                    mouseCursorPosition: location, mouseButton: .center)
-                {
-                    e.flags = currentEventFlags
-                    finalizeAndPost(e)
-                }
-            }
+            // The rest release the action they pressed. Cleared first, so
+            // the quiescence check sees them up.
+            let held = lastUSBMouseMask
             lastUSBMouseMask = 0
+            let tool = snapshot.activeTool
+            for (bit, binding) in [
+                (UInt8(0x04), tool.penButton3Binding), (0x08, tool.penButton4Binding), (0x10, tool.penButton5Binding),
+            ] where held & bit != 0 {
+                fireButtonAction(binding, down: false, at: location, snapshot: snapshot)
+            }
         }
         if lastMiddleDown {
             if let e = CGEvent(
@@ -684,7 +684,7 @@ extension InputInjector {
     }
 
     /// The previous tool is off the tablet, so release what it held.
-    func releaseHeldStateForToolChange() {
+    private func releaseHeldStateForToolChange() {
         ThreadContract.expectPenThread()
         guard let snap = injectionSnapshot else { return }
         let loc = currentCursorPosition()
@@ -740,10 +740,11 @@ extension InputInjector {
 
     /// A tool came into range, or its identity arrived after it did. Set
     /// synchronously, since pen points inject inline on this thread, and
-    /// `postProximityEvent` reads the tool code. Returns the code it replaced.
-    func enterTool(_ identity: ToolIdentity) -> UInt16 {
+    /// `postProximityEvent` reads the tool code.
+    func enterTool(_ identity: ToolIdentity) {
         ThreadContract.expectPenThread()
-        let previousToolCode = pen.toolCode
+        // Before the new tool's first point, which can press a button.
+        if identity.toolCode != pen.toolCode { releaseHeldStateForToolChange() }
         // Identity can arrive after the pen entered range: the PTK-x70 sends
         // none in its first frame, and the identity left over is the previous
         // pen's. Leave as the old tool, then re-enter as the new one.
@@ -759,7 +760,6 @@ extension InputInjector {
         if reenter {
             postProximityEvent(entering: true, at: shimLastScreen, eraser: activeToolIsEraser)
         }
-        return previousToolCode
     }
 
     /// True for a hovering eraser end lying flat, which leaves range if it
@@ -839,7 +839,9 @@ extension InputInjector {
         // Aux buttons have their own reports and outlive pen proximity. Keep
         // their press bindings and modifier contributions until the real up.
         flushPendingMouseUp()
-        hoverDragButton = nil
+        // A click held by a pad key keeps dragging when the pen returns. Side
+        // buttons clear theirs as they release below.
+        if !auxButtons.hasHeldControls { hoverDragButton = nil }
         // Pan View survives the exit: its button owns the gesture. Suspend so
         // re-entry doesn't jump; the release (or the safety net) ends it.
         if panScroll.isActive {
@@ -903,7 +905,8 @@ extension InputInjector {
         }
     }
 
-    /// Arm the lost-release backstop for a pan open at proximity exit.
+    /// Arm the lost-release backstop for a pan open at proximity exit. It
+    /// waits while any device holds a pad key, which may own the pan.
     func schedulePanScrollSafetyNet() {
         panScrollSafetyNetTimer.map { CFRunLoopTimerInvalidate($0) }
         let timer = CFRunLoopTimerCreateWithHandler(
@@ -911,7 +914,11 @@ extension InputInjector {
             CFAbsoluteTimeGetCurrent() + panScrollSafetyNetInterval,
             0, 0, 0
         ) { [weak self] _ in
-            self?.panScrollSafetyNetFired()
+            if Self.anyAuxControlHeld {
+                self?.schedulePanScrollSafetyNet()
+            } else {
+                self?.panScrollSafetyNetFired()
+            }
         }
         CFRunLoopAddTimer(HIDThread.shared.runLoop, timer, .commonModes)
         panScrollSafetyNetTimer = timer

@@ -74,7 +74,7 @@ final class SharedPanScrollState {
 /// | `heldKeyComboRefCounts` | pen binding posting a plain (non-modifier) `.keyCombo` key | `releaseAllHeldKeyComboKeys` via the same four paths as `groundTruthSyntheticFlags` above | Letter/number key stuck down system-wide until the app quits |
 /// | `heldAuxKeyComboRefCounts`, `SharedAuxModifierState` | aux binding posting a key/modifier | matching captured binding release, disconnect, quit; watchdogs when no control is held | Aux shortcut stuck down across devices |
 /// | `pen.lastTipDown` | curved pressure ≥ `tipPressureThreshold`, subject to `tipUpDebounceTimer` on release | tip-up in `inject` (debounce-confirmed), proximity exit (incl. the 1Hz watchdog's forced exit — the only release on an unplug with the tip down) | Stroke never ends; button reads held |
-/// | `hoverDragButton` | click binding down, or Click Lock | binding up edge, proximity exit, `releaseBindingHeldButton` on tool change/disconnect | Movement posts drags instead of hover |
+/// | `hoverDragButton` | click binding down, or Click Lock | binding up edge, proximity exit unless a pad key is held, `releaseBindingHeldButton` on tool change/disconnect | Movement posts drags instead of hover |
 /// | `clickLocked` | Click Lock press, or a Click Lock tip's first contact | next press or tip contact, proximity exit (`releaseClickLock`), tool change/disconnect | Left button stuck down |
 /// | `pen.tipClickSwallowed` | tip contact with the tip set to None, while Click Lock holds, during Pan View, or firing a contact-deferred button | tip lift, proximity exit, next tip contact | Next lift posts no mouseUp |
 /// | `touchdownHeld` / `touchdownWithheld` | tip contact with Drag Threshold on | travel past its radius or its hold time passed (replays the samples), tip lift (posts them at the touchdown point, then the release there), no room to hold more, proximity exit, next tip contact | Pointer pinned at the touchdown point; a later contact replays stale samples |
@@ -82,7 +82,7 @@ final class SharedPanScrollState {
 /// | `pen.barrelEraserButtons` / `pen.barrelEraserActive` | barrel button set to Eraser pressed / the switch to the eraser it causes | button release (the switch back waits for tip lift), proximity exit | Pen stays the eraser |
 /// | `lastMiddleDown`, `lastUSBMouseMask` / `usbMouseLeftHeld` | puck/KC-100 mouse button down | `releaseHeldPointerButtons` — proximity exit and tool change/disconnect | Mouse button stuck down |
 /// | `pendingMouseUp` (timer) | tip-up while still moving, tip-up assist enabled | tip re-down and proximity exit post it early (`flushPendingMouseUp`); deinit | mouseUp never posted — stroke stays open |
-/// | `panScroll` (PanScrollTracker) | `.scrollDrag` binding engaged | binding release edge; deliberately **survives** proximity blips (`suspend()`), `cancelPanScrollSafetyNet` + `panScrollSafetyNetTimer` backstop | Pen motion scrolls instead of moving cursor |
+/// | `panScroll` (PanScrollTracker) | `.scrollDrag` binding engaged | binding release edge; deliberately **survives** proximity blips (`suspend()`), `cancelPanScrollSafetyNet` + `panScrollSafetyNetTimer` backstop, which waits while a pad key is held | Pen motion scrolls instead of moving cursor |
 /// | `button1/2/3UpDebounceTimer`, `pen.lastButton1/2/3Down` | Xencelabs barrel-button up edge | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
 /// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0` | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `pen.lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
 /// | `proximityExitDebounceTimer` | Xencelabs range loss | pen returning in range, timer fire → `commitProximityExit`, deinit | Exit cleanup never runs |
@@ -97,7 +97,8 @@ final class SharedPanScrollState {
 /// Disconnect releases held buttons but invalidates no timers, so a timer
 /// armed at unplug still fires. That is safe by design:
 ///
-/// - Every timer is one-shot, so the window is bounded (at most 4 s).
+/// - Every timer is one-shot, so the window is bounded (at most 4 s, or as
+///   long as a pad key is held for a pan).
 /// - Handlers post the release, finishing the cleanup the disconnect skipped.
 /// - The injector outlives the device: `TabletManager` keeps the context and
 ///   its `injectionSnapshot`, which the handlers post through.
@@ -197,7 +198,7 @@ final class InputInjector: @unchecked Sendable {
 
     /// Any device still holds an aux control. The shared release must wait:
     /// Quick Keys only report changes, so a long hold looks idle.
-    fileprivate static var anyAuxControlHeld: Bool {
+    static var anyAuxControlHeld: Bool {
         liveInjectorsLock.withLock { live in
             for injector in live.table.allObjects {
                 if injector.auxButtons.hasHeldControls || injector.lastRingButtonDown
