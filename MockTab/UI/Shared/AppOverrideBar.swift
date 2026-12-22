@@ -90,8 +90,8 @@ struct AppOverrideBar: View {
     let domainKeys: Set<String>
     let productID: Int?
     /// Restores this pane's fields to shipped defaults on the Global layer.
-    /// While MockTab is frontmost it writes to the selected chip's layer, so
-    /// the Global chip's menu selects Global before calling it.
+    /// It writes to the selected chip's layer, so the Global chip's menu
+    /// selects Global before calling it.
     var onResetToDefaults: (() -> Void)? = nil
     /// Runs after an app chip's pane reset, for settings this pane shows that
     /// belong to another device.
@@ -620,7 +620,7 @@ struct AppOverrideBar: View {
             } else if let onResetToDefaults {
                 Button {
                     settings.selectAppOverride(bundleID: nil)
-                    onResetToDefaults()
+                    settings.editingSelection(onResetToDefaults)
                 } label: {
                     Label("Reset Pane to Defaults", systemImage: "arrow.counterclockwise")
                 }

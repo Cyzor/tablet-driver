@@ -36,6 +36,17 @@ extension TabletSettings {
         reloadAll()
     }
 
+    /// Runs `edit` on the profile and app selected in the window, though
+    /// another app may be in front: a menu command can come from a window in
+    /// the background, where writes otherwise go to the frontmost app.
+    func editingSelection(_ edit: () -> Void) {
+        guard !isSelfFrontmost else { return edit() }
+        let front = frontmostBundleID ?? ""
+        handleAppOverrideActivation(bundleID: Bundle.main.bundleIdentifier ?? "")
+        edit()
+        handleAppOverrideActivation(bundleID: front)
+    }
+
     /// Selects an override by bundle ID for viewing/editing in the UI without
     /// requiring the app to be frontmost.  Pass nil to return to device defaults.
     /// Changes the editing context (chip highlight, persist routing, UI panel values)

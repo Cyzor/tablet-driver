@@ -322,22 +322,24 @@ struct ButtonsView: View {
         // keys/dial exactly as the user had them, even though its rows are
         // folded into this same pane.
         if let companionSettings = companionContext?.settings {
-            let companionSettingsOld: ButtonSettingsState = (
-                companionSettings.expressKeyBindings, companionSettings.bezelButtonRaw,
-                companionSettings.touchRingButtonBinding,
-                companionSettings.touchRingButtonBinding2,
-                companionSettings.touchRingSlots, companionSettings.touchRingActiveSlotIndex,
-                companionSettings.touchRingActiveSlotIndex2,
-                companionSettings.rotaries, companionSettings.reverseRingDirection
-            )
-            let companionVendorID = companionContext?.vendorID ?? vendorID
-            let companionSettingsDefaults: ButtonSettingsState = (
-                TabletSettings.defaultExpressKeyBindings(vendorID: companionVendorID),
-                "", ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
-                ControlSlot.defaults, 0, 0, companionSettings.rotaries.resetToDefaults(), false
-            )
-            applyButtonSettingsReset(
-                companionSettingsDefaults, undoTo: companionSettingsOld, on: companionSettings)
+            companionSettings.editingSelection {
+                let companionSettingsOld: ButtonSettingsState = (
+                    companionSettings.expressKeyBindings, companionSettings.bezelButtonRaw,
+                    companionSettings.touchRingButtonBinding,
+                    companionSettings.touchRingButtonBinding2,
+                    companionSettings.touchRingSlots, companionSettings.touchRingActiveSlotIndex,
+                    companionSettings.touchRingActiveSlotIndex2,
+                    companionSettings.rotaries, companionSettings.reverseRingDirection
+                )
+                let companionVendorID = companionContext?.vendorID ?? vendorID
+                let companionSettingsDefaults: ButtonSettingsState = (
+                    TabletSettings.defaultExpressKeyBindings(vendorID: companionVendorID),
+                    "", ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
+                    ControlSlot.defaults, 0, 0, companionSettings.rotaries.resetToDefaults(), false
+                )
+                applyButtonSettingsReset(
+                    companionSettingsDefaults, undoTo: companionSettingsOld, on: companionSettings)
+            }
         }
 
         settings.undoManager?.endUndoGrouping()

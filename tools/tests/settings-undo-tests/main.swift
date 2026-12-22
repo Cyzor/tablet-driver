@@ -4,7 +4,7 @@
 
 // Undo after switching profiles or apps. The real `TabletSettings` returns to
 // where an edit was made before reverting it. Each check reads the stored
-// layers, not the values shown.
+// layers, not the values shown. Also menu commands in a background window.
 
 import AppKit
 import Foundation
@@ -171,7 +171,22 @@ MainActor.assumeIsolated {
         expectEqual(s.activeProfile?.id, b.id, "and selects nothing")
     }
 
-    // 10. Several edits in one step, as a pane's reset makes them.
+    // 10. A menu command in a background window edits what the window selects.
+    do {
+        let s = fresh()
+        s.dragThreshold = 5; s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 2
+        s.selectAppOverride(bundleID: nil)
+        s.handleAppOverrideActivation(bundleID: app)
+        s.editingSelection { s.dragThreshold = 0 }
+        expectEqual(stored(s, nil), 0, "the selected layer takes the edit")
+        expectEqual(stored(s, nil, app: app), 2, "the frontmost app's stays")
+        expectEqual(s.dragThreshold, 2, "the frontmost app's value applies again")
+        s.handleAppOverrideActivation(bundleID: ownID)
+        s.editingSelection { s.dragThreshold = 6 }
+        expectEqual(stored(s, nil), 6, "with MockTab in front, an ordinary edit")
+    }
+
+    // 11. Several edits in one step, as a pane's reset makes them.
     do {
         let s = fresh(), (a, b) = twoProfiles(s)
         s.dragThreshold = 7; s.touchSensitivity = 1.5; select(s, a); s.dragThreshold = 2; s.touchSensitivity = 1; startRecording(s)
