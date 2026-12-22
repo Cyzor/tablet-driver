@@ -70,7 +70,7 @@ struct AppOverrideBar: View {
     static let buttonKeys: Set<String> = [
         "penButton1Binding", "penButton2Binding", "penButton3Binding",
         "penButton4Binding", "penButton5Binding",
-        "tipBinding", "eraserBinding", "wheelBinding",
+        "tipBinding", "eraserBinding",
         "expressKeyBindings", "bezelButtonBindings",
         "touchRingButtonBinding", "touchRingButtonBinding2",
         "touchRingSlotsJSON", "touchRingActiveSlotIndex", "touchRingActiveSlotIndex2", "reverseRingDirection",

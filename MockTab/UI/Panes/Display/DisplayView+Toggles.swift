@@ -52,9 +52,6 @@ extension DisplayView {
         rows += penButtons.prefix(penCount).enumerated().map { i, binding in
             (binding, { ButtonsView.penButtonLabel(i + 1, count: penCount, isMouse: isMouse) })
         }
-        if tool?.hasWheel == true {
-            rows.append((t.wheelBinding, { ButtonsView.wheelLabel(tool: tool) }))
-        }
 
         let keys = settings.expressKeyBindings
         if spec?.hasSplitPadLayout == true {

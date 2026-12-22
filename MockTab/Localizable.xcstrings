@@ -12791,7 +12791,7 @@
       }
     },
     "Eraser Button" : {
-      "comment" : "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane",
+      "comment" : "Undo action name: pen/tip/eraser button binding in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13517,47 +13517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "検索…"
-          }
-        }
-      }
-    },
-    "Fingerwheel" : {
-      "comment" : "Airbrush fingerwheel row label",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fingerrad"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Fingerwheel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rueda de dedo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Molette"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotella"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィンガーホイール"
           }
         }
       }
@@ -28732,47 +28691,6 @@
         }
       }
     },
-    "Scroll Wheel" : {
-      "comment" : "Mouse scroll wheel row label",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scrollrad"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Scroll Wheel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rueda de desplazamiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Molette de défilement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotella di scorrimento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スクロールホイール"
-          }
-        }
-      }
-    },
     "Search Help" : {
       "comment" : "Help window toolbar: search field placeholder",
       "localizations" : {
@@ -33061,7 +32979,7 @@
       }
     },
     "Tip Button" : {
-      "comment" : "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane",
+      "comment" : "Undo action name: pen/tip/eraser button binding in the Buttons pane",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35050,41 +34968,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新機能："
-          }
-        }
-      }
-    },
-    "Wheel" : {
-      "comment" : "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rad"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rueda"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Molette"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotella"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホイール"
           }
         }
       }

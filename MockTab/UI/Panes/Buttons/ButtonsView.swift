@@ -511,12 +511,6 @@ extension ButtonsView {
         }
     }
 
-    static func wheelLabel(tool: ToolSpec?) -> String {
-        tool?.toolType == .airbrush
-            ? String(localized: "Fingerwheel", comment: "Airbrush fingerwheel row label")
-            : String(localized: "Scroll Wheel", comment: "Mouse scroll wheel row label")
-    }
-
     /// Split-pad slots per side: three toggle buttons, then five express keys.
     static func splitPadKeyLabel(slot: Int) -> (side: String, label: String) {
         let side = slot < 8

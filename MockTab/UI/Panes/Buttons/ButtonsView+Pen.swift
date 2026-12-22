@@ -14,7 +14,6 @@ extension ButtonsView {
         let toolSpec = activeToolSpec
         let isMouse = toolSpec?.toolType == .mouse
         let btnCount = Self.penButtonCount(tool: toolSpec, device: spec)
-        let hasWheel = toolSpec?.hasWheel == true
 
         Section {
             // Diagram row first, like the other panes' previews; every pen
@@ -142,14 +141,6 @@ extension ButtonsView {
                     modeNames: ringModeNames, isMechanicalDialHardware: hasMechanicalDial,
                     recordRequestToken: penRecordTokens[6],
                     storedActionUnreadable: tool.unreadableKind("penButton5Binding") != nil,
-                    showsNoneAsValue: true)
-            }
-
-            // Wheel row — airbrush fingerwheel or scroll wheel
-            if hasWheel {
-                buttonRow(Self.wheelLabel(tool: toolSpec), isActive: isMouse && mouseWheelTurning, binding: wheelBinding,
-                          modeNames: ringModeNames, isMechanicalDialHardware: hasMechanicalDial,
-                          storedActionUnreadable: tool.unreadableKind("wheelBinding") != nil,
                     showsNoneAsValue: true)
             }
         } header: {

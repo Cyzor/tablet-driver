@@ -374,7 +374,7 @@ extension ButtonsView {
                 let oldValue = t.tipBinding
                 t.tipBinding = newValue
                 self.settings.objectWillChange.send()
-                self.settings.recordToggle(String(localized: "Tip Button", comment: "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane"), from: oldValue, to: newValue) {
+                self.settings.recordToggle(String(localized: "Tip Button", comment: "Undo action name: pen/tip/eraser button binding in the Buttons pane"), from: oldValue, to: newValue) {
                     t.tipBinding = $0
                     self.settings.objectWillChange.send()
                 }
@@ -389,23 +389,8 @@ extension ButtonsView {
                 let oldValue = t.eraserBinding
                 t.eraserBinding = newValue
                 self.settings.objectWillChange.send()
-                self.settings.recordToggle(String(localized: "Eraser Button", comment: "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane"), from: oldValue, to: newValue) {
+                self.settings.recordToggle(String(localized: "Eraser Button", comment: "Undo action name: pen/tip/eraser button binding in the Buttons pane"), from: oldValue, to: newValue) {
                     t.eraserBinding = $0
-                    self.settings.objectWillChange.send()
-                }
-            }
-        )
-    }
-    var wheelBinding: Binding<ButtonBinding> {
-        Binding(
-            get: { tool.wheelBinding },
-            set: { newValue in
-                let t = self.settings.activeTool
-                let oldValue = t.wheelBinding
-                t.wheelBinding = newValue
-                self.settings.objectWillChange.send()
-                self.settings.recordToggle(String(localized: "Wheel", comment: "Undo action name: pen/tip/eraser/wheel button binding in the Buttons pane"), from: oldValue, to: newValue) {
-                    t.wheelBinding = $0
                     self.settings.objectWillChange.send()
                 }
             }

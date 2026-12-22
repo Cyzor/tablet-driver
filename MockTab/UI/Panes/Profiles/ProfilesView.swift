@@ -916,7 +916,6 @@ private struct ConfigurationSummaryView: View {
         for n in 1...5 {
             binding("penButton\(n)Binding", ButtonsView.penButtonLabel(n, count: 5, isMouse: false), .button(n))
         }
-        binding("wheelBinding", ButtonsView.wheelLabel(tool: nil), .wheel)
         if ["activeAreaX", "activeAreaY", "activeAreaWidth", "activeAreaHeight"].contains(where: { value($0) != nil }) {
             lines.append(Self.item(Label.tabletArea, Self.customName))
         }
@@ -1033,9 +1032,6 @@ private struct ConfigurationSummaryView: View {
         let buttons = [t.penButton1Binding, t.penButton2Binding, t.penButton3Binding, t.penButton4Binding, t.penButton5Binding]
         for n in 1...min(count, buttons.count) {
             binding(ButtonsView.penButtonLabel(n, count: count, isMouse: isMouse), buttons[n - 1], .button(n))
-        }
-        if spec?.hasWheel == true {
-            binding(ButtonsView.wheelLabel(tool: spec), t.wheelBinding, .wheel)
         }
         if t.pressureCurve != .linear {
             lines.append(Self.item(Label.pressureCurve, Self.curveName(t.pressureCurve)))

@@ -132,7 +132,7 @@ final class ToolSettings: ObservableObject {
     }
 
     enum ButtonSlot: Equatable {
-        case tip, eraser, wheel
+        case tip, eraser
         /// A side or mouse button, counting from 1.
         case button(Int)
     }
@@ -143,7 +143,6 @@ final class ToolSettings: ObservableObject {
         switch slot {
         case .tip: return .leftClick
         case .eraser: return .eraser
-        case .wheel: return .none
         case .button(1): return isMouse ? .leftClick : .rightClick
         case .button(2): return isMouse ? .rightClick : .middleClick
         case .button(3): return isMouse ? .middleClick : .none
@@ -154,16 +153,16 @@ final class ToolSettings: ObservableObject {
     /// The actions as stored. An empty one reads as the tool's built-in
     /// action, so clearing them suits a pen and a mouse sharing one layer.
     struct StoredBindings {
-        var tip = "", eraser = "", pen1 = "", pen2 = "", pen3 = "", pen4 = "", pen5 = "", wheel = ""
+        var tip = "", eraser = "", pen1 = "", pen2 = "", pen3 = "", pen4 = "", pen5 = ""
     }
 
     var storedBindings: StoredBindings {
         get {
             StoredBindings(tip: tipRaw, eraser: eraserRaw, pen1: pen1Raw, pen2: pen2Raw,
-                           pen3: pen3Raw, pen4: pen4Raw, pen5: pen5Raw, wheel: wheelRaw)
+                           pen3: pen3Raw, pen4: pen4Raw, pen5: pen5Raw)
         }
         set {
-            (tipRaw, eraserRaw, wheelRaw) = (newValue.tip, newValue.eraser, newValue.wheel)
+            (tipRaw, eraserRaw) = (newValue.tip, newValue.eraser)
             (pen1Raw, pen2Raw, pen3Raw) = (newValue.pen1, newValue.pen2, newValue.pen3)
             (pen4Raw, pen5Raw) = (newValue.pen4, newValue.pen5)
         }
@@ -230,17 +229,9 @@ final class ToolSettings: ObservableObject {
         }
     }
 
-    @Published private var wheelRaw: String = "" {
-        didSet {
-            persist("wheelBinding", wheelRaw)
-            _wheelBinding = ButtonBinding.decode(wheelRaw, orDefault: Self.builtInBinding(.wheel, isMouse: isMouse))
-        }
-    }
-
     private var _pen3Binding: ButtonBinding = .none
     private var _pen4Binding: ButtonBinding = .none
     private var _pen5Binding: ButtonBinding = .none
-    private var _wheelBinding: ButtonBinding = .none
 
     var penButton3Binding: ButtonBinding {
         get { _pen3Binding }
@@ -255,11 +246,6 @@ final class ToolSettings: ObservableObject {
     var penButton5Binding: ButtonBinding {
         get { _pen5Binding }
         set { pen5Raw = newValue.encoded }
-    }
-
-    var wheelBinding: ButtonBinding {
-        get { _wheelBinding }
-        set { wheelRaw = newValue.encoded }
     }
 
     // MARK: - Layer routing
@@ -327,7 +313,6 @@ final class ToolSettings: ObservableObject {
         pen3Raw = loadString(.penButton3Binding)
         pen4Raw = loadString(.penButton4Binding)
         pen5Raw = loadString(.penButton5Binding)
-        wheelRaw = loadString(.wheelBinding)
         loadPressureCurve()
         isLoading = false
     }

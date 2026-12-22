@@ -202,7 +202,6 @@ extension SettingKey {
     static let penButton3Binding = SettingKey("penButton3Binding", .pen, .string, default: .string(""))
     static let penButton4Binding = SettingKey("penButton4Binding", .pen, .string, default: .string(""))
     static let penButton5Binding = SettingKey("penButton5Binding", .pen, .string, default: .string(""))
-    static let wheelBinding = SettingKey("wheelBinding", .pen, .string, default: .string(""))
     static let panScrollSpeed = SettingKey("panScrollSpeed", .pen, .double, default: .double(1), clamp: 0...100)
     static let panScrollMomentum = SettingKey("panScrollMomentum", .pen, .bool, default: .bool(false))
     static let panScrollReverse = SettingKey("panScrollReverse", .pen, .bool, default: .bool(false))
@@ -283,7 +282,7 @@ extension SettingKey {
     private static let pen: [SettingKey] = [
         .pressureCurve, .smoothingStrength, .pressureSmoothingStrength, .pressureThreshold,
         .tipBinding, .eraserBinding, .penButton1Binding, .penButton2Binding, .penButton3Binding,
-        .penButton4Binding, .penButton5Binding, .wheelBinding,
+        .penButton4Binding, .penButton5Binding,
         .panScrollSpeed, .panScrollMomentum, .panScrollReverse,
     ]
 
@@ -347,6 +346,7 @@ extension SettingKey {
         SettingKey("rotationTiltMagnitude", .pen, .double, retired: true),
         SettingKey("rotationTiltOffsetDegrees", .pen, .double, retired: true),
         SettingKey("useRotationAsTilt", .pen, .bool, retired: true),
+        SettingKey("wheelBinding", .pen, .string, retired: true),
         SettingKey("touchRingMode", .tablet, .string, retired: true),
         SettingKey("touchStrip1Mode", .tablet, .string, retired: true),
         SettingKey("touchStrip2Mode", .tablet, .string, retired: true),
