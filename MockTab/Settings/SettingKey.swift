@@ -118,7 +118,7 @@ extension SettingKey {
     static let displayBrightness = SettingKey("displayBrightness", .hardware, .int, default: .int(-1))
     static let displayContrast = SettingKey("displayContrast", .hardware, .int, default: .int(-1))
     static let displayGamma = SettingKey("displayGamma", .hardware, .int, default: .int(-1))
-    static let displayColorMode = SettingKey("displayColorMode", .hardware, .int, default: .int(-1))
+    static let displayColorMode = SettingKey("displayColorMode", .hardware, .int, default: .int(-1), clamp: -1...6)
     static let quickKeysOrientation = SettingKey("quickKeysOrientation", .hardware, .int, default: .int(-1))
     static let quickKeysSleepMinutes = SettingKey("quickKeysSleepMinutes", .hardware, .int, default: .int(-1))
     static let quickKeysOledBrightness = SettingKey("quickKeysOledBrightness", .hardware, .int, default: .int(-1))
@@ -189,8 +189,10 @@ extension SettingKey {
 
 extension SettingKey {
     static let pressureCurve = SettingKey("pressureCurve", .pen, .data)
-    static let smoothingStrength = SettingKey("smoothingStrength", .pen, .double, default: .double(0))
-    static let pressureSmoothingStrength = SettingKey("pressureSmoothingStrength", .pen, .double, default: .double(0))
+    /// The cursor filter runs away just above 1.
+    static let smoothingStrength = SettingKey("smoothingStrength", .pen, .double, default: .double(0), clamp: 0...1)
+    static let pressureSmoothingStrength =
+        SettingKey("pressureSmoothingStrength", .pen, .double, default: .double(0), clamp: 0...1)
     /// Its default depends on the model; see `ToolSettings.deviceDefaultPressureThreshold`.
     static let pressureThreshold = SettingKey("pressureThreshold", .pen, .double)
     static let tipBinding = SettingKey("tipBinding", .pen, .string, default: .string(""))
@@ -201,7 +203,7 @@ extension SettingKey {
     static let penButton4Binding = SettingKey("penButton4Binding", .pen, .string, default: .string(""))
     static let penButton5Binding = SettingKey("penButton5Binding", .pen, .string, default: .string(""))
     static let wheelBinding = SettingKey("wheelBinding", .pen, .string, default: .string(""))
-    static let panScrollSpeed = SettingKey("panScrollSpeed", .pen, .double, default: .double(1))
+    static let panScrollSpeed = SettingKey("panScrollSpeed", .pen, .double, default: .double(1), clamp: 0...100)
     static let panScrollMomentum = SettingKey("panScrollMomentum", .pen, .bool, default: .bool(false))
     static let panScrollReverse = SettingKey("panScrollReverse", .pen, .bool, default: .bool(false))
 }

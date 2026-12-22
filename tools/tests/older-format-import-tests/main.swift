@@ -166,6 +166,10 @@ func checkImport() throws {
 MainActor.assumeIsolated {
     do { try checkConversion() } catch { expect(false, "older file: \(error)") }
     do { try checkImport() } catch { expect(false, "older import: \(error)") }
+    // A version no Int can hold is refused instead of crashing.
+    for version in ["1e300", "\"inf\"", "\"nan\""] {
+        expect((try? plan("{\"version\":\(version),\"tablets\":[{\"productID\":\"0x357\"}]}")) == nil, "version \(version)")
+    }
 }
 
 finish()

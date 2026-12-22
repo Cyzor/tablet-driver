@@ -74,7 +74,9 @@ struct RotarySet: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let stored = try c.decode([RotaryConfig].self, forKey: .controls)
-        controls = stored.isEmpty ? [RotaryConfig()] : stored
+        // A damaged file can name a mode that doesn't exist.
+        let clamped = stored.map { RotaryConfig(slots: $0.slots, activeSlotIndex: $0.clampedSlotTarget($0.activeSlotIndex)) }
+        controls = clamped.isEmpty ? [RotaryConfig()] : clamped
         controlsAreIndependent = false
     }
 

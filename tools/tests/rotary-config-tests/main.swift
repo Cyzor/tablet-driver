@@ -14,6 +14,18 @@ private func slots(_ actions: [ControlSlot.Action]) -> [ControlSlot] {
     actions.map { ControlSlot(label: "", action: $0) }
 }
 
+// MARK: - Damaged storage
+
+/// An imported file can hold a mode number too large to add 1 to.
+private func testDamagedActiveModeDecodes() {
+    for (stored, expected) in [(Int.max, 1), (Int.min, 0), (9, 1), (1, 1)] {
+        let set = RotarySet(controls: [RotaryConfig(slots: slots([.scroll, .zoom]), activeSlotIndex: stored)])
+        let decoded = try? JSONDecoder().decode(RotarySet.self, from: JSONEncoder().encode(set))
+        expectEqual(decoded?[.first].activeSlotIndex, expected, "active mode \(stored) decodes in range")
+        _ = decoded?[.first].indexAfterCycling()
+    }
+}
+
 // MARK: - Cycling
 
 private func testCyclingSkipsSkippedSlots() {
@@ -310,5 +322,6 @@ testCyclingHonorsEachControlsOwnSkipLayout()
 testCyclingOnMirroredHardwareMovesTheSharedControl()
 testRotarySetRoundTrips()
 testCapabilityFlagIsAbsentFromEncodedForm()
+testDamagedActiveModeDecodes()
 
 finish()

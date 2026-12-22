@@ -22,8 +22,14 @@ enum ConfigurationArchive {
     struct Layer {
         var settings: [String: Any] = [:]
         var pens: [String: [String: Any]] = [:]
-        /// Damaged values that stay as they are here: a name, or "tool-ID.name".
+        /// Damaged parts that stay as they are here: a name, "tool-ID.name",
+        /// "tool-ID" for a whole pen, or "settings" or "pens" for all of them.
         var keep: Set<String> = []
+
+        func keeps(_ name: String, pen: String?) -> Bool {
+            guard let pen else { return keep.contains(name) || keep.contains("settings") }
+            return keep.contains("tool-\(pen).\(name)") || keep.contains("tool-\(pen)") || keep.contains("pens")
+        }
     }
 
     struct App {
@@ -267,7 +273,10 @@ enum ConfigurationArchive {
 
     static func decode(_ value: Any) -> Any? {
         if value is NSNull { return nil }
-        if let d = value as? [String: Any], let b = d["$data"] as? String { return Data(base64Encoded: b) }
+        if let d = value as? [String: Any], let b = d["$data"] as? String {
+            // Garbled data passes through as is, which `check` turns away.
+            return Data(base64Encoded: b) ?? value
+        }
         return value
     }
 
@@ -410,7 +419,7 @@ enum ConfigurationArchive {
     /// `productID` on the tablet itself. The label decides only when the
     /// tablets can't, such as in a file with none.
     static func shape(of root: [String: Any]) -> Shape? {
-        let tablets = root["tablets"] as? [[String: Any]] ?? []
+        let tablets = (root["tablets"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
         if tablets.contains(where: { $0["identity"] is [String: Any] }) { return .current }
         if tablets.contains(where: { $0["productID"] != nil }) { return .older }
         let label = (root["format"] as? String)?.lowercased() ?? ""
@@ -420,7 +429,8 @@ enum ConfigurationArchive {
     }
 
     /// Checks a value against the catalog's kind. A setting this build
-    /// doesn't know, from a newer one, passes as any plain value.
+    /// doesn't know, from a newer one, passes as any plain value. No setting
+    /// comes near a billion, and code that uses one may not survive it.
     static func check(_ value: Any, name: String) throws -> Any {
         guard let v = decode(value) else { return NSNull() }
         guard isSettingName(name) else { throw Failure.wrongKind(name) }
@@ -429,7 +439,7 @@ enum ConfigurationArchive {
         let ok: Bool
         switch SettingKey.named(name)?.kind {
         case .bool?: ok = isBool
-        case .int?, .double?: ok = number != nil && !isBool && number!.doubleValue.isFinite
+        case .int?, .double?: ok = number != nil && !isBool && abs(number!.doubleValue) <= 1e9
         case .string?: ok = v is String
         case .data?: ok = v is Data
         case .array?, .dictionary?, .date?: ok = false
@@ -442,11 +452,23 @@ enum ConfigurationArchive {
     /// Reads one layer, skipping damaged values: they stay as they are here.
     static func readLayer(_ d: [String: Any], skipped: inout Int) -> Layer {
         var layer = Layer()
-        for (name, raw) in d["settings"] as? [String: Any] ?? [:] {
+        func part(_ name: String) -> [String: Any] {
+            guard let value = d[name] else { return [:] }
+            if let part = value as? [String: Any] { return part }
+            layer.keep.insert(name)
+            skipped += 1
+            return [:]
+        }
+        for (name, raw) in part("settings") {
             if let v = try? check(raw, name: name) { layer.settings[name] = v }
             else { layer.keep.insert(name); skipped += 1 }
         }
-        for (pen, values) in d["pens"] as? [String: [String: Any]] ?? [:] {
+        for (pen, raw) in part("pens") {
+            guard let values = raw as? [String: Any] else {
+                layer.keep.insert("tool-\(pen)")
+                skipped += 1
+                continue
+            }
             guard !pen.isEmpty, !pen.contains(".") else { skipped += values.count; continue }
             var out: [String: Any] = [:]
             for (name, raw) in values {
@@ -469,12 +491,29 @@ enum ConfigurationArchive {
         for i in tablet.profiles.indices { carryArrangement(&tablet.profiles[i].arrangement) }
     }
 
+    /// The objects in a list, skipping anything else.
+    static func objects(_ list: Any?, skipped: inout Int) -> [[String: Any]] {
+        guard let list else { return [] }
+        guard let items = list as? [Any] else { skipped += 1; return [] }
+        let objects = items.compactMap { $0 as? [String: Any] }
+        skipped += items.count - objects.count
+        return objects
+    }
+
+    /// A list entry without the values JSON can't hold, such as the Infinity
+    /// a hand edit may leave: writing one back would crash.
+    static func storable(_ entry: [String: Any], skipped: inout Int) -> [String: Any] {
+        let kept = entry.filter { JSONSerialization.isValidJSONObject([$0.value]) }
+        skipped += entry.count - kept.count
+        return kept
+    }
+
     static func readApps(_ list: Any?, skipped: inout Int) -> [App] {
         var apps: [App] = []
-        for a in list as? [[String: Any]] ?? [] {
+        for a in objects(list, skipped: &skipped) {
             guard let b = a["bundleID"] as? String, !b.isEmpty, !b.contains("#") else { skipped += 1; continue }
-            apps.append(App(bundleID: b, entry: a["entry"] as? [String: Any] ?? ["bundleID": b, "appName": b],
-                            layer: readLayer(a, skipped: &skipped)))
+            let entry = a["entry"] as? [String: Any] ?? ["bundleID": b]
+            apps.append(App(bundleID: b, entry: storable(entry, skipped: &skipped), layer: readLayer(a, skipped: &skipped)))
         }
         return apps
     }
@@ -494,7 +533,7 @@ enum ConfigurationArchive {
         if let v = ConfigurationText.number(env["version"]), v > Double(version) {
             throw Failure.newer(env["build"] as? String ?? "\(Int(v))")
         }
-        guard let tablets = env["tablets"] as? [[String: Any]] else { throw Failure.damaged }
+        guard let tablets = env["tablets"] as? [Any] else { throw Failure.damaged }
         var file = File(
             created: (env["created"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
             build: env["build"] as? String ?? "", partial: false,
@@ -504,8 +543,8 @@ enum ConfigurationArchive {
         if file.writerKnew.contains(SettingKey.doubleClickDistance.name) {
             file.writerKnew.insert(SettingKey.doubleClickTravel.name)
         }
-        for t in tablets {
-            guard let id = t["identity"] as? [String: Any], let pidText = id["productID"] as? String,
+        for item in tablets {
+            guard let t = item as? [String: Any], let id = t["identity"] as? [String: Any], let pidText = id["productID"] as? String,
                   pidText.hasPrefix("0x"), let pid = Int(pidText.dropFirst(2), radix: 16),
                   !((id["token"] as? String)?.contains(".") ?? false)
             else { file.skippedTablets += 1; continue }
@@ -515,19 +554,20 @@ enum ConfigurationArchive {
                 vendorID: id["vendorID"] as? Int)
             bt.base = Arrangement(layer: readLayer(t, skipped: &file.skippedSettings),
                                   apps: readApps(t["apps"], skipped: &file.skippedSettings))
-            for p in t["profiles"] as? [[String: Any]] ?? [] {
+            for p in objects(t["profiles"], skipped: &file.skippedSettings) {
                 guard let pid = p["id"] as? String, UUID(uuidString: pid) != nil else {
                     file.skippedSettings += 1
                     continue
                 }
                 bt.profiles.append(Profile(
-                    id: pid, name: p["name"] as? String ?? "", entry: p["entry"] as? [String: Any] ?? ["id": pid],
+                    id: pid, name: p["name"] as? String ?? "",
+                    entry: storable(p["entry"] as? [String: Any] ?? ["id": pid], skipped: &file.skippedSettings),
                     arrangement: Arrangement(
                         layer: readLayer(p, skipped: &file.skippedSettings),
                         apps: readApps(p["apps"], skipped: &file.skippedSettings))))
             }
             bt.activeProfile = t["activeProfile"] as? String
-            for entry in t["knownPens"] as? [[String: Any]] ?? [] {
+            for entry in objects(t["knownPens"], skipped: &file.skippedSettings) {
                 if let pen = penEntry(entry) { bt.knownPens.append(pen) } else { file.skippedSettings += 1 }
             }
             carryDoubleClickDistance(in: &bt)
@@ -644,7 +684,7 @@ enum ConfigurationArchive {
                 if !file.partial {
                     for (key, pen, name) in storedKeys(of: c, tablet: p, domain: domain)
                     where writer(file.writerKnew, knew: name)
-                        && !layer.keep.contains(pen.map { "tool-\($0).\(name)" } ?? name) {
+                        && !layer.keeps(name, pen: pen) {
                         let wanted = pen.map { layer.pens[$0]?[name] } ?? layer.settings[name]
                         if wanted == nil || wanted is NSNull { w.removes.insert(key) }
                     }
@@ -674,7 +714,12 @@ enum ConfigurationArchive {
                     var entry = app.entry
                     entry["bundleID"] = app.bundleID
                     var held = Set(app.layer.settings.filter { !($0.value is NSNull) }.keys)
-                    if let i = list.firstIndex(where: { $0["bundleID"] as? String == app.bundleID }) {
+                    let local = list.firstIndex { $0["bundleID"] as? String == app.bundleID }
+                    // One entry without a name would make the whole stored list unreadable.
+                    if !(entry["appName"] is String) {
+                        entry["appName"] = local.flatMap { list[$0]["appName"] as? String } ?? app.bundleID
+                    }
+                    if let i = local {
                         if file.partial { held.formUnion(list[i]["overriddenKeys"] as? [String] ?? []) }
                         entry["overriddenKeys"] = held.sorted()
                         list[i] = entry

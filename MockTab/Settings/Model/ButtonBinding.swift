@@ -390,14 +390,14 @@ struct ButtonBinding: Codable, Equatable {
         default:
             if label.hasPrefix("Ring: Mode ") {
                 let numStr = label.dropFirst("Ring: Mode ".count)
-                if let num = Int(numStr), num > 0 {
-                    return ButtonBinding(kind: .ringSelectSlot, keyCode: UInt16(num - 1))
+                if let num = Int(numStr), num > 0, let index = UInt16(exactly: num - 1) {
+                    return ButtonBinding(kind: .ringSelectSlot, keyCode: index)
                 }
             }
             if label.hasPrefix("Dial 2: Mode ") {
                 let numStr = label.dropFirst("Dial 2: Mode ".count)
-                if let num = Int(numStr), num > 0 {
-                    return ButtonBinding(kind: .ringSelectSlot2, keyCode: UInt16(num - 1))
+                if let num = Int(numStr), num > 0, let index = UInt16(exactly: num - 1) {
+                    return ButtonBinding(kind: .ringSelectSlot2, keyCode: index)
                 }
             }
             return parseKeyComboLabel(label, layout: layout ?? shortcutLayout()) ?? .none

@@ -123,6 +123,7 @@ func tabletDomainWithAccent() -> [String: Any] {
 
 let kid = "11111111-2222-3333-4444-555555555555"
 let kidPrefix = "device-0xFA.preset-\(kid)."
+let twinID = "22222222-2222-3333-4444-555555555555"
 
 func tabletDomain() -> [String: Any] {
     let p = "device-0xFA."
@@ -521,6 +522,119 @@ refusal(Data("{\"format\":\"mocktab-configuration\",\"version\":3,\"tablets\":[{
         "only damaged tablets")
 refusal(Data("{\"format\":\"mocktab-configuration\",\"version\":4,\"build\":\"9.9\",\"tablets\":[]}".utf8), .newer("9.9"),
         "a newer format")
+// A version no Int can hold reads as missing instead of crashing.
+for version in ["1e300", "-1e300", "\"inf\"", "\"nan\"", "\"1e300\""] {
+    refusal(Data("{\"format\":\"mocktab-configuration\",\"version\":\(version),\"tablets\":[]}".utf8), .noTablets,
+            "version \(version)")
+}
+
+// MARK: - App overrides without a usable name
+
+do {
+    var file = try A.read(good)
+    var skipped = 0
+    file.tablets[0].base.apps = A.readApps([
+        ["bundleID": "com.apple.TextEdit", "entry": ["appName": 5]],
+        ["bundleID": "com.example.a", "entry": ["bundleID": "com.example.a", "later": 1]],
+        ["bundleID": "com.example.b"],
+        ["bundleID": "com.example.c", "entry": ["appName": "C"]],
+    ], skipped: &skipped)
+    var d = tabletDomain()
+    apply(A.writes(file, rows: A.plan(file, domain: d), domain: d, dateLabel: "x"), to: &d)
+    let list = A.jsonList(d["device-0xFA._appOverrides"])
+    expectEqual(list.map { $0["appName"] as? String ?? "-" }, ["TextEdit", "com.example.a", "com.example.b", "C"],
+                "an app without a name keeps the one here, or goes by its bundle ID")
+    expect(list.count == 4 && same(list[1]["later"], 1), "an entry keeps what this build doesn't know")
+    expectEqual(skipped, 0, "none is skipped")
+} catch { expect(false, "app names: \(error)") }
+
+// MARK: - Damaged parts
+
+/// A current-format file for the harness tablet, with `parts` beside its identity.
+func damagedFile(_ parts: String, after: String = "") -> Data {
+    Data("""
+        {"format": "mocktab-configuration", "version": 3, "tablets": [{
+          "identity": {"productID": "0xFA", "serial": "RIG00001", "model": "Cintiq 22HD"}, \(parts)}\(after)]}
+        """.utf8)
+}
+
+/// The harness tablet's settings after importing that file, and what it skipped.
+func importDamaged(_ parts: String, after: String = "", into start: [String: Any] = tabletDomain()) throws
+    -> (d: [String: Any], file: A.File) {
+    let file = try A.read(damagedFile(parts, after: after))
+    var d = start
+    apply(A.writes(file, rows: A.plan(file, domain: d), domain: d, dateLabel: "x"), to: &d)
+    return (d, file)
+}
+
+do {
+    let p = "device-0xFA."
+    let penCurve = p + "tool-0xB523D239.pressureCurve", penSmoothing = p + "tool-0xB523D239.smoothingStrength"
+
+    // Infinity and NaN in a list entry crashed the import.
+    for value in ["Infinity", "-Infinity", "NaN", "[1, NaN]"] {
+        let (d, file) = try importDamaged("""
+            "apps": [{"bundleID": "com.example.a", "entry": {"appName": "A", "later": \(value), "more": 1}}],
+            "profiles": [{"id": "\(kid)", "name": "Kid", "entry": {"later": \(value), "more": 1}}]
+            """)
+        let app = A.jsonList(d[p + "_appOverrides"]).first { $0["bundleID"] as? String == "com.example.a" }
+        let profile = A.jsonList(d[p + "_presets"]).first
+        expect(app?["later"] == nil && same(app?["more"], 1) && app?["appName"] as? String == "A", "\(value) in an app's entry")
+        expect(profile?["later"] == nil && same(profile?["more"], 1), "\(value) in a profile's entry")
+        expectEqual(file.skippedSettings, 2, "\(value) is counted")
+    }
+
+    // Numbers no setting could hold.
+    var start = tabletDomain()
+    start[p + "tipUpAssistDelay"] = 30
+    for value in ["1e300", "9223372036854775807", "-1e12"] {
+        let (d, file) = try importDamaged("""
+            "settings": {"tipUpAssistDelay": \(value), "displayColorMode": \(value),
+                         "touchRingActiveSlotIndex": \(value), "dragThreshold": 4}
+            """, into: start)
+        expect(same(d[p + "tipUpAssistDelay"], 30) && d[p + "displayColorMode"] == nil
+               && d[p + "touchRingActiveSlotIndex"] == nil, "\(value) is left out, and what's here stays")
+        expect(same(d[p + "dragThreshold"], 4), "\(value): the rest of its layer arrives")
+        expectEqual(file.skippedSettings, 3, "\(value) is counted")
+    }
+
+    // Garbled data leaves the value here alone.
+    for text in ["eyJwMSI6WzAu*Sw", "eyJwM"] {
+        let (d, file) = try importDamaged("""
+            "settings": {}, "pens": {"0xB523D239": {"pressureCurve": {"$data": "\(text)"}, "smoothingStrength": 0.5}}
+            """)
+        expect(d[penCurve] != nil && same(d[penSmoothing], 0.5), "garbled data: the pen's curve here stays, the rest arrives")
+        expectEqual(file.skippedSettings, 1, "garbled data is counted")
+    }
+
+    // Damaged pens leave the ones here alone.
+    for (what, pens) in [("a pen that's null", #"{"0xB523D239": null, "0x802": {"smoothingStrength": 0.4}}"#),
+                         ("a pen that's text", #"{"0xB523D239": "x", "0x802": {"smoothingStrength": 0.4}}"#)] {
+        let (d, file) = try importDamaged("\"settings\": {}, \"pens\": \(pens)")
+        expect(d[penCurve] != nil && same(d[penSmoothing], 0.6), "\(what): its settings here stay")
+        expect(same(d[p + "tool-0x802.smoothingStrength"], 0.4), "\(what): the other pen arrives")
+        expectEqual(file.skippedSettings, 1, "\(what) is counted")
+    }
+    for pens in ["null", "[]", "5"] {
+        let (d, file) = try importDamaged("\"settings\": {}, \"pens\": \(pens)")
+        expect(d[penCurve] != nil && same(d[penSmoothing], 0.6), "pens as \(pens): every pen here stays")
+        expectEqual(file.skippedSettings, 1, "pens as \(pens) is counted")
+    }
+    let (kept, _) = try importDamaged("\"settings\": null, \"pens\": {}", into: start)
+    expect(same(kept[p + "tipUpAssistDelay"], 30), "settings as null: the ones here stay")
+    expect(kept[penCurve] == nil, "settings as null: pens the file left out are still cleared")
+
+    // One bad item no longer takes its list with it.
+    let (d, file) = try importDamaged("""
+        "apps": [null, {"bundleID": "com.example.a"}], "profiles": [3, {"id": "\(twinID)", "name": "New"}],
+        "knownPens": ["x", {"id": "0x802", "kind": "pen"}]
+        """, after: ", null")
+    expect(A.jsonList(d[p + "_appOverrides"]).contains { $0["bundleID"] as? String == "com.example.a" }, "null among apps")
+    expect(A.jsonList(d[p + "_presets"]).contains { $0["name"] as? String == "New" }, "a number among profiles")
+    expect(A.jsonList(d[p + "_knownTools"]).contains { $0["id"] as? String == "0x802" }, "text among pens")
+    expectEqual(file.skippedSettings, 3, "each bad item is counted")
+    expectEqual(file.skippedTablets, 1, "null among tablets is counted")
+} catch { expect(false, "damaged parts: \(error)") }
 
 // MARK: - What editors and sync tools do to the text
 

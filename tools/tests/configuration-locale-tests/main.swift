@@ -93,6 +93,12 @@ expect(
     ButtonBinding.fromDisplayLabel("Middle Click + Tip") == .middleClick,
     "an exported \"Middle Click + Tip\" label should import as .middleClick")
 
+// A mode number no key code can hold crashed the import.
+for label in ["Ring: Mode 70000", "Dial 2: Mode 70000", "Ring: Mode 65537"] {
+    expect(ButtonBinding.fromDisplayLabel(label) == .none, "\(label) reads as no action")
+}
+expect(ButtonBinding.fromDisplayLabel("Ring: Mode 2") == ButtonBinding(kind: .ringSelectSlot, keyCode: 1), "Ring: Mode 2 still imports")
+
 // MARK: - The actual bug this guards against: a foreign-language label must
 // not silently decode when a machine key is present (import prefers the key).
 

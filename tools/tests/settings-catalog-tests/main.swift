@@ -90,6 +90,7 @@ for (value, expected) in [(-1.0, 0.0), (0.5, 0.5), (2.0, 1.0)] {
 for (value, expected) in [(-5, -1), (12, 12), (99, 40)] {
     expectEqual(SettingKey.penDeadBand.clamped(value), expected, "penDeadBand clamps \(value)")
 }
+expectEqual(SettingKey.smoothingStrength.clamped(1.1), 1, "Steadiness stops where the filter is still stable")
 expectEqual(SettingKey.doubleClickDistance.clamped(1e9), 1e9, "keys without a range don't clamp")
 
 // MARK: - The source

@@ -28,12 +28,15 @@ enum ConfigurationText {
     }
 
     /// A number written as a number or as text, such as a hand-edited version.
+    /// Nil when it won't fit an `Int`, since callers convert it to one.
     static func number(_ value: Any?) -> Double? {
+        let number: Double?
         switch value {
-        case let n as NSNumber where CFGetTypeID(n) != CFBooleanGetTypeID(): return n.doubleValue
-        case let s as String: return Double(s.trimmingCharacters(in: .whitespaces))
-        default: return nil
+        case let n as NSNumber where CFGetTypeID(n) != CFBooleanGetTypeID(): number = n.doubleValue
+        case let s as String: number = Double(s.trimmingCharacters(in: .whitespaces))
+        default: number = nil
         }
+        return number.flatMap { Int(exactly: $0.rounded(.towardZero)) == nil ? nil : $0 }
     }
 
     private static func parseText(_ text: String) -> [String: Any]? {
