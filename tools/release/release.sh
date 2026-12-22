@@ -53,6 +53,12 @@ else
     RELEASE_SETTING=(MOCKTAB_RELEASE=YES)
 fi
 
+# It would change what ships: a fork's team and app ID, or update checks off.
+if [[ -e Config/Local.xcconfig ]]; then
+    echo "error: Config/Local.xcconfig changes this build. Move it aside first." >&2
+    exit 1
+fi
+
 ARCHIVE="$BUILD_DIR/MockTab-$NAME.xcarchive"
 EXPORT_PATH="$BUILD_DIR/export-$NAME"
 DMG_PATH="$DIST_DIR/MockTab-$NAME.dmg"

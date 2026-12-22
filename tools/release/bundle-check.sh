@@ -17,6 +17,8 @@
 #   - Neither executable carries coverage counters.
 #   - LSMinimumSystemVersion is no lower than any executable's own minimum,
 #     since the helper trusts it before installing.
+#   - The app is MockTab itself with update checks on: nothing from a
+#     Config/Local.xcconfig on the building Mac got in.
 #   - With --release, the app is marked as a release, so it ignores the
 #     helper's simulation keys.
 #
@@ -139,6 +141,13 @@ else
         done
     done < <(find "$APP/Contents" -type f -perm -u+x -print0)
 fi
+
+# Local.xcconfig overrides these for forks and test builds, and git ignores it.
+value() { /usr/libexec/PlistBuddy -c "Print :$1" "$INFO" 2>/dev/null || true; }
+[[ "$(value MockTabUpdateChecks)" == "YES" ]] \
+    || fail "update checks are off (MockTabUpdateChecks is '$(value MockTabUpdateChecks)'); look for Config/Local.xcconfig"
+[[ "$(value CFBundleIdentifier)" == "com.cyzor.mocktab" ]] \
+    || fail "the app ID is '$(value CFBundleIdentifier)', not com.cyzor.mocktab; look for Config/Local.xcconfig"
 
 if (( RELEASE )); then
     [[ $(/usr/libexec/PlistBuddy -c 'Print :MockTabRelease' "$INFO" 2>/dev/null) == "true" ]] \
