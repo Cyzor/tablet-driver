@@ -142,20 +142,10 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         var firstDecoded: String?
     }
 
-    /// Cheap live snapshot of the most recent report, for a UI ticker to show
-    /// something reacting the instant the pen touches down — distinct from
-    /// `Sample`, which the condenser owns and mutates.
-    struct LiveSample {
-        var reportID: UInt8
-        var lastByte2: UInt8?
-        var inProximity: Bool?
-    }
-
     // MARK: - State (guarded by `state`'s lock)
 
     private struct State {
         var isCapturing = false
-        var reportCount = 0
         /// Samples recorded since the last flush.
         var samples: [Sample] = []
         var summaries: [UInt8: ReportIDSummary] = [:]
@@ -167,7 +157,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         var fileURL: URL?
         var lastFlushAt: ContinuousClock.Instant = .now
         var headerWritten = false
-        var lastSample: LiveSample?
     }
     private let state = OSAllocatedUnfairLock<State>(initialState: State())
 
@@ -184,10 +173,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
     private var condenser = Condenser()
 
     var isCapturing: Bool { state.withLock { $0.isCapturing } }
-    var reportCount: Int { state.withLock { $0.reportCount } }
-    /// Most recent report's key bytes, for a live UI ticker. `nil` before the
-    /// first report arrives.
-    var lastSample: LiveSample? { state.withLock { $0.lastSample } }
 
     // MARK: - Control
 
@@ -198,13 +183,11 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         state.withLock {
             $0.samples.removeAll()
             $0.summaries.removeAll()
-            $0.reportCount = 0
             $0.startTime = Date()
             $0.startInstant = .now
             $0.fileURL = url
             $0.lastFlushAt = .now
             $0.headerWritten = false
-            $0.lastSample = nil
             $0.isCapturing = true
         }
         condenser = Condenser()
@@ -232,7 +215,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         let orphan: URL? = state.withLock {
             $0.samples.removeAll()
             $0.summaries.removeAll()
-            $0.reportCount = 0
             let url = $0.fileURL
             $0.fileURL = nil
             return url
@@ -375,10 +357,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         let decodedSummary = decoded.flatMap(Self.summarize)
         let signature = Self.signature(for: decoded)
         let label = Self.statusLabel(reportID: id0, bytes: bytes, productID: productID)
-        // Byte 2 is the tip/barrel/eraser/in-range flags byte on every Wacom
-        // vendor pen report family seen so far — cheap enough to grab
-        // unconditionally, even when there's no decoder.
-        let byte2: UInt8? = length > 2 ? report[2] : nil
 
         state.withLock {
             // Re-check: capture may have stopped while formatting.
@@ -387,9 +365,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
                 Sample(
                     elapsed: elapsed, tag: tagText, reportID: id0, length: length, hex: hex,
                     decoded: decoded, signature: signature, label: label))
-            $0.reportCount += 1
-            $0.lastSample = LiveSample(
-                reportID: id0, lastByte2: byte2, inProximity: signature.inProximity)
             var summary = $0.summaries[id0] ?? ReportIDSummary()
             summary.count += 1
             summary.minLength = min(summary.minLength, length)

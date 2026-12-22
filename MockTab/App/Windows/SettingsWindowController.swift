@@ -129,7 +129,6 @@ final class SettingsWindowController: NSWindowController {
     /// subtitle. See `observeConnectionState()`.
     private var contextsCancellable: AnyCancellable?
     private var connectedCancellable: AnyCancellable?
-    private var isBoundDeviceConnected = true
 
     /// Nickname changes from the Devices pane. See `observeDeviceLabel()`.
     private var deviceLabelCancellable: AnyCancellable?
@@ -282,10 +281,6 @@ final class SettingsWindowController: NSWindowController {
         let tm = TabletManager.shared
         let dr = DeviceRegistry.shared
         let um = docUndoManager
-        let onDevice: (Int) -> Void = { [weak self] pid in
-            guard let self else { return }
-            SettingsWindowManager.shared.replaceWindow(self, withDeviceID: pid)
-        }
 
         if !isAuxOnly {
             addTab(
@@ -294,7 +289,7 @@ final class SettingsWindowController: NSWindowController {
             ) {
                 TabletAreaView(
                     settings: s, tabletManager: tm, registry: dr,
-                    onDeviceSelected: onDevice, boundKey: instanceKey)
+                    boundKey: instanceKey)
             }
             addTab(
                 label: Self.tabLabels[Tab.penFeel.rawValue], symbol: "scribble.variable",
@@ -599,7 +594,6 @@ final class SettingsWindowController: NSWindowController {
     /// event and assigning a subtitle is idempotent, so a guard would only add
     /// a way to get the two out of sync.
     private func applyConnectionState(_ connected: Bool) {
-        isBoundDeviceConnected = connected
         // Reuses the existing "Not connected" catalog key (already localized
         // de/es/ja and used for device status elsewhere) rather than
         // introducing a near-duplicate string — same meaning, same wording.

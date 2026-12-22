@@ -16,9 +16,6 @@ struct TabletAreaView: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
 
-    /// Called when the user selects a different tablet from the picker.
-    var onDeviceSelected: ((Int) -> Void)?
-
     /// The physical unit this view is currently showing.
     let boundKey: DeviceInstanceKey?
     /// Model axis of the bound unit — spec/catalog lookups key on this.

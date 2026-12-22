@@ -80,7 +80,6 @@ extension InfoView {
         // Refused when another window's session already holds the raw-capture
         // singleton — starting anyway would reset its buffer mid-recording.
         guard diagnosticSession.startRawCapture() else { return }
-        rawCaptureReportCount = 0
         rawCaptureSavedURL = nil
         rawCaptureRunning = true
         startRawCapturePollTimer()
@@ -94,7 +93,6 @@ extension InfoView {
     }
 
     func pollRawCapture() {
-        rawCaptureReportCount = HIDCapture.shared.reportCount
         // Flushing/auto-stop are owned by HIDCapture's own background
         // timer, not this poll — this only needs to notice when
         // isCapturing flips false on its own (the ceiling fired) and
@@ -109,7 +107,6 @@ extension InfoView {
     func discardRawCapture() {
         rawCaptureCountTimer?.invalidate()
         rawCaptureCountTimer = nil
-        rawCaptureReportCount = 0
         rawCaptureRunning = false
         rawCaptureSavedURL = nil
         diagnosticSession.cancelRawCapture()
@@ -120,7 +117,6 @@ extension InfoView {
     func finishRawCaptureTeardown() {
         rawCaptureCountTimer?.invalidate()
         rawCaptureCountTimer = nil
-        rawCaptureReportCount = HIDCapture.shared.reportCount
         rawCaptureRunning = false
         rawCaptureSavedURL = diagnosticSession.finishRawCapture()
     }

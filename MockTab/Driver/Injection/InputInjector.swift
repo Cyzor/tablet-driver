@@ -655,7 +655,6 @@ final class InputInjector: @unchecked Sendable {
     // MARK: - Click state
 
     private var doubleClickJudge = DoubleClickJudge()
-    var activeClickCount: Int = 1
 
     // MARK: - Express key / touch ring state
 
@@ -986,7 +985,6 @@ final class InputInjector: @unchecked Sendable {
             activeButton = .left
             if leftNow {
                 let (clickPt, count) = resolveClick(loc, snapshot: snap)
-                activeClickCount = count
                 postMouseDown(
                     button: .left, at: clickPt, pressure: 1.0, clickCount: count, snapshot: snap)
             } else {

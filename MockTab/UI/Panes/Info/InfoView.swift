@@ -32,7 +32,6 @@ struct InfoView: View {
     @AppStorage(DockIcon.defaultsKey) var showsDockIcon = true
     @State var diagnosticsExpanded = false
     @State var diagnosticSnapshot = ""
-    @State private var diagnosticSnapshotAt = Date()
     @State var conflicts: [ConflictFinding] = []
     @State var showCaptureGuide = false
     @State var rawCaptureRunning = false
@@ -41,10 +40,8 @@ struct InfoView: View {
     /// singleton can only serve one session, and a button that appears to do
     /// nothing is worse than one that says why.
     @State var rawCaptureHeldElsewhere = false
-    @State var rawCaptureReportCount = 0
     @State var rawCaptureSavedURL: URL?
-    /// Polls `HIDCapture.shared.reportCount` while running — no publisher on
-    /// the capture buffer, and a per-report UI update would be wasteful.
+    /// Runs during a raw capture, to notice when it stops by itself.
     @State var rawCaptureCountTimer: Timer?
     /// Refreshes the diagnostic snapshot on mouse-up; active only while the
     /// panel is expanded — see `.onChange(of: diagnosticsExpanded)` below.
@@ -255,15 +252,12 @@ struct InfoView: View {
         tabletManager.refreshPermissionState()
     }
 
-    /// Single choke point for updating `diagnosticSnapshot`, so every
-    /// trigger also stamps `diagnosticSnapshotAt`.
     func refreshDiagnosticSnapshot() {
         Task { showDiagnostics(await penReadings()) }
     }
 
     private func showDiagnostics(_ pen: PenThreadReadings) {
         diagnosticSnapshot = buildDiagnosticText(pen: pen)
-        diagnosticSnapshotAt = Date()
     }
 
     /// Copied on the pen thread, which updates these with every report.

@@ -281,7 +281,6 @@ extension InputInjector {
                     let tipAction = activeToolIsEraser ? tool.eraserBinding : tool.tipBinding
                     activeButton = tipAction.mouseButton ?? .left
                     let (clickPt, count) = resolveClick(screenPoint, pen: point, snapshot: snap)
-                    activeClickCount = count
                     tipDownOrigin = clickPt
                     armTouchdownGuard(snap: snap)
                     postMouseDown(
@@ -982,7 +981,6 @@ extension InputInjector {
         case .release: break
         }
         let btn = activeButton
-        let count = activeClickCount
 
         if snap.tipUpAssistDelay > 0
             && smoother.recentVelocity > Self.tipUpAssistVelocityThreshold {

@@ -27,7 +27,6 @@ final class SessionDriver: TabletDevice, @unchecked Sendable {
         let onTouch: @Sendable ([TouchContact]) -> Void
     }
 
-    let transportID: TabletTransport.ID
     let handler: TransportEventHandler
     let controls: TabletControls
     /// Set on main when a receiver names its tablet.
@@ -52,7 +51,6 @@ final class SessionDriver: TabletDevice, @unchecked Sendable {
 
     @MainActor
     init(_ transport: TabletTransport, callbacks: SessionDriver.Callbacks) {
-        transportID = transport.id
         controls = transport.controls
         spec = transport.digitizer
         self.transport = transport
