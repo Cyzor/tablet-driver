@@ -35,8 +35,6 @@ The compiler checks main's side of the table: those types are `@MainActor`. Debu
 /usr/bin/log stream --predicate 'subsystem == "com.cyzor.mocktab" AND category == "threading"'
 ```
 
-One known exception remains: messages to a tablet wait for the tablet on the pen thread. A full set of Quick Keys labels can hold up reports from every tablet for tens of milliseconds.
-
 ## Following a Pen Report
 
 ```
