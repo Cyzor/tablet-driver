@@ -364,25 +364,17 @@ struct InfoView: View {
         }
     }
 
-    func enableLaunchAtLogin() {
-        do {
-            try SMAppService.mainApp.register()
-            refresh()
-        } catch {
-            openLoginItemsPane()
-        }
-    }
-
-    /// Turn off launch-at-login, falling back to Login Items if the system
-    /// refuses. Worth a real action, not just a link: one click in the same
-    /// table registers it, so it's the one item here a user can enable by
-    /// accident, and it needs an easy way back.
-    func disableLaunchAtLogin() {
-        do {
-            try SMAppService.mainApp.unregister()
-            refresh()
-        } catch {
-            openLoginItemsPane()
+    /// Turns launch at login on or off away from the main thread, falling
+    /// back to Login Items if the system refuses. Turning it off is a real
+    /// action, not just a link: one click in the same table turns it on, so
+    /// a user can do that by accident and needs an easy way back.
+    func setLaunchAtLogin(_ on: Bool) {
+        Task {
+            let done = await Task.detached {
+                let app = SMAppService.mainApp
+                return (try? on ? app.register() : app.unregister()) != nil
+            }.value
+            if done { refresh() } else { openLoginItemsPane() }
         }
     }
 

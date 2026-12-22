@@ -137,10 +137,11 @@ struct AppOverrideBar: View {
     @State private var chipFocusGeneration: Int = 0
 
     @State private var iconCache: [String: NSImage] = [:]
+    @State private var iconRequests = IconRequests()
 
     @State private var renamingBundleID: String? = nil
     @State private var renameText = ""
-    @State private var pendingDropURLs: [URL] = []
+    @State private var pendingDropApps: [DroppedApp] = []
     @State private var showMultiDropAlert = false
     /// Where the add menu pops up; built on click, so a pane switch never
     /// builds an item per running app.
@@ -232,26 +233,26 @@ struct AppOverrideBar: View {
                 comment: "Alert title when user drops multiple apps"
             ),
             isPresented: $showMultiDropAlert,
-            presenting: pendingDropURLs
-        ) { urls in
+            presenting: pendingDropApps
+        ) { apps in
             Button(
                 String(
-                    localized: "Add All (\(urls.count))",
+                    localized: "Add All (\(apps.count))",
                     comment: "Button label: add all apps from drag drop"
                 )
             ) {
-                addMultipleApps(urls)
+                addApps(apps)
             }
 
             Button("Add First 3 Only") {
-                addMultipleApps(Array(urls.prefix(3)))
+                addApps(apps.prefix(3))
             }
 
             Button("Cancel", role: .cancel) {}
-        } message: { urls in
+        } message: { apps in
             Text(
                 String(
-                    localized: "You dropped \(urls.count) apps. Add all of them as overrides?",
+                    localized: "You dropped \(apps.count) apps. Add all of them as overrides?",
                     comment: "Alert when user drag-drops multiple apps into the override bar"
                 )
             )
@@ -771,28 +772,26 @@ struct AppOverrideBar: View {
             }
         }
 
-        group.notify(queue: .main) {
+        // Reading an app on a slow drive can take a while.
+        group.notify(queue: .global(qos: .userInitiated)) {
             let urls = loaded.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value)
-            let appURLs = urls.filter { self.bundleInfo(fromAppURL: $0) != nil }
-            guard !appURLs.isEmpty else { return }
-
-            if appURLs.count <= 3 {
-                addMultipleApps(appURLs)
-            } else {
-                pendingDropURLs = appURLs
-                showMultiDropAlert = true
+            let apps = urls.compactMap(DroppedApp.init)
+            guard !apps.isEmpty else { return }
+            Task { @MainActor in
+                if apps.count <= 3 {
+                    addApps(apps)
+                } else {
+                    pendingDropApps = apps
+                    showMultiDropAlert = true
+                }
             }
         }
 
         return true
     }
 
-    private func addMultipleApps(_ urls: [URL]) {
-        for url in urls {
-            if let (bid, name) = bundleInfo(fromAppURL: url) {
-                addApp(bundleID: bid, name: name)
-            }
-        }
+    private func addApps(_ apps: some Sequence<DroppedApp>) {
+        for app in apps { addApp(bundleID: app.bundleID, name: app.name) }
     }
 
     private func browseForApp() {
@@ -808,8 +807,8 @@ struct AppOverrideBar: View {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        if let (bid, name) = bundleInfo(fromAppURL: url) {
-            addApp(bundleID: bid, name: name)
+        Task {
+            if let app = await Task.detached(operation: { DroppedApp(url) }).value { addApps([app]) }
         }
     }
 
@@ -818,31 +817,20 @@ struct AppOverrideBar: View {
         settings.addAppOverride(bundleID: bundleID, appName: name)
     }
 
-    private func bundleInfo(fromAppURL url: URL) -> (bundleID: String, name: String)? {
-        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else {
-            return nil
-        }
-
-        let name =
-            bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
-            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? url.deletingPathExtension().lastPathComponent
-
-        return (bundleID, name)
-    }
-
-    private func appIcon(bundleID: String) -> NSImage? {
-        guard let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.path
-        else { return nil }
-
-        return Self.downsampledIcon(NSWorkspace.shared.icon(forFile: path), pointSize: chipIconSize)
-    }
-
+    /// The app's icon once it's loaded. The first call loads it away from
+    /// the main thread; an app that isn't installed is asked about once.
     private func appIconCached(bundleID: String) -> NSImage? {
         if let hit = iconCache[bundleID] { return hit }
-        Task { @MainActor in
-            if let img = appIcon(bundleID: bundleID) {
-                iconCache[bundleID] = img
+        guard iconRequests.bundleIDs.insert(bundleID).inserted else { return nil }
+        let pointSize = chipIconSize
+        Task {
+            let bitmap = await Task.detached(priority: .userInitiated) {
+                NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).flatMap {
+                    Self.downsampled(NSWorkspace.shared.icon(forFile: $0.path), pointSize: pointSize)
+                }
+            }.value
+            if let bitmap {
+                iconCache[bundleID] = NSImage(cgImage: bitmap, size: NSSize(width: pointSize, height: pointSize))
             }
         }
         return nil
@@ -854,7 +842,7 @@ struct AppOverrideBar: View {
     /// here, the same way `DisplayView.loadThumbnail` caps wallpaper
     /// thumbnails, keeps the cached icon's backing store proportional to what's
     /// actually drawn on screen.
-    private static func downsampledIcon(_ image: NSImage, pointSize: CGFloat, scale: CGFloat = 2) -> NSImage {
+    nonisolated private static func downsampled(_ image: NSImage, pointSize: CGFloat, scale: CGFloat = 2) -> CGImage? {
         let pixelSize = Int(pointSize * scale)
         guard pixelSize > 0,
             let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
@@ -862,13 +850,17 @@ struct AppOverrideBar: View {
                 data: nil, width: pixelSize, height: pixelSize,
                 bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-            true
-        else { return image }
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
         context.interpolationQuality = .high
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: pixelSize, height: pixelSize))
-        guard let resized = context.makeImage() else { return image }
-        return NSImage(cgImage: resized, size: NSSize(width: pointSize, height: pointSize))
+        return context.makeImage()
+    }
+
+    private static func downsampledIcon(_ image: NSImage, pointSize: CGFloat) -> NSImage {
+        downsampled(image, pointSize: pointSize).map {
+            NSImage(cgImage: $0, size: NSSize(width: pointSize, height: pointSize))
+        } ?? image
     }
 
     private func runningAppsToOffer() -> [NSRunningApplication] {
@@ -952,6 +944,25 @@ struct AppOverrideBar: View {
         .padding(.vertical, 5)
         .background(Color.accentColor.opacity(0.08))
         .tracksOptionKey($optionKeyDown)
+    }
+}
+
+/// Apps whose icons were asked for; writes don't invalidate views.
+private final class IconRequests {
+    var bundleIDs: Set<String> = []
+}
+
+/// An app the user dropped or chose, read from its bundle.
+private struct DroppedApp: Sendable {
+    let bundleID: String
+    let name: String
+
+    init?(_ url: URL) {
+        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return nil }
+        self.bundleID = bundleID
+        name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? url.deletingPathExtension().lastPathComponent
     }
 }
 

@@ -254,7 +254,7 @@ extension InfoView {
                     : String(localized: "Disabled", comment: "Launch at Login status value"),
                 ok: launchAtLogin ? true : nil,
                 // Not a fault — label the action for what it does, not "Fix".
-                action: launchAtLogin ? { disableLaunchAtLogin() } : { enableLaunchAtLogin() },
+                action: { setLaunchAtLogin(!launchAtLogin) },
                 actionLabel: launchAtLogin
                     ? String(localized: "Disable", comment: "Button that turns off Launch at Login from the Info tab")
                     : String(localized: "Enable", comment: "Button that turns on Launch at Login from the Info tab"),
