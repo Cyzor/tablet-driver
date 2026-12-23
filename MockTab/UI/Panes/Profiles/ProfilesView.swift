@@ -105,14 +105,15 @@ struct ProfilesView: View {
 
     @ViewBuilder
     private var activeBanner: some View {
-        if let active = settings.activeProfile {
+        // Shown for Device Defaults too, so the list doesn't move on a switch.
+        if !settings.profiles.isEmpty {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .accessibilityHidden(true)
                 Text("Active profile:")
                     .appFont(.headline)
-                Text(active.name)
+                Text(settings.activeProfile?.name ?? ProfileListView.defaultsName)
                     .appFont(.settingsLabel)
                     .fontWeight(.medium)
                 Spacer()
@@ -517,7 +518,8 @@ private struct ProfileListView: View {
     let appOverrides: [TabletSettings.AppOverride]
     @Binding var editingProfile: TabletSettings.Profile?
     @Binding var editingName: String
-    let onActivate: (TabletSettings.Profile) -> Void
+    /// Nil goes back to the tablet's own settings.
+    let onActivate: (TabletSettings.Profile?) -> Void
     let onDelete: (TabletSettings.Profile) -> Void
     let onDuplicate: (TabletSettings.Profile) -> Void
     let onDeleteAll: () -> Void
@@ -547,6 +549,7 @@ private struct ProfileListView: View {
                 .foregroundStyle(.tertiary)
                 .padding(.vertical, 4)
             } else {
+                defaultsRow
                 ForEach(profiles, id: \.id) { preset in
                     profileRow(preset)
                 }
@@ -558,16 +561,76 @@ private struct ProfileListView: View {
         }())
     }
 
+    /// The tablet's own settings, named as in the profile menus.
+    static var defaultsName: String {
+        String(localized: "Device Defaults", comment: "Profile option: use device's default settings")
+    }
+
+    /// The tablet's own settings, which every profile builds on: always
+    /// there, so nothing to rename, duplicate, or delete.
+    private var defaultsRow: some View {
+        HStack(spacing: 10) {
+            activeMark(activeProfile == nil)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.defaultsName)
+                    .fontWeight(.medium)
+                Text(
+                    "Profiles use these settings unless they have their own.",
+                    comment: "Caption of the Device Defaults row, above the list of profiles")
+                    .appFont(.settingsBadge)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            activateControl(activeProfile == nil, help: "Switch to the tablet's own settings immediately") { onActivate(nil) }
+            // The other rows' actions menu, so the buttons line up.
+            Color.clear.frame(width: 24, height: 1)
+        }
+        .modifier(ProfileCard())
+    }
+
+    private func activeMark(_ isActive: Bool) -> some View {
+        Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(isActive ? Color.green : Color.secondary)
+            .frame(width: 20)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func activateControl(
+        _ isActive: Bool, help: LocalizedStringKey, activate: @escaping () -> Void
+    ) -> some View {
+        if !isActive {
+            Button("Activate", action: activate)
+                .appControlSize(.small)
+                .help(help)
+        } else {
+            Text(String(localized: "Active", comment: "Badge label when profile is active"))
+                .appFont(.settingsBadge)
+                .foregroundStyle(.green)
+        }
+    }
+
+    /// The box around each row.
+    private struct ProfileCard: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .padding(10)
+                .background(Color(NSColor.controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color(NSColor.separatorColor), lineWidth: 1)
+                )
+        }
+    }
+
     @ViewBuilder
     private func profileRow(_ preset: TabletSettings.Profile) -> some View {
         let isActive = activeProfile?.id == preset.id
         let isEditing = editingProfile?.id == preset.id
 
         HStack(spacing: 10) {
-            Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isActive ? Color.green : Color.secondary)
-                .frame(width: 20)
-                .accessibilityHidden(true)
+            activeMark(isActive)
 
             // Renaming swaps only the name Text for a plain-style TextField
             // with the same metrics (Finder-style): no border chrome, no
@@ -605,15 +668,7 @@ private struct ProfileListView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !isActive {
-                Button("Activate") { onActivate(preset) }
-                    .appControlSize(.small)
-                    .help("Switch to this profile immediately")
-            } else {
-                Text(String(localized: "Active", comment: "Badge label when profile is active"))
-                    .appFont(.settingsBadge)
-                    .foregroundStyle(.green)
-            }
+            activateControl(isActive, help: "Switch to this profile immediately") { onActivate(preset) }
 
             if !preset.overriddenKeys.isEmpty {
                 overrideAppsForProfile(preset)
@@ -623,13 +678,7 @@ private struct ProfileListView: View {
                 menuEntries(preset)
             }
         }
-        .padding(10)
-        .background(Color(NSColor.controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(Color(NSColor.separatorColor), lineWidth: 1)
-        )
+        .modifier(ProfileCard())
         // Double-click renames, matching the Devices pane rows. Masked off
         // while editing so the row gesture can't take the field's clicks —
         // see `rowTapHandling`.

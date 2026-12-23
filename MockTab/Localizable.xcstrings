@@ -24334,6 +24334,41 @@
         }
       }
     },
+    "Profiles use these settings unless they have their own." : {
+      "comment" : "Caption of the Device Defaults row, above the list of profiles",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile verwenden diese Einstellungen, sofern sie keine eigenen haben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los perfiles usan estos ajustes salvo que tengan los suyos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les profils utilisent ces réglages, sauf s’ils ont les leurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I profili usano queste impostazioni, a meno che non abbiano le proprie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイルに独自の設定がない項目には、この設定が使われます。"
+          }
+        }
+      }
+    },
     "Proportional mapping" : {
       "comment" : "Checkbox label in Tablet Area tab",
       "localizations" : {
@@ -30900,6 +30935,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2つ目のダイヤルを直接モード %lld に切り替える"
+          }
+        }
+      }
+    },
+    "Switch to the tablet's own settings immediately" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort zu den eigenen Einstellungen des Grafiktabletts wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a los ajustes propios de la tableta inmediatamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer immédiatement aux réglages propres à la tablette"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa subito alle impostazioni proprie della tavoletta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブレット自体の設定にすぐに切り替え"
           }
         }
       }
