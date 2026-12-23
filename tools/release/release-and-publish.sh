@@ -69,8 +69,26 @@ if ! gh auth status >/dev/null 2>&1; then
     exit 1
 fi
 
+# The tag names the source the build came from, so others must be able to
+# fetch its TabletKit too.
+git -C TabletKit fetch -q origin
+if [[ -z "$(git -C TabletKit branch -r --contains HEAD)" ]]; then
+    echo "error: TabletKit $(git -C TabletKit rev-parse --short HEAD) isn't on GitHub. Push it first." >&2
+    exit 1
+fi
+
+# Building and notarizing take minutes. Whatever changed meanwhile isn't in
+# the image, and may be in part.
+SHA=$(git rev-parse HEAD)
+require_unchanged() {
+    if [[ "$(git rev-parse HEAD)" != "$SHA" || -n "$(git status --porcelain)" ]]; then
+        echo "error: this checkout changed during the build. Nothing was published; run this again." >&2
+        exit 1
+    fi
+}
+
 if (( SNAPSHOT )); then
-    SHA_SHORT=$(git rev-parse --short HEAD)
+    SHA_SHORT=$(git rev-parse --short "$SHA")
     echo "==> Snapshotting MockTab ($SHA_SHORT)"
     # Without SNAPSHOT_NOTES, the body carries CHANGELOG.md's Unreleased
     # line, so the release page never goes out with a date alone.
@@ -88,6 +106,7 @@ if (( SNAPSHOT )); then
 
 $NOTES_TEXT"
     tools/release/release.sh --snapshot
+    require_unchanged
     DMG_PATH="dist/MockTab-snapshot.dmg"
     [[ -f "$DMG_PATH" ]] || { echo "error: expected $DMG_PATH after tools/release/release.sh" >&2; exit 1; }
 
@@ -121,7 +140,7 @@ $NOTES_TEXT"
 
     # The feed reads the build stamp from the tag, so it moves with the image.
     echo "==> Moving the snapshot tag to $SHA_SHORT"
-    git tag -f -a snapshot -m "$STAMP" HEAD
+    git tag -f -a snapshot -m "$STAMP" "$SHA"
     git push origin snapshot --force
     gh release edit snapshot --notes "$BODY"
     # Adding an image keeps the release's first publish date. Publishing it
@@ -171,6 +190,7 @@ echo "==> Releasing MockTab $VERSION (tag $TAG)"
 # ─── 3. Build, sign, notarize, package ────────────────────────────────────────
 
 tools/release/release.sh
+require_unchanged
 
 DMG_PATH="dist/MockTab-$VERSION.dmg"
 if [[ ! -f "$DMG_PATH" ]]; then
@@ -184,17 +204,16 @@ fi
 # a rerun. A draft makes no tag of its own; the one pushed below is the one
 # Publish uses.
 echo "==> Creating draft GitHub release"
-TARGET=$(git rev-parse HEAD)
 gh release create "$TAG" "$DMG_PATH" \
     --title "MockTab $VERSION" \
     --notes-file "$NOTES_FILE" \
-    --target "$TARGET" \
+    --target "$SHA" \
     --draft
 
 # ─── 5. Tag and push ──────────────────────────────────────────────────────────
 
 echo "==> Tagging $TAG"
-git tag -a "$TAG" -m "Release $VERSION"
+git tag -a "$TAG" -m "Release $VERSION" "$SHA"
 git push origin "$TAG"
 
 # ─── 6. Open the draft for review ─────────────────────────────────────────────
