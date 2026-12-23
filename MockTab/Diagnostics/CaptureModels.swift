@@ -64,6 +64,14 @@ struct CaptureInitRead: Codable {
 
 /// A pen the tablet sensed without identifying it: reports with position
 /// only. `longestSeconds` is the longest unbroken stretch.
+/// Reports of one ID that decoded to nothing. `changingBytes` stops
+/// at `enough`, more than an idle status stream changes.
+struct CaptureUnreadReports: Codable, Equatable, Sendable {
+    static let enough = 4
+    var count: Int
+    var changingBytes: Int
+}
+
 struct CaptureSenseOnlyPen: Codable {
     let reports: Int
     let longestSeconds: Double
@@ -174,8 +182,8 @@ struct CaptureResult: Codable {
     /// cannot answer "was a pen used". Both findings below read this instead.
     var observedPenActivity: Bool?
     /// Reports from this tablet that decoded to nothing, by report ID. Nil
-    /// when there were none. A working tablet sends a few, such as status.
-    var unreadReports: [String: Int]?
+    /// when there were none. A working tablet sends some, such as status.
+    var unreadReports: [String: CaptureUnreadReports]?
     /// Reports of a pen the tablet sensed but never identified, and the
     /// longest stretch of them. Nil when there were none.
     var senseOnlyPen: CaptureSenseOnlyPen?
@@ -408,14 +416,13 @@ func captureFindings(for result: CaptureResult) -> [CaptureFinding] {
     // Reports arrived but none decoded as a pen. Without this, a decoder that
     // rejects every pen report reads as a pen nobody used. A pen in range
     // sends over a hundred a second, and its position, pressure, and tilt
-    // change many bytes; an idle status stream changes one or two.
-    let varying = allInterfaces.filter { $0.3 == pid }.flatMap { $0.1 }
-        .filter { $0.value.varyingBytes.count >= 4 }.map(\.key)
-    let unread = (result.unreadReports ?? [:]).filter { varying.contains($0.key) }
+    // change many bytes; an idle status stream changes one or two. Only the
+    // unread reports count, since touch and keys can share their ID.
+    let unread = (result.unreadReports ?? [:]).filter { $0.value.changingBytes >= CaptureUnreadReports.enough }
     let penUnread = !senseOnly && result.observedPenActivity != true
-        && (result.observedToolCodes?.isEmpty ?? true) && unread.values.reduce(0, +) >= 50
+        && (result.observedToolCodes?.isEmpty ?? true) && unread.values.reduce(0) { $0 + $1.count } >= 50
     if penUnread {
-        let list = unread.sorted { $0.key < $1.key }.map { "\($0.value) of \($0.key)" }.joined(separator: ", ")
+        let list = unread.sorted { $0.key < $1.key }.map { "\($0.value.count) of \($0.key)" }.joined(separator: ", ")
         found.append(
             CaptureFinding(
                 kind: "reportsNotRead",

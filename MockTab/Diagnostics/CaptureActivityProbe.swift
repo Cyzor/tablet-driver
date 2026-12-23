@@ -25,13 +25,31 @@ enum CaptureActivityProbe {
     /// decoder claimed — unattributable, so it can't belong to a row. Kept
     /// separate rather than summed, so a later "some activity" vs. "fully
     /// understood" split needs no new plumbing.
+    /// Reports of one ID that decoded to nothing: how many, and how many
+    /// bytes changed among them, counted up to `CaptureUnreadReports.enough`.
+    struct Unread: Equatable, Sendable {
+        var count = 0
+        var first: [UInt8] = []
+        var changed: Set<Int> = []
+
+        mutating func add(_ report: UnsafeBufferPointer<UInt8>) {
+            count += 1
+            if count == 1 { first = Array(report); return }
+            guard changed.count < CaptureUnreadReports.enough else { return }
+            for i in 0..<min(first.count, report.count) where report[i] != first[i] {
+                changed.insert(i)
+                if changed.count == CaptureUnreadReports.enough { return }
+            }
+        }
+    }
+
     struct Seen: Equatable, Sendable {
         var decoded: Set<Row> = []
         var rawReports = 0
         /// Every report a tablet's decoder got nothing from, by product ID,
         /// then report ID. Goes in the file. Unlike `rawReports`, counts ones
         /// the decoder knows and may ignore on purpose.
-        var unreadReports: [Int: [UInt8: Int]] = [:]
+        var unreadReports: [Int: [UInt8: Unread]] = [:]
         /// Features this session exercised, for the file's coverage list.
         /// Finer than the rows: tilt, and rings apart from strips.
         var features: Set<TabletFeature> = []
@@ -134,10 +152,12 @@ enum CaptureActivityProbe {
 
     /// Record one report a tablet's decoder got nothing from. `isKnown` when
     /// it recognizes the report ID, so the sheet doesn't call it unreadable.
-    static func noteUnread(productID: Int, reportID: UInt8, isKnown: Bool) {
-        state.withLock {
+    static func noteUnread(productID: Int, report: UnsafeBufferPointer<UInt8>, isKnown: Bool) {
+        guard let reportID = report.first else { return }
+        // Unchecked: the report's memory is good for this synchronous call.
+        state.withLockUnchecked {
             if !isKnown { $0.rawReports += 1 }
-            $0.unreadReports[productID, default: [:]][reportID, default: 0] += 1
+            $0.unreadReports[productID, default: [:]][reportID, default: Unread()].add(report)
         }
     }
 }

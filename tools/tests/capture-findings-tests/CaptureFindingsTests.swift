@@ -265,7 +265,7 @@ do {
     var result = makeResult(productID: "0x5201", toolCodes: [], penActivity: false)
     result.reports = moving(9)
     result.everSeenTools = ["Grip Pen (0x00000001)"]
-    result.unreadReports = ["0x02": 1649]
+    result.unreadReports = ["0x02": .init(count: 1649, changingBytes: 4)]
     let found = captureFindings(for: result)
     let notRead = found.first { $0.kind == "reportsNotRead" }?.detail ?? ""
     expect(notRead.contains("1649 of 0x02") && notRead.contains("fault in MockTab"), "unread reports are named")
@@ -273,15 +273,15 @@ do {
     expect(!noTool.contains("not used") && noTool.contains("reportsNotRead"), "the pen isn't called unused")
     expect(!found.contains { $0.kind == "subsystemsNotExercised" }, "the pen isn't called unexercised")
     // A few status reports, or a pen that decoded, say nothing.
-    result.unreadReports = ["0x02": 3]
+    result.unreadReports = ["0x02": .init(count: 3, changingBytes: 4)]
     let few = captureFindings(for: result)
     expect(!few.contains { $0.kind == "reportsNotRead" } && few.contains { $0.kind == "subsystemsNotExercised" },
            "a few unread reports leave the pen untried")
-    // A wireless receiver repeating its status, with no pen in use.
-    result.unreadReports = ["0x02": 900]
-    result.reports = moving(2)
+    // A wireless receiver repeating its status, with no pen in use. Touch on
+    // the same report ID changes many bytes, but those reports decoded.
+    result.unreadReports = ["0x02": .init(count: 900, changingBytes: 1)]
     expect(!captureFindings(for: result).contains { $0.kind == "reportsNotRead" }, "an idle stream is no pen")
-    result.reports = moving(9)
+    result.unreadReports = ["0x02": .init(count: 900, changingBytes: 4)]
     result.observedPenActivity = true
     expect(!captureFindings(for: result).contains { $0.kind == "reportsNotRead" }, "a pen that decoded is no fault")
 }

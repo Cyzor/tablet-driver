@@ -973,7 +973,9 @@ final class CaptureEngine: ObservableObject {
             unreadReports: {
                 let unread = CaptureActivityProbe.snapshot().unreadReports[deviceInfo.productID] ?? [:]
                 guard !unread.isEmpty else { return nil }
-                return Dictionary(uniqueKeysWithValues: unread.map { (String(format: "0x%02X", $0.key), $0.value) })
+                return Dictionary(uniqueKeysWithValues: unread.map {
+                    (String(format: "0x%02X", $0.key), CaptureUnreadReports(count: $0.value.count, changingBytes: $0.value.changed.count))
+                })
             }(),
             senseOnlyPen: {
                 let seen = CaptureActivityProbe.snapshot()

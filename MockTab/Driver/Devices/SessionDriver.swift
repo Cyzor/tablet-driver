@@ -199,7 +199,9 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
             if report.count > 0 {
                 let id = report.pointer[0]
                 CaptureActivityProbe.noteUnread(
-                    productID: interface.productID, reportID: id, isKnown: spec.format.reads(reportID: id) == true)
+                    productID: interface.productID,
+                    report: UnsafeBufferPointer(start: report.pointer, count: report.count),
+                    isKnown: spec.format.reads(reportID: id) == true)
             }
         } else {
             CaptureActivityProbe.note(events)
