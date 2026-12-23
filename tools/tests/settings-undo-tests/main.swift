@@ -201,6 +201,17 @@ MainActor.assumeIsolated {
         expect(s.activeAppOverride == nil && keys.activeAppOverride == nil, "both devices show Global")
     }
 
+    // 8c. Adding an app that already has settings only selects it.
+    do {
+        let s = fresh()
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3
+        s.selectAppOverride(bundleID: nil); startRecording(s)
+        s.addAppOverride(bundleID: app, appName: "Paint"); endEvent()
+        expectEqual(s.activeAppOverride?.bundleID, app, "adding it again selects it")
+        expect(!s.undoManager!.canUndo, "with nothing to undo")
+        expectEqual(stored(s, nil, app: app), 3, "and its settings stay")
+    }
+
     // 9. A profile gone without an undo step: nothing else changes.
     do {
         let s = fresh(), (a, b) = twoProfiles(s)

@@ -85,8 +85,12 @@ extension TabletSettings {
 
     /// Registers the given application as having a per-app override for this device.
     /// Creates an empty override entry; settings modified afterwards are routed to it.
-    /// No-ops if the app already has a registered override.
+    /// Only selects an app that already has one here: undoing an add removes
+    /// the app's settings, which must not reach settings made before it.
     func addAppOverride(bundleID: String, appName: String) {
+        if (activeProfile != nil ? profileOverrideIDs : baseOverrideIDs).contains(bundleID) {
+            return selectAppOverride(bundleID: bundleID)
+        }
         if activeProfile != nil { profileOverrideIDs.insert(bundleID) } else { baseOverrideIDs.insert(bundleID) }
         if !appOverrides.contains(where: { $0.bundleID == bundleID }) {
             appOverrides.append(AppOverride(bundleID: bundleID, appName: appName))
