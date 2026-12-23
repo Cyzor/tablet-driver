@@ -1114,8 +1114,8 @@ private let backupTileShape = RoundedRectangle(cornerRadius: 10, style: .continu
 // MARK: - BackupFileDragSource
 
 /// Drags the backup out as a file promise: Finder names the folder, then
-/// this view writes the file there. The pasteboard carries the JSON too, so a drop
-/// on another MockTab window imports it directly. It claims only left-button
+/// this view writes the file there. The pasteboard carries the JSON too, for
+/// apps that take data rather than files. It claims only left-button
 /// events, leaving hover and Control-click to the tile underneath.
 private struct BackupFileDragSource: NSViewRepresentable {
     let fileName: String
@@ -1150,6 +1150,7 @@ private struct BackupFileDragSource: NSViewRepresentable {
 
             let provider = BackupPromiseProvider(fileType: UTType.json.identifier, delegate: self)
             provider.data = data
+            provider.fileName = fileName
             let item = NSDraggingItem(pasteboardWriter: provider)
             item.setDraggingFrame(bounds, contents: snapshot())
             beginDraggingSession(with: [item], event: start, source: self)
@@ -1177,12 +1178,15 @@ private struct BackupFileDragSource: NSViewRepresentable {
             .copy
         }
 
-        func filePromiseProvider(_ provider: NSFilePromiseProvider, fileNameForType fileType: String) -> String {
-            fileName
+        // macOS can ask for all three off the main thread, whatever AppKit's
+        // header says: it does when an app loads the drop as an item provider.
+
+        nonisolated func filePromiseProvider(_ provider: NSFilePromiseProvider, fileNameForType fileType: String) -> String {
+            (provider as? BackupPromiseProvider)?.fileName ?? "MockTab.json"
         }
 
         /// Off the main thread, since the folder can be on a slow drive.
-        func operationQueue(for provider: NSFilePromiseProvider) -> OperationQueue { ConfigurationFilePanel.writes }
+        nonisolated func operationQueue(for provider: NSFilePromiseProvider) -> OperationQueue { ConfigurationFilePanel.writes }
 
         nonisolated func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) {
             do {
@@ -1194,17 +1198,27 @@ private struct BackupFileDragSource: NSViewRepresentable {
         }
     }
 
-    /// Adds the JSON itself beside the promise.
+    /// Adds the JSON itself beside the promise, and a mark that says the drag
+    /// came from MockTab. Set up before the drag begins and only read after.
     final class BackupPromiseProvider: NSFilePromiseProvider {
         var data = Data()
+        var fileName = ""
         private static let json = NSPasteboard.PasteboardType(UTType.json.identifier)
+        private static let mark = NSPasteboard.PasteboardType("com.cyzor.mocktab.exported-configuration")
+
+        /// Whether the drag in progress is a configuration on its way out.
+        static var isBeingDragged: Bool { NSPasteboard(name: .drag).types?.contains(mark) == true }
 
         override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
-            super.writableTypes(for: pasteboard) + [Self.json]
+            super.writableTypes(for: pasteboard) + [Self.json, Self.mark]
         }
 
         override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
-            type == Self.json ? data : super.pasteboardPropertyList(forType: type)
+            switch type {
+            case Self.json: return data
+            case Self.mark: return ""
+            default: return super.pasteboardPropertyList(forType: type)
+            }
         }
     }
 }
@@ -1224,8 +1238,10 @@ private struct SingleBackupDrop: DropDelegate {
 
     /// Several files still pass here, since SwiftUI skips `dropEntered` for
     /// a refused drag and the line would never show; `dropUpdated` refuses them.
+    /// A configuration being dragged out is refused here, so letting go too
+    /// soon cancels the drag instead of offering to import it.
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [.json])
+        !BackupFileDragSource.BackupPromiseProvider.isBeingDragged && info.hasItemsConforming(to: [.json])
     }
 
     func dropEntered(info: DropInfo) {

@@ -60,7 +60,7 @@ enum ConfigurationFilePanel {
     static func isLatestImport(_ turn: Int) -> Bool { turn == importCount }
 
     /// Files being written, here and by a drag out of the Profiles pane.
-    static let writes: OperationQueue = {
+    nonisolated static let writes: OperationQueue = {
         let queue = OperationQueue()
         queue.qualityOfService = .userInitiated
         return queue
