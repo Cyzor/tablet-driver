@@ -272,6 +272,13 @@ struct ButtonsView: View {
         }
         .onChange(of: settings.activeAppOverride?.bundleID) { _ in followChipSelection() }
         .onChange(of: companionProductID) { _ in followChipSelection() }
+        // Undo can move the companion to another app without the chip changing.
+        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange, object: settings.undoManager)) { _ in
+            followChipSelection()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange, object: settings.undoManager)) { _ in
+            followChipSelection()
+        }
     }
 
     /// The companion keeps its own per-app overrides. Its section here shows

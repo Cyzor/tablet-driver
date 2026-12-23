@@ -165,6 +165,42 @@ MainActor.assumeIsolated {
         expectEqual(keys.activeAppOverride?.bundleID, app, "the companion does too")
     }
 
+    // 8b. The Buttons pane has the companion follow its chip after each undo.
+    // Undo alone can leave the companion elsewhere: reset of an app's buttons
+    // on both devices, then an app whose chip only another profile has.
+    do {
+        let s = fresh(), keys = fresh(0x5202, clearing: false)
+        keys.shareUndo(with: s)
+        let follow = { keys.followAppOverride(bundleID: s.activeAppOverride?.bundleID, appName: s.activeAppOverride?.appName) }
+        let watch = NotificationCenter.default.addObserver(
+            forName: .NSUndoManagerDidUndoChange, object: s.undoManager, queue: nil
+        ) { _ in MainActor.assumeIsolated { follow() } }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3; s.touchSensitivity = 1.5
+        follow(); keys.dragThreshold = 2; startRecording(s, keys)
+        s.removeAppOverride(bundleID: app, keyScope: ["dragThreshold"])
+        keys.removeAppOverride(bundleID: app, keyScope: ["dragThreshold"]); follow()
+        undo(s)
+        expect(stored(s, nil, app: app) == 3 && stored(keys, nil, app: app) == 2, "undoing a reset restores both devices")
+        expectEqual(s.activeAppOverride?.bundleID, app, "the tablet stays on the app")
+        expectEqual(keys.activeAppOverride?.bundleID, app, "and so does the companion")
+        expectEqual(keys.dragThreshold, 2, "showing its own settings for it")
+    }
+    do {
+        let s = fresh(), keys = fresh(0x5202, clearing: false), (a, b) = twoProfiles(s)
+        keys.shareUndo(with: s)
+        let follow = { keys.followAppOverride(bundleID: s.activeAppOverride?.bundleID, appName: s.activeAppOverride?.appName) }
+        let watch = NotificationCenter.default.addObserver(
+            forName: .NSUndoManagerDidUndoChange, object: s.undoManager, queue: nil
+        ) { _ in MainActor.assumeIsolated { follow() } }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        select(s, a); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3
+        follow(); keys.dragThreshold = 2; startRecording(s, keys); edit(keys, to: 9)
+        select(s, b); follow(); undo(s)
+        expectEqual(stored(keys, nil, app: app), 2, "the companion's edit reverts from another profile")
+        expect(s.activeAppOverride == nil && keys.activeAppOverride == nil, "both devices show Global")
+    }
+
     // 9. A profile gone without an undo step: nothing else changes.
     do {
         let s = fresh(), (a, b) = twoProfiles(s)
