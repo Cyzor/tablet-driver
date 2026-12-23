@@ -1012,6 +1012,10 @@ final class TabletSettings: ObservableObject {
         return names
     }
 
+    /// Counts recounts of what each profile and app holds. A change to an
+    /// inactive profile's apps shows in neither `profiles` nor `appOverrides`.
+    @Published private(set) var heldKeysRevision = 0
+
     /// Recomputes which settings each profile and app override holds from
     /// what's stored, for the counts and badges the panes show.
     func refreshHeldKeys() {
@@ -1031,6 +1035,7 @@ final class TabletSettings: ObservableObject {
         }
         activeAppOverride = activeAppOverride.flatMap { a in appOverrides.first { $0.bundleID == a.bundleID } }
         driverOverride = driverOverride.flatMap { d in appOverrides.first { $0.bundleID == d.bundleID } }
+        heldKeysRevision += 1
     }
 
     /// Overrides `followAppOverride` added that haven't been edited yet.

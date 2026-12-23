@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 
 // MARK: - ProfilesView
 
-/// Full profile management view: profile list, create/rename, auto-switch, summary, and export/import.
+/// Full profile management view: profile list, create/rename, summary, and export/import.
 struct ProfilesView: View {
     @ObservedObject var settings: TabletSettings
     @ObservedObject var tabletManager: TabletManager
@@ -24,6 +24,9 @@ struct ProfilesView: View {
     @State private var editingProfile: TabletSettings.Profile?
     @State private var editingName = ""
     @FocusState private var createFieldFocused: Bool
+    /// The apps each profile has settings for, read when the pane opens and
+    /// when profiles or apps change.
+    @State private var profileApps: [UUID: [String]] = [:]
 
     // Summary + export state
     @State private var summaryExpanded = false
@@ -44,7 +47,7 @@ struct ProfilesView: View {
                 ProfileListView(
                     profiles: settings.profiles,
                     activeProfile: settings.activeProfile,
-                    appOverrides: settings.appOverrides,
+                    profileApps: profileApps,
                     editingProfile: $editingProfile,
                     editingName: $editingName,
                     onActivate: { settings.activate($0) },
@@ -89,6 +92,10 @@ struct ProfilesView: View {
                 Text("Export & Import").appFont(.headline)
             }
         }
+        .onAppear { profileApps = settings.appNamesByProfile() }
+        .onChange(of: settings.profiles) { _ in profileApps = settings.appNamesByProfile() }
+        .onChange(of: settings.heldKeysRevision) { _ in profileApps = settings.appNamesByProfile() }
+        .onChange(of: settings.appOverrides) { _ in profileApps = settings.appNamesByProfile() }
         .contentShape(Rectangle())
         .onTapGesture {
             // Finder-style: a single click outside the field confirms any
@@ -510,12 +517,12 @@ private struct NameNote: View {
 
 // MARK: - ProfileListView
 
-/// Isolated profile list: only re-evaluates body when profiles, activeProfile, or appOverrides
+/// Isolated profile list: only re-evaluates body when profiles, activeProfile, or profileApps
 /// change — insulated from 133 Hz driver updates and unrelated ProfilesView state changes.
 private struct ProfileListView: View {
     let profiles: [TabletSettings.Profile]
     let activeProfile: TabletSettings.Profile?
-    let appOverrides: [TabletSettings.AppOverride]
+    let profileApps: [UUID: [String]]
     @Binding var editingProfile: TabletSettings.Profile?
     @Binding var editingName: String
     /// Nil goes back to the tablet's own settings.
@@ -588,9 +595,11 @@ private struct ProfileListView: View {
         .modifier(ProfileCard())
     }
 
+    /// Leaves its space empty in other rows, as in the Devices pane: a circle
+    /// there would look like something to click.
     private func activeMark(_ isActive: Bool) -> some View {
-        Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-            .foregroundStyle(isActive ? Color.green : Color.secondary)
+        Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(isActive ? Color.green : Color.clear)
             .frame(width: 20)
             .accessibilityHidden(true)
     }
@@ -660,19 +669,11 @@ private struct ProfileListView: View {
                         .lineLimit(1)
                 }
 
-                if !preset.overriddenKeys.isEmpty {
-                    Text(String(localized: "\(preset.overriddenKeys.count) setting", comment: "Count of overridden settings in a profile"))
-                    .appFont(.settingsBadge)
-                    .foregroundStyle(.tertiary)
-                }
+                contentsCaption(preset)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             activateControl(isActive, help: "Switch to this profile immediately") { onActivate(preset) }
-
-            if !preset.overriddenKeys.isEmpty {
-                overrideAppsForProfile(preset)
-            }
 
             RowActionsMenu(accessibilityLabel: "Profile actions", subject: preset.name) {
                 menuEntries(preset)
@@ -735,37 +736,32 @@ private struct ProfileListView: View {
         selectAllInFocusedRenameField()
     }
 
+    /// How many settings the profile holds for every app, and the apps it has
+    /// others for.
     @ViewBuilder
-    private func overrideAppsForProfile(_ preset: TabletSettings.Profile) -> some View {
-        let overrideApps = appOverrides.filter {
-            $0.overriddenKeys.intersection(preset.overriddenKeys).isEmpty == false
-        }
-        if !overrideApps.isEmpty {
+    private func contentsCaption(_ preset: TabletSettings.Profile) -> some View {
+        let count = preset.overriddenKeys.count
+        let apps = profileApps[preset.id] ?? []
+        if count > 0 || !apps.isEmpty {
             HStack(spacing: 4) {
-                ForEach(overrideApps, id: \.bundleID) { override in
-                    appIcon(bundleID: override.bundleID)
-                        .help(override.appName)
+                if count > 0 {
+                    Text(String(localized: "\(count) setting", comment: "Count of overridden settings in a profile"))
+                        .fixedSize()
+                }
+                if count > 0 && !apps.isEmpty {
+                    Text(verbatim: "·").accessibilityHidden(true)
+                }
+                if !apps.isEmpty {
+                    Text(apps.formatted(.list(type: .and)))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(String(
+                            localized: "Has its own settings for \(apps.formatted(.list(type: .and)))",
+                            comment: "Tooltip on the app names in a profile's row; the value is a list of apps"))
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func appIcon(bundleID: String) -> some View {
-        if let app = NSWorkspace.shared.runningApplications.first(where: {
-            $0.bundleIdentifier == bundleID
-        }),
-            let icon = app.icon
-        {
-            Image(nsImage: icon)
-                .resizable()
-                .frame(width: 16, height: 16)
-                .clipShape(RoundedRectangle(cornerRadius: 3))
-        } else {
-            Image(systemName: "app")
-                .appFont(.settingsBadge)
-                .frame(width: 16, height: 16)
-                .accessibilityHidden(true)
+            .appFont(.settingsBadge)
+            .foregroundStyle(.secondary)
         }
     }
 }

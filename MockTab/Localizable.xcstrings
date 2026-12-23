@@ -14251,6 +14251,41 @@
         }
       }
     },
+    "Has its own settings for %@" : {
+      "comment" : "Tooltip on the app names in a profile's row; the value is a list of apps",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat eigene Einstellungen für %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene ajustes propios para %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contient des réglages propres à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha impostazioni proprie per %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用の個別設定があります"
+          }
+        }
+      }
+    },
     "Height" : {
       "comment" : "Coordinate readout label in Tablet Area tab",
       "localizations" : {

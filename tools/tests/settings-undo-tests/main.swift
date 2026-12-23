@@ -463,6 +463,29 @@ MainActor.assumeIsolated {
         redo(s); expectEqual(stored(s, a), 9, "and then its edit")
         undo(s); expectEqual(stored(s, a), nil, "which still undoes without a copy")
     }
+
+    // 13. A profile's row names the apps it has settings for: not the
+    // tablet's, another profile's, or one added and never edited.
+    do {
+        let s = fresh()
+        s.addAppOverride(bundleID: "com.example.base", appName: "Base"); s.dragThreshold = 3
+        let (a, b) = twoProfiles(s)
+        select(s, a); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 4
+        s.addAppOverride(bundleID: "com.example.unused", appName: "Unused")
+        select(s, b)
+        expectEqual(s.appNamesByProfile(), [a.id: ["Paint"]], "only the app edited in A")
+        select(s, nil); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 5
+        s.renameAppOverride(bundleID: app, to: "Paint 2")
+        expectEqual(s.appNamesByProfile(), [a.id: ["Paint 2"]], "under the name the app bar shows")
+
+        // An import that changes only an inactive profile's apps.
+        let before = s.heldKeysRevision, lists = (s.profiles, s.appOverrides)
+        ud.removeObject(forKey: Arrangement(tablet: s.devicePrefix, profile: a.id, app: app).writeLayer + "dragThreshold")
+        s.loadProfileList(); s.loadAppOverrides()
+        expect(s.profiles == lists.0 && s.appOverrides == lists.1, "neither list shows it")
+        expect(s.heldKeysRevision != before, "but the rows are told to refresh")
+        expectEqual(s.appNamesByProfile(), [a.id: []], "and name no app")
+    }
 }
 
 ud.removePersistentDomain(forName: domain)

@@ -70,6 +70,26 @@ extension TabletSettings {
         return "\(name) (\(n))"
     }
 
+    /// The apps each profile has its own settings for, by profile ID, in the
+    /// order of the app bar. Only `activeProfile`'s apps are in `appOverrides`.
+    /// As in the bar, the name the tablet's own settings give an app wins.
+    func appNamesByProfile() -> [UUID: [String]] {
+        guard !profiles.isEmpty else { return [:] }
+        let values = storedValues(withPrefix: devicePrefix + "preset-")
+        func name(_ app: AppOverride) -> String {
+            guard baseOverrideIDs.contains(app.bundleID) else { return app.appName }
+            return appOverrides.first { $0.bundleID == app.bundleID }?.appName ?? app.appName
+        }
+        return profiles.reduce(into: [:]) { names, profile in
+            let prefix = profileKeyPrefix(profile)
+            guard let data = values[prefix + "_appOverrides"] as? Data,
+                  let apps = try? JSONDecoder().decode([AppOverride].self, from: data) else { return }
+            names[profile.id] = apps.filter {
+                !storedKeyNames(under: Arrangement.overridePrefix(in: prefix, app: $0.bundleID), in: values).isEmpty
+            }.map(name)
+        }
+    }
+
     /// Renames `profile` to `newName`.
     func renameProfile(_ profile: Profile, to newName: String) {
         guard let idx = profiles.firstIndex(of: profile) else { return }
