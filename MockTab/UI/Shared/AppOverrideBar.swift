@@ -778,8 +778,9 @@ struct AppOverrideBar: View {
             }
         }
 
-        // Reading an app on a slow drive can take a while.
-        group.notify(queue: .global(qos: .userInitiated)) {
+        // Reading an app on a slow drive can take a while. Without `@Sendable`
+        // the closure belongs to the main thread, and running it here crashes.
+        group.notify(queue: .global(qos: .userInitiated)) { @Sendable in
             let urls = loaded.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value)
             let apps = urls.compactMap(DroppedApp.init)
             guard !apps.isEmpty else { return }
