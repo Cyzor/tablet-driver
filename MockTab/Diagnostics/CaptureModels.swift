@@ -136,7 +136,9 @@ struct CaptureResult: Codable {
     ///   named in `penBindingsTool`, not the tablet-wide values.
     /// - 37: `settingsIdentity` profile and override counts, and `lastImport`.
     /// - 38: `unreadReports`; `everSeenTools` lists this tablet's tools only.
-    ///   Before, it listed every tablet's.
+    ///   Before, it listed every tablet's. `observedToolCodes` no longer
+    ///   misses pens on a tablet whose reports arrive on another interface
+    ///   than the one it connected through, such as the Xencelabs Medium.
     var captureVersion: Int = 38
     /// App marketing version and build-date stamp (`MockTabBuildDate` from the
     /// bundle) of the binary that recorded this capture. Nil only if the keys

@@ -207,7 +207,7 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
             CaptureActivityProbe.note(events)
             keyDisplayClock?.noteInput()
         }
-        let (frames, touchStamps) = collect(events, name: name)
+        let (frames, touchStamps) = collect(events, name: name, device: device)
         if let device {
             let key = ObjectIdentifier(device)
             if events.contains(where: { if case .touch = $0 { true } else { false } }) {
@@ -236,7 +236,9 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
     /// several samples can be paced. They share one queue because touch
     /// injection reads live pen proximity. Everything else goes at once; a
     /// report's other events always precede its samples.
-    private func collect(_ events: [TabletEvent], name: String) -> (frames: [BatchedFrame], touchStamps: [Int: UInt16]) {
+    private func collect(
+        _ events: [TabletEvent], name: String, device: IOHIDDevice?
+    ) -> (frames: [BatchedFrame], touchStamps: [Int: UInt16]) {
         var frames: [BatchedFrame] = []
         var touchStamps: [Int: UInt16] = [:]
         for event in events {
@@ -246,6 +248,9 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
             case .tool(let tool):
                 // Leave is inferred from the pen point.
                 guard tool.phase == .enter else { break }
+                // Under the interface that sent the report, which may not be
+                // the one the tablet connected through.
+                if let device { CaptureEngine.updateToolCode(tool.identity.toolCode, device: device) }
                 callbacks.onToolEnter(tool.identity)
             case .pad(let pad):
                 callbacks.onAux(pad)

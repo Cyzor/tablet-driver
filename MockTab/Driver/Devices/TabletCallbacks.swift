@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
-import IOKit.hid
 import os
 import TabletKit
 
@@ -13,14 +12,10 @@ import TabletKit
 final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like the handle
     private let contextHandle: DriverContextHandle
     private weak var manager: TabletManager?
-    /// The interface the session reads, for the capture engine.
-    /// Nil for an interface with no IOKit device behind it.
-    private let device: IOHIDDevice?
 
-    init(contextHandle: DriverContextHandle, manager: TabletManager, device: IOHIDDevice?, productID: Int) {
+    init(contextHandle: DriverContextHandle, manager: TabletManager, productID: Int) {
         self.contextHandle = contextHandle
         self.manager = manager
-        self.device = device
         touchMMPerUnit = WacomDeviceRegistry.spec(for: productID)
             .flatMap { spec in
                 guard let w = spec.activeWidthMM, let h = spec.activeHeightMM,
@@ -265,17 +260,15 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // `postProximityEvent` reads the tool code (losing it reported the Art
         // Pen as a Grip Pen, and apps ignored its rotation).
         context?.injector.enterTool(identity)
-        // Only handed back to main.
-        nonisolated(unsafe) let device = device
         Task { @MainActor [weak manager, weak context] in
             guard manager != nil, let context else { return }
-            Self.toolEnteredOnMain(identity, context: context, device: device)
+            Self.toolEnteredOnMain(identity, context: context)
         }
     }
 
     @MainActor
     private static func toolEnteredOnMain(
-        _ identity: ToolIdentity, context: DeviceContext, device: IOHIDDevice?
+        _ identity: ToolIdentity, context: DeviceContext
     ) {
         // Each published value changes only when the tool's differs, so a
         // repeated enter from the same tool doesn't redraw the panes.
@@ -283,8 +276,6 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         if context.activeToolIsMouse != identity.isMouse { context.activeToolIsMouse = identity.isMouse }
         if context.activeToolCode != identity.toolCode { context.activeToolCode = identity.toolCode }
         if context.lastKnownToolCode != identity.toolCode { context.lastKnownToolCode = identity.toolCode }
-        // Propagate tool code to calibration session so tool changes are tracked.
-        if let device { CaptureEngine.updateToolCode(identity.toolCode, device: device) }
         let toolID = DeviceRegistry.shared.recordTool(
             identity: identity, forDevice: context.instanceKey)
         // An eraser end uses its pen's settings, so flipping the pen over

@@ -1288,8 +1288,7 @@ extension TabletManager: TabletSessionDelegate {
         // dongle's transport can move onto its tablet's context.
         let handle = DriverContextHandle(context)
         let callbacks = TabletCallbacks(
-            contextHandle: handle, manager: self,
-            device: (transport.primary as? IOKitHIDInterface)?.device, productID: probe.productID
+            contextHandle: handle, manager: self, productID: probe.productID
         ).makeCallbacks()
         let driver = SessionDriver(transport, callbacks: callbacks)
         sessionDrivers[transport.id] = driver

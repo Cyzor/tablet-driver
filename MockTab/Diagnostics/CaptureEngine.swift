@@ -624,9 +624,9 @@ final class CaptureEngine: ObservableObject {
     }
 
     /// Note a Wacom tool code seen during collection (pen vs. eraser vs. puck).
-    /// Called from `TabletManager`'s tool-enter path; harmless when idle.
+    /// Called from `SessionDriver` as each tool enters; harmless when idle.
     ///
-    /// - Parameter device: the device the tool event came from, so it's
+    /// - Parameter device: the interface that sent the report, so it's
     ///   folded into the right session's accumulator (see `recordRaw`).
     nonisolated static func updateToolCode(_ toolCode: UInt16, device: IOHIDDevice) {
         let key = ObjectIdentifier(device)
