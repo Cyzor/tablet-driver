@@ -52,7 +52,7 @@ if s == "available":
     out = [s, r["channel"], r["version"], "installable" if r.get("installable") else "download-only"]
     if r.get("bridge"): out.append("bridge")
 elif s == "upToDate": out = [s] + (["snapshot-waits"] if "snapshot" in r else [])
-elif s == "unsupported": out = [s, r.get("minimumSystemVersion", "processor")]
+elif s == "unsupported": out = [s, r.get("minimumSystemVersion", "processor")] + (["dated"] if "date" in r else [])
 elif s == "failed": out = [s, r["kind"], r["reason"]]
 else: out = [s]
 print(" ".join(out))'
@@ -164,10 +164,10 @@ check floor 0.8.0-snapshot-20270210T1000Z "unsupported 99.0"
 check floornofit 0.6.3 "unsupported 99.0"
 check floorsnap 0.6.3 "available release 0.9.0 installable" --snapshot
 check floorsnap 0.6.3 "available release 0.9.0 installable"
-check floorsnap 0.9.0 "unsupported 99.0" --snapshot
+check floorsnap 0.9.0 "unsupported 99.0 dated" --snapshot
 check snaponly 0.6.0 "available release 0.6.1 installable" --snapshot
 check floorboth 0.6.3 "available release 0.8.0 installable bridge" --snapshot
-check floorboth 0.8.0 "unsupported 99.0" --snapshot
+check floorboth 0.8.0 "unsupported 99.0 dated" --snapshot
 
 # The same for the processor.
 check cpu 0.6.3 "available release 0.8.0 installable bridge"
@@ -175,7 +175,7 @@ check cpu 0.8.0 "unsupported processor"
 check cpunofit 0.6.3 "unsupported processor"
 check cpumine 0.6.3 "available release 0.9.0 installable"
 check cpusnap 0.6.0 "available release 0.6.1 installable" --snapshot
-check cpusnap 0.6.1 "unsupported processor" --snapshot
+check cpusnap 0.6.1 "unsupported processor dated" --snapshot
 check cpubad 0.6.3 "failed feed feed malformed"
 
 # Sources.

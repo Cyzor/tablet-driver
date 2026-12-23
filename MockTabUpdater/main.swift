@@ -337,6 +337,7 @@ func check() {
             offer = bridge
         } else {
             var result: [String: Any] = ["state": "unsupported", "channel": offer["channel"]!, "version": offer["version"]!]
+            result["date"] = offer["date"]
             // Without a minimum, the processor is what doesn't fit.
             if case .needsSystem(let minimum) = offerFit { result["minimumSystemVersion"] = minimum }
             emit(result)
