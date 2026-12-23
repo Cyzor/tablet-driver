@@ -40,7 +40,7 @@ MainActor.assumeIsolated {
     var writes: [String] = []
     @MainActor func arrange(_ tool: ToolSettings, profile id: UUID? = nil, app: String? = nil) {
         tool.arrangement = Arrangement(tablet: device, profile: id, app: app)
-        tool.onWritten = { key, layer in writes.append(layer + key) }
+        tool.onWritten = { key, layer, _ in writes.append(layer + key) }
         tool.reload()
     }
 

@@ -146,14 +146,17 @@ extension TabletSettings {
     func persist(_ key: String, _ value: Any) {
         guard !isLoading else { return }
         let layer = store.rules.writeLayer(for: key, in: liveArrangement)
+        let isFirst = ud.object(forKey: layer + key) == nil
         store.set(value, forKey: key, at: layer)
-        noteWritten(key, at: layer)
+        noteWritten(key, at: layer, isFirst: isFirst)
     }
 
     /// Keeps the item lists in step with a write: a key written in a profile
     /// or app override joins its list, and an override first written under a
-    /// profile joins that profile's list.
-    func noteWritten(_ key: String, at layer: String) {
+    /// profile joins that profile's list. `isFirst` says the layer held no
+    /// value before, which Undo needs to know.
+    func noteWritten(_ key: String, at layer: String, isFirst: Bool) {
+        noteForUndo(layer + key, isFirst: isFirst && layer != devicePrefix)
         guard layer != devicePrefix, !layer.hasPrefix(devicePrefix + "tool-") else { return }
         if layer.contains(".appOverride-") { markOverrideKey(key) } else { markProfileKey(key) }
     }
@@ -198,7 +201,9 @@ extension TabletSettings {
     /// the item lists in step with what it writes.
     func configureToolLayers(_ tool: ToolSettings) {
         tool.arrangement = liveArrangement
-        tool.onWritten = { [weak self] key, layer in self?.noteWritten(key, at: layer) }
+        tool.onWritten = { [weak self] key, layer, isFirst in
+            self?.noteWritten(key, at: layer, isFirst: isFirst)
+        }
     }
 
     // MARK: - Load helpers

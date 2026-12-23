@@ -86,6 +86,22 @@ final class TabletSettings: ObservableObject {
         undoOwner = owner
     }
 
+    /// What the edit being made has added to a profile, app override, or pen
+    /// that held no such value, by full key. Its undo step takes this along
+    /// and removes them again, so the settings follow the layers below.
+    private var addedByEdit: Set<String> = []
+    /// Counts edits: the writes up to an undo step belong to one edit.
+    private var editNumber = 0
+    private var editIsRecorded = false
+    /// Values changed with no undo step, as by the tablet's own buttons, with
+    /// the number of the edit under way at the time.
+    private var changedWithoutUndo: [String: Int] = [:]
+    private var isChangeWithoutUndo = false
+    /// What the undo now running has written, and the part of it that a
+    /// profile, app override, or pen didn't hold just before, by full key.
+    private var writtenByUndo: Set<String> = []
+    private var addedByUndo: Set<String> = []
+
     let ud = UserDefaults.standard
     /// Decides which layer a setting reads from and where an edit goes.
     let store = SettingsStore.standard
@@ -712,6 +728,10 @@ final class TabletSettings: ObservableObject {
 
     /// Moves one control to a mode, writing to whichever storage it uses.
     func setActiveSlotIndex(_ newIndex: Int, for index: RotaryIndex) {
+        changeWithoutUndo { storeActiveSlotIndex(newIndex, for: index) }
+    }
+
+    private func storeActiveSlotIndex(_ newIndex: Int, for index: RotaryIndex) {
         guard rotaries.controlsAreIndependent else {
             if index == .second {
                 touchRingActiveSlotIndex2 = newIndex
@@ -1085,6 +1105,7 @@ final class TabletSettings: ObservableObject {
         activeTool = lastUsedTool()
         // Clear undo stack to prevent cross-device undo entries
         undoManager?.removeAllActions()
+        changedWithoutUndo.removeAll()
         loadProfileList()
         loadAppOverrides()
         driverOverride = nil
@@ -1207,13 +1228,70 @@ extension TabletSettings {
     /// was made in.
     func record(_ actionName: String, at place: PlaceOfEdit?, undo: @escaping () -> Void) {
         guard let um = undoManager else { return }
+        // A step recorded late, with no write since another step's, added
+        // nothing of its own.
+        let added = editIsRecorded ? [] : addedByEdit
+        let edit = editNumber
+        editIsRecorded = true
         um.setActionName(actionName)
         um.registerUndo(withTarget: self) { target in
             MainActor.assumeIsolated {
                 if let place, !target.goBack(to: place) { return }
+                target.writtenByUndo = []
+                target.addedByUndo = []
                 undo()
+                if target.undoManager?.isUndoing == true { target.removeValues(added, addedBy: edit) }
             }
         }
+    }
+
+    /// Notes a write for the next undo step. `isFirst` says a profile, app
+    /// override, or pen now holds a value it didn't before.
+    func noteForUndo(_ fullKey: String, isFirst: Bool) {
+        if editIsRecorded {
+            addedByEdit = []
+            editNumber += 1
+            editIsRecorded = false
+        }
+        writtenByUndo.insert(fullKey)
+        if isChangeWithoutUndo {
+            changedWithoutUndo[fullKey] = editNumber
+        } else if isFirst {
+            addedByEdit.insert(fullKey)
+            addedByUndo.insert(fullKey)
+        }
+    }
+
+    /// Makes a change that has no undo step, such as a mode picked with a
+    /// tablet's button, or a pen display mapped to its own screen. Undoing an
+    /// edit of the same setting keeps it stored.
+    func changeWithoutUndo(_ change: () -> Void) {
+        isChangeWithoutUndo = true
+        defer { isChangeWithoutUndo = false }
+        change()
+    }
+
+    /// After an undo wrote the old values back, removes those that `edit` or
+    /// the undo itself added. They would otherwise stay as copies that stop
+    /// following the tablet's own settings.
+    private func removeValues(_ added: Set<String>, addedBy edit: Int) {
+        var extra = added.intersection(writtenByUndo).filter { (changedWithoutUndo[$0] ?? -1) < edit }
+        extra.formUnion(addedByUndo)
+        // A display's index and UUID mean nothing apart: the UUID goes with
+        // the index, and only then.
+        extra = extra.filter { !$0.hasSuffix(".targetDisplayUUID") }
+        for key in extra where key.hasSuffix(".targetDisplayIndex") {
+            extra.insert(key.dropLast("Index".count) + "UUID")
+        }
+        guard !extra.isEmpty else { return }
+        for key in extra { ud.removeObject(forKey: key) }
+        refreshHeldKeys()
+        saveProfileList()
+        saveAppOverrides()
+        let isSpanning = spanRestoreIndex != nil
+        reloadAll()
+        // Reloading ends a temporary span, which this undo didn't touch.
+        if isSpanning { toggleTemporarySpan() }
     }
 
     /// Records an undoable and redoable change to one value, given a closure

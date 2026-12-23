@@ -871,7 +871,7 @@ extension InputInjector {
             // index needs to round-trip through main.
             cycleToggleDisplay(snapshot: snapshot)
             if let s = settings {
-                Task { @MainActor in s.targetDisplayIndex = TabletSettings.displayModeToggle }
+                Task { @MainActor in s.changeWithoutUndo { s.targetDisplayIndex = TabletSettings.displayModeToggle } }
             }
         case .ringCycle, .ringCycle2:
             guard down else { break }
@@ -923,7 +923,7 @@ extension InputInjector {
             }
             displayMapper.clearRelativeAnchor()
             if let s = settings {
-                Task { @MainActor in s.relativeCursorMovement.toggle() }
+                Task { @MainActor in s.changeWithoutUndo { s.relativeCursorMovement.toggle() } }
             }
         case .scrollDrag:
             fireScrollDrag(down: down, snapshot: snapshot)

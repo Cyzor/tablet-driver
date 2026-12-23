@@ -900,7 +900,7 @@ final class TabletManager: ObservableObject {
                 injector.cycleToggleDisplay(snapshot: snap)
             }
         }
-        target.settings.targetDisplayIndex = TabletSettings.displayModeToggle
+        target.settings.changeWithoutUndo { target.settings.targetDisplayIndex = TabletSettings.displayModeToggle }
     }
 
     /// `.spanDisplaysToggle` from an aux-only accessory. Target as in
@@ -918,7 +918,7 @@ final class TabletManager: ObservableObject {
         HIDThread.shared.perform {
             injector.displayMapper.clearRelativeAnchor()
         }
-        target.settings.relativeCursorMovement.toggle()
+        target.settings.changeWithoutUndo { target.settings.relativeCursorMovement.toggle() }
     }
 
     private func refreshConnectedIDs(mostRecent: Int?) {

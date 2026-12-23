@@ -254,8 +254,9 @@ final class ToolSettings: ObservableObject {
     /// points it at the active profile and the effective app override.
     lazy var arrangement = Arrangement(tablet: fallbackPrefix ?? prefix)
 
-    /// Called after `key` is written to a layer, to keep item lists in step.
-    var onWritten: ((_ key: String, _ layer: String) -> Void)? = nil
+    /// Called after `key` is written to a layer, to keep item lists and Undo
+    /// in step. `isFirst` says the layer held no value before.
+    var onWritten: ((_ key: String, _ layer: String, _ isFirst: Bool) -> Void)? = nil
 
     /// A serial pen's ID; the generic pen has none and reads only the layers
     /// shared by every pen.
@@ -269,8 +270,9 @@ final class ToolSettings: ObservableObject {
     /// Writes `value` where an edit of `key` belongs.
     private func write(_ value: Any, forKey key: String) {
         let layer = store.rules.writeLayer(for: key, in: arrangement, pen: penID)
+        let isFirst = ud.object(forKey: layer + key) == nil
         store.set(value, forKey: key, at: layer)
-        onWritten?(key, layer)
+        onWritten?(key, layer, isFirst)
     }
 
     // MARK: - Init

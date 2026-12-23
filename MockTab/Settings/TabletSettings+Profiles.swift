@@ -233,8 +233,10 @@ extension TabletSettings {
     /// map to its own screen, with proportional mapping off because the
     /// digitizer covers the screen exactly and correction would add dead zones.
     func applyPenDisplayDefaults(display: CGDirectDisplayID) {
-        proportionalMapping = false
-        guard let i = DisplayMapper.activeDisplayIDs().firstIndex(of: display) else { return }
-        selectDisplay(index: i + 1)
+        changeWithoutUndo {
+            proportionalMapping = false
+            guard let i = DisplayMapper.activeDisplayIDs().firstIndex(of: display) else { return }
+            selectDisplay(index: i + 1)
+        }
     }
 }

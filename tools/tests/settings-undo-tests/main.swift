@@ -27,7 +27,11 @@ let ownID = Bundle.main.bundleIdentifier ?? ""
 /// Ends the undo group, as the end of an event does.
 @MainActor func endEvent() { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
 
-@MainActor func startRecording(_ s: TabletSettings) { endEvent(); s.undoManager!.removeAllActions() }
+/// Closes the setup as an edit of its own, as if saved in an earlier session.
+@MainActor func startRecording(_ all: TabletSettings...) {
+    for s in all { s.record("Setup") {} }
+    endEvent(); all[0].undoManager!.removeAllActions()
+}
 @MainActor func undo(_ s: TabletSettings) { endEvent(); s.undoManager!.undo(); endEvent() }
 @MainActor func redo(_ s: TabletSettings) { endEvent(); s.undoManager!.redo(); endEvent() }
 
@@ -152,7 +156,7 @@ MainActor.assumeIsolated {
         keys.shareUndo(with: s)
         keys.dragThreshold = 5
         s.addAppOverride(bundleID: app, appName: "Paint"); keys.followAppOverride(bundleID: app, appName: "Paint")
-        keys.dragThreshold = 2; startRecording(s)
+        keys.dragThreshold = 2; startRecording(s, keys)
         edit(keys, to: 9)
         s.selectAppOverride(bundleID: nil); keys.followAppOverride(bundleID: nil, appName: nil); undo(s)
         expectEqual(stored(keys, nil, app: app), 2, "the companion's app setting reverts")
@@ -199,6 +203,218 @@ MainActor.assumeIsolated {
         expect(stored(s, b) == 7 && stored(s, b, "touchSensitivity") == 1.5, "and none of the other profile's")
         select(s, b); redo(s)
         expect(stored(s, a) == 0 && stored(s, a, "touchSensitivity") == 1.25, "a grouped redo")
+    }
+
+    // 12. A setting's first edit in a profile, app, or pen: undo leaves no
+    // copy behind, so the setting follows the tablet again.
+    do {
+        let s = fresh(); s.dragThreshold = 5
+        let (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        edit(s, to: 9); edit(s, to: 5); edit(s, to: 7)
+        undo(s); expectEqual(stored(s, a), 5, "a later edit reverts to the profile's own value")
+        undo(s); undo(s)
+        expectEqual(stored(s, a), nil, "undoing the first edit leaves nothing in the profile")
+        expectEqual(s.activeProfile?.overriddenKeys, [], "nor in the list of what it holds")
+        expectEqual(s.dragThreshold, 5, "the tablet's value shows")
+        select(s, nil); s.dragThreshold = 6; select(s, a)
+        expectEqual(s.dragThreshold, 6, "and the profile follows the tablet")
+        redo(s); expectEqual(stored(s, a), 9, "redo stores the edit again")
+        undo(s); expectEqual(stored(s, a), nil, "and undo removes it again")
+    }
+    do {
+        let s = fresh(); s.dragThreshold = 5
+        startRecording(s); edit(s, to: 9); undo(s)
+        expectEqual(stored(s, nil), 5, "the tablet's own settings revert as before")
+        s.addAppOverride(bundleID: app, appName: "Paint"); startRecording(s)
+        edit(s, to: 9); undo(s)
+        expectEqual(stored(s, nil, app: app), nil, "nothing stays in the app's settings")
+        expectEqual(s.activeAppOverride?.bundleID, app, "the app stays listed and selected")
+        expectEqual(s.dragThreshold, 5, "showing Global's value")
+        let pen = s.toolSettings(forID: "0xA")
+        s.selectAppOverride(bundleID: nil); s.activeTool = pen; startRecording(s)
+        pen.smoothingStrength = 1
+        s.recordToggle("Steadiness", from: 0, to: 1) { pen.smoothingStrength = $0 }
+        undo(s)
+        expectEqual(stored(s, nil, pen: "0xA", "smoothingStrength"), nil, "nor in the pen's")
+        expectEqual(pen.smoothingStrength, 0, "the pen shows the shared value")
+    }
+
+    // 12b. A drag saves many values before its one undo step.
+    do {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        let before = TabletSettings.AreaSnapshot(x: 0, y: 0, w: 1, h: 1)
+        for x in [0, 0.1, 0.2] { s.activeAreaX = x; endEvent() }
+        s.recordAreaDrag(before: before); undo(s)
+        for key in ["activeAreaX", "activeAreaY", "activeAreaWidth", "activeAreaHeight"] {
+            expectEqual(stored(s, a, key), nil, "a drag's undo leaves no \(key)")
+        }
+        redo(s); expectEqual(stored(s, a, "activeAreaX"), 0.2, "a drag redoes")
+    }
+
+    // 12c. Undo writes the display's UUID too, though the edit stored only the mode.
+    do {
+        let s = fresh(); s.displayTarget = .init(index: 2, uuid: "D2")
+        let (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        let old = s.displayTarget
+        s.targetDisplayIndex = -1
+        s.recordToggle("Display Mapping", from: old, to: s.displayTarget) { s.displayTarget = $0 }
+        undo(s)
+        let layer = s.profileKeyPrefix(a)
+        expect(ud.object(forKey: layer + "targetDisplayIndex") == nil && ud.object(forKey: layer + "targetDisplayUUID") == nil,
+               "neither half of the display stays")
+        expect(s.targetDisplayIndex == 2 && s.targetDisplayUUID == "D2", "the tablet's display shows")
+    }
+
+    // 12d. Changes with no undo step stay: another setting's, and the
+    // tablet's own buttons' to the same setting, before or after the edit.
+    do {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        s.touchSensitivity = 2; edit(s, to: 9); undo(s)
+        expectEqual(stored(s, a, "touchSensitivity"), 2, "an unrecorded change to another setting stays")
+        expectEqual(stored(s, a), nil, "the edit itself doesn't")
+    }
+    for pressesFirst in [true, false] {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        s.controlsAreIndependent = true
+        if pressesFirst { s.setActiveSlotIndex(2, for: .first) }
+        let old = s.rotary(.first).slots
+        var new = old; new[0].speed = old[0].speed + 1
+        s.setSlots(new, for: .first)
+        s.recordToggle("Speed", from: old, to: new) { s.setSlots($0, for: .first) }
+        endEvent()
+        if !pressesFirst { s.setActiveSlotIndex(2, for: .first) }
+        undo(s)
+        expect(s.rotary(.first).slots == old, "the mode's speed reverts")
+        expectEqual(s.rotary(.first).activeSlotIndex, 2, "the mode picked on the tablet stays")
+    }
+
+    // 12e. A display picked, then Toggle Display pressed: undo keeps the
+    // display's index and UUID together.
+    do {
+        let s = fresh(); s.displayTarget = .init(index: 1, uuid: "D1")
+        let (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        let old = s.displayTarget
+        s.displayTarget = .init(index: 2, uuid: "D2")
+        s.recordToggle("Display Mapping", from: old, to: s.displayTarget) { s.displayTarget = $0 }
+        endEvent()
+        s.changeWithoutUndo { s.targetDisplayIndex = TabletSettings.displayModeToggle }
+        undo(s); s.reloadAll()
+        expect(s.targetDisplayIndex == 1 && s.targetDisplayUUID == "D1", "the display reverts whole")
+    }
+
+    // 12f. A light color records its step late, after another edit of the
+    // same dial modes: each undo reverts its own part.
+    do {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        let oldSpeed = s.touchRingSlots[0].speed
+        let red = ControlSlot.LEDColor(r: 255, g: 0, b: 0)
+        s.touchRingSlots[0].ledColor = red; endEvent()
+        s.touchRingSlots[0].speed = oldSpeed + 1
+        s.recordToggle("Speed", from: oldSpeed, to: oldSpeed + 1) { s.touchRingSlots[0].speed = $0 }
+        endEvent()
+        s.record("Dial Color") { s.touchRingSlots[0].ledColor = nil }
+        undo(s)
+        expectEqual(s.touchRingSlots[0].ledColor, nil, "undoing the color reverts it")
+        expectEqual(s.touchRingSlots[0].speed, oldSpeed + 1, "the speed edited meanwhile stays")
+        undo(s)
+        expectEqual(s.touchRingSlots[0].speed, oldSpeed, "its own undo reverts it")
+        expect(ud.object(forKey: s.profileKeyPrefix(a) + "touchRingSlotsJSON") == nil, "and nothing stays behind")
+    }
+
+    // 12g. A temporary span outlasts an unrelated undo.
+    do {
+        let s = fresh(); s.targetDisplayIndex = 1
+        let (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        edit(s, to: 9); s.toggleTemporarySpan(); undo(s)
+        expectEqual(stored(s, a), nil, "the edit reverts during a span")
+        expectEqual(s.targetDisplayIndex, TabletSettings.displayModeSpan, "the span stays")
+        s.toggleTemporarySpan()
+        expectEqual(s.targetDisplayIndex, 1, "and still ends where it began")
+    }
+
+    // 12h. A reset between two edits: undoing all three leaves nothing.
+    do {
+        let s = fresh(); s.dragThreshold = 5
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.touchSensitivity = 2; startRecording(s)
+        edit(s, to: 9)
+        s.removeAppOverride(bundleID: app, keyScope: ["dragThreshold"]); endEvent()
+        edit(s, to: 7)
+        undo(s); expectEqual(stored(s, nil, app: app), nil, "the second edit reverts to the reset")
+        undo(s); expectEqual(stored(s, nil, app: app), 9, "the reset reverts to the first edit")
+        undo(s); expectEqual(stored(s, nil, app: app), nil, "the first edit leaves nothing")
+        expectEqual(stored(s, nil, app: app, "touchSensitivity"), 2, "the app's other setting stays")
+    }
+
+    // 12i. Toggle displays chosen, then one display: undoing both leaves
+    // neither half of the display in the profile.
+    do {
+        let s = fresh(); s.displayTarget = .init(index: 2, uuid: "D2")
+        let (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        s.targetDisplayIndex = -2
+        s.recordToggle("Toggle Display Set", from: 2, to: -2) { s.targetDisplayIndex = $0 }
+        endEvent()
+        let old = s.displayTarget
+        s.displayTarget = .init(index: 3, uuid: "D3")
+        s.recordToggle("Display Mapping", from: old, to: s.displayTarget) { s.displayTarget = $0 }
+        undo(s); expectEqual(s.targetDisplayIndex, -2, "the toggle set shows again")
+        undo(s)
+        let layer = s.profileKeyPrefix(a)
+        expect(ud.object(forKey: layer + "targetDisplayIndex") == nil && ud.object(forKey: layer + "targetDisplayUUID") == nil,
+               "no half of the display stays")
+        expect(s.targetDisplayIndex == 2 && s.targetDisplayUUID == "D2", "the tablet's display shows")
+        expectEqual(ud.string(forKey: s.devicePrefix + "targetDisplayUUID"), "D2", "and is still stored")
+    }
+
+    // 12j. Keys edited, reset, and turned around: undoing all three brings
+    // back what the app held before.
+    do {
+        let s = fresh()
+        s.expressKeyBindings = TabletSettings.defaultExpressKeyBindings()
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.touchSensitivity = 2
+        var own = [ButtonBinding](repeating: .none, count: 16)
+        own[0] = ButtonBinding(modifierOnly: .shift)
+        s.expressKeyBindings = own; startRecording(s)
+        var edited = own; edited[1] = ButtonBinding(modifierOnly: .option)
+        s.expressKeyBindings = edited
+        s.recordToggle("Key 2", from: own, to: edited) { s.expressKeyBindings = $0 }
+        endEvent()
+        s.removeAppOverride(bundleID: app, keyScope: ["expressKeyBindings"]); endEvent()
+        s.turnAssignmentsAround(TurnCarry(keys: [0: 1, 1: 0])); endEvent()
+        undo(s); undo(s); undo(s)
+        expect(s.expressKeyBindings == own, "the app's own keys are back")
+        expect(ud.object(forKey: Arrangement(tablet: s.devicePrefix, app: app).writeLayer + "expressKeyBindings") != nil,
+               "stored in the app's settings")
+    }
+
+    // 12k. A pen display found while a profile is active: undoing the next
+    // edit keeps the mapping MockTab chose.
+    do {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a); startRecording(s)
+        s.applyPenDisplayDefaults(display: CGMainDisplayID())
+        s.proportionalMapping = true
+        s.recordToggle("Proportional Mapping", from: false, to: true) { s.proportionalMapping = $0 }
+        endEvent()
+        let old = s.displayTarget
+        s.displayTarget = .init(index: 2, uuid: "D2")
+        s.recordToggle("Display Mapping", from: old, to: s.displayTarget) { s.displayTarget = $0 }
+        undo(s); undo(s); s.reloadAll()
+        expect(s.displayTarget == old, "the pen display's own mapping stays")
+        expectEqual(s.proportionalMapping, false, "with proportional mapping off")
+    }
+
+    // 12l. Undo past a new profile's first edit removes the profile, and
+    // redo brings both back.
+    do {
+        let s = fresh(); s.dragThreshold = 5; startRecording(s)
+        s.saveAsProfile(name: "A"); let a = s.activeProfile!
+        s.recordSaveProfile(a, previous: nil); endEvent()
+        edit(s, to: 9)
+        undo(s); expect(s.activeProfile?.id == a.id && s.dragThreshold == 5, "the first undo keeps the profile")
+        undo(s); expect(s.profiles.isEmpty && s.activeProfile == nil, "the second removes it")
+        expect(!s.undoManager!.canUndo, "and nothing is left to undo")
+        redo(s); expectEqual(s.activeProfile?.id, a.id, "redo brings the profile back")
+        redo(s); expectEqual(stored(s, a), 9, "and then its edit")
+        undo(s); expectEqual(stored(s, a), nil, "which still undoes without a copy")
     }
 }
 
