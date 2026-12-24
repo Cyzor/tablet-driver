@@ -1093,17 +1093,19 @@ extension InputInjector {
         // on whichever injector moves the pointer. Begin and end fire at once.
         let driver = Self.resolvePanScrollDriver(preferring: self)
         if down {
+            // Pan View's settings belong to the pen, which an accessory doesn't have.
+            let tool = (driver.injectionSnapshot ?? snapshot).activeTool
             FlightRecorder.shared.note(String(format: "Pan View engaged by 0x%04X, moving 0x%04X", deviceProductID, driver.deviceProductID))
             driver.panAnchor = driver.lastDeltaOrigin
             SharedPanScrollState.shared.driver = driver
-            driver.panScrollCoasts = snapshot.activeTool.panScrollMomentum
+            driver.panScrollCoasts = tool.panScrollMomentum
             // A fresh grab halts any coasting tail from the previous
             // gesture, same as touching a real trackpad mid-momentum.
             // `stop`, not `cancel`: no `.began` follows until the pen moves.
             driver.panMomentumTail.stop()
             driver.postPanScroll(driver.panScroll.engage(
-                reverse: snapshot.activeTool.panScrollReverse,
-                speed: snapshot.activeTool.panScrollSpeed))
+                reverse: tool.panScrollReverse,
+                speed: tool.panScrollSpeed))
         } else {
             let active = SharedPanScrollState.shared.driver ?? driver
             FlightRecorder.shared.note(String(format: "Pan View released by 0x%04X", deviceProductID))
