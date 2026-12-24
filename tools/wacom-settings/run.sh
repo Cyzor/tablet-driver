@@ -38,9 +38,11 @@ stale() {
 if with_sources stale; then
     echo "Building the Wacom import tool (a few seconds, once per change)..." >&2
     mkdir -p "$CACHE"
-    # Unoptimized: it builds in a quarter of the time and runs as fast.
-    with_sources swiftc -I "$KIT" -L "$KIT" -lTabletKit -o "$BIN.new"
-    mv -f "$BIN.new" "$BIN"
+    # Two runs can build at once, as in the test suite, so each uses its own
+    # file. Unoptimized: it builds in a quarter of the time and runs as fast.
+    trap 'rm -f "$BIN.$$"' EXIT
+    with_sources swiftc -I "$KIT" -L "$KIT" -lTabletKit -o "$BIN.$$"
+    mv -f "$BIN.$$" "$BIN"
 fi
 
 [ "${1:-}" = "--build-only" ] && exit 0
