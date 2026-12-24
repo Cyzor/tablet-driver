@@ -697,6 +697,99 @@ do {
         "the flip names the switch: \(lines)")
 }
 
+// MARK: - Random streams
+
+/// SplitMix64, so a failing trial repeats.
+struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+// Several tablets at once, at random speeds and in random batches. The log
+// must account for every report, give back the exact bytes of those MockTab
+// can't read, and stay in time order.
+for trial in 0..<200 {
+    var random = Seeded(state: UInt64(trial))
+    var samples: [HIDCapture.Sample] = []
+    var sent: [String: [String]] = [:]
+    var unread: Set<String> = []
+
+    for stream in 0..<Int.random(in: 2...5, using: &random) {
+        let tag = "Stream \(stream)", id = UInt8(stream * 16 + 2)
+        // A pen, a report with nothing to tell, one nothing reads, and a guess.
+        let kind = Int.random(in: 0...3, using: &random)
+        if kind >= 2 { unread.insert(tag) }
+        let spacing = [0.004, 0.007, 0.05, 0.6].randomElement(using: &random)!
+        var time = Double.random(in: 0...3, using: &random)
+        var pen = (x: 5000, y: 5000, near: true, button: false)
+        var bytes: [UInt8] = [id, 0, 0, 0]
+
+        for _ in 0..<Int.random(in: 5...600, using: &random) {
+            time += spacing * Double.random(in: 0.5...1.5, using: &random)
+            if Int.random(in: 0..<300, using: &random) == 0 { time += Double.random(in: 1...20, using: &random) }
+            var decoded: [TabletEvent] = []
+            if kind == 0 {
+                pen.x += Int.random(in: -30...30, using: &random)
+                pen.y += Int.random(in: -30...30, using: &random)
+                if Int.random(in: 0..<200, using: &random) == 0 { pen.x += 9000 }
+                if Int.random(in: 0..<60, using: &random) == 0 { pen.near.toggle() }
+                if Int.random(in: 0..<60, using: &random) == 0 { pen.button.toggle() }
+                bytes = [id, UInt8(truncatingIfNeeded: pen.x), UInt8(truncatingIfNeeded: pen.y), pen.near ? 1 : 0]
+                decoded = [.pen(penPoint(x: pen.x, y: pen.y, inProximity: pen.near, penButton1: pen.button))]
+            } else if Int.random(in: 0..<3, using: &random) == 0 {
+                bytes[Int.random(in: 1...3, using: &random)] = UInt8.random(in: 0...3, using: &random)
+            }
+            if kind == 3 {
+                decoded = [.pen(penPoint(x: Int(bytes[1]) * 100, y: Int(bytes[2]), inProximity: bytes[3] & 1 == 0))]
+            }
+            var signature = HIDCapture.signature(for: decoded)
+            signature.keepsEveryChange = kind >= 2
+            let hex = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+            samples.append(HIDCapture.Sample(
+                elapsed: time, tag: tag, reportID: id, length: bytes.count, hex: hex, decoded: decoded,
+                signature: signature))
+            sent[tag, default: []].append(hex)
+        }
+    }
+    samples.sort { $0.elapsed < $1.elapsed }
+
+    var condenser = HIDCapture.Condenser()
+    var lines: [String] = []
+    var rest = samples[...]
+    while !rest.isEmpty {
+        let count = min(rest.count, Int.random(in: 1...400, using: &random))
+        lines += condenser.feed(Array(rest.prefix(count)))
+        rest = rest.dropFirst(count)
+    }
+    lines += condenser.finish()
+
+    let stamps = lines.map { $0.prefix { $0 != "]" } }
+    expect(stamps == stamps.sorted(), "trial \(trial): lines out of time order")
+    for (tag, reports) in sent {
+        var logged: [String] = []
+        for line in lines where line.contains(tag) {
+            // "×<count> steady-state  →  <bytes>" for a run, else "<bytes>".
+            var text = line[(line.range(of: "len=4")?.upperBound ?? line.endIndex)...].drop { $0 == " " }
+            var count = 1
+            if text.hasPrefix("×"), let arrow = text.range(of: "  →  ") {
+                count = Int(text.dropFirst().prefix { $0.isNumber }) ?? 0
+                text = text[arrow.upperBound...]
+            }
+            logged += Array(repeating: String(text.prefix(11)), count: count)
+        }
+        expect(logged.count == reports.count, "trial \(trial), \(tag): \(logged.count) of \(reports.count) reports logged")
+        if unread.contains(tag) {
+            expect(logged == reports, "trial \(trial), \(tag): the bytes of reports MockTab can't read differ")
+        }
+    }
+}
+
 // From the driver's call to the file: an unknown tablet's reports arrive with
 // every byte, though its decoder read them. run.sh points the Desktop at a
 // scratch folder.
