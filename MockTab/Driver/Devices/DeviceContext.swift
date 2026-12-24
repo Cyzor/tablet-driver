@@ -414,11 +414,9 @@ final class DeviceContext: ObservableObject, Identifiable {
     /// Subscriptions managed by this context (e.g., to TabletManager for change propagation).
     var cancellables: Set<AnyCancellable> = []
 
-    /// Subscriptions for the input-injection snapshot pipeline. Cleared and rebuilt
-    /// whenever `settings.activeTool` changes so the inner ToolSettings observer
-    /// always tracks the live tool.
+    /// Subscriptions for the input-injection snapshot pipeline, kept until the
+    /// tablet disconnects.
     private var snapshotCancellables: Set<AnyCancellable> = []
-    private var activeToolObserver: AnyCancellable?
 
     /// True when the panel's color-space preset is Custom/User Mode — the
     /// only mode where contrast/gamma writes are valid on the hardware.
@@ -615,13 +613,11 @@ final class DeviceContext: ObservableObject, Identifiable {
 
     /// Keep `injector.injectionSnapshot` in sync with the live TabletSettings/ToolSettings.
     ///
-    /// `objectWillChange` fires *before* the new value is published, so this hops through
-    /// `RunLoop.main` and debounces so the rebuild reads the post-update state. Each
-    /// rebuild is published onto HIDThread, so inject()
-    /// reads the snapshot from the same thread that wrote it (HIDThread is a serial
-    /// run-loop thread). The inner ToolSettings subscription is replaced whenever
-    /// `activeTool` swaps, so per-tool field edits (pressure curve, smoothing,
-    /// button bindings) are also reflected.
+    /// Settings announce a change *before* its new value is in place, so the rebuild
+    /// waits for the run loop's next turn. It covers every change made by then, edits
+    /// to the pen in use (pressure curve, smoothing, button bindings) included. Each
+    /// rebuild is published onto HIDThread, so inject() reads the snapshot from the
+    /// same thread that wrote it (HIDThread is a serial run-loop thread).
     ///
     /// Each install also drops the display mapper's cached calibration entry, so
     /// every path that edits calibration — calibrate, clear, undo/redo, profile
@@ -653,15 +649,15 @@ final class DeviceContext: ObservableObject, Identifiable {
             self.pushDeviceDisplayState()
         }
 
-        settings.objectWillChange
-            .receive(on: RunLoop.main)
-            .sink { _ in rebuild() }
+        settings.changesIncludingPen
+            .oncePerRunLoopTurn()
+            .sink { rebuild() }
             .store(in: &snapshotCancellables)
 
         // Wireless-dongle pairing resolving is the one snapshot-relevant fact
-        // that lives on DeviceContext, not TabletSettings — settings'
-        // objectWillChange above never fires for it, so it needs its own
-        // trigger or the snapshot stays at pairedProductID 0 indefinitely.
+        // that lives on DeviceContext, not TabletSettings. The changes above
+        // never include it, so it needs its own trigger or the snapshot stays
+        // at pairedProductID 0 indefinitely.
         $pairedProductID
             .dropFirst()
             .receive(on: RunLoop.main)
@@ -685,21 +681,6 @@ final class DeviceContext: ObservableObject, Identifiable {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.pushDeviceDisplayState() }
             .store(in: &snapshotCancellables)
-
-        // Re-bind the inner tool observer whenever activeTool swaps.
-        let bindTool: (ToolSettings) -> Void = { [weak self] tool in
-            guard let self else { return }
-            self.activeToolObserver = tool.objectWillChange
-                .receive(on: RunLoop.main)
-                .sink { _ in rebuild() }
-        }
-        bindTool(settings.activeTool)
-        settings.$activeTool
-            .sink { tool in
-                bindTool(tool)
-                rebuild()  // tool reference itself changed — refresh immediately
-            }
-            .store(in: &snapshotCancellables)
     }
 
     /// Drops the `observeRingLED()` / `observeInjectionSnapshot()` subscriptions
@@ -714,7 +695,6 @@ final class DeviceContext: ObservableObject, Identifiable {
     func teardownDriverLifecycleObservers() {
         cancellables.removeAll()
         snapshotCancellables.removeAll()
-        activeToolObserver = nil
     }
 
     init(

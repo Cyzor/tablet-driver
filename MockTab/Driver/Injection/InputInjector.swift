@@ -932,7 +932,7 @@ final class InputInjector: @unchecked Sendable {
 
     // MARK: - Settings snapshot
     //
-    // The hot path's only view of settings, rebuilt on every change and handed
+    // The hot path's only view of settings, rebuilt after changes and handed
     // to HIDThread, so inject() never hops to the main actor.
 
     var injectionSnapshot: InjectionSnapshot? {

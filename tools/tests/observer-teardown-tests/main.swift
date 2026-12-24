@@ -122,7 +122,7 @@ do {
 }
 
 // 4. Both sets, not just the first — clearing only `cancellables` would leave
-//    two of the eleven real subscriptions accumulating.
+//    the snapshot subscriptions accumulating.
 do {
     let ctx = FakeContext()
     ctx.connect(tearingDown: true)

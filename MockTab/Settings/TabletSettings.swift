@@ -34,11 +34,12 @@ let settingsLogger = Logger(subsystem: "com.cyzor.mocktab", category: "settings"
 /// Activating/deactivating any overlay republishes all @Published properties
 /// so SwiftUI views re-render against the effective composed value.
 ///
-/// The class spans four files: this one holds every stored property (Swift
-/// extensions can't) plus init, per-device loading, and undo/redo, while the
-/// sibling `TabletSettings+*.swift` extensions hold profile handling
-/// (+Profiles), per-app overrides and auto-switching (+AppOverrides), and the
-/// UserDefaults layer (+Persistence). Everything runs on the main actor.
+/// This file holds every stored property (Swift extensions can't) plus init,
+/// per-device loading, and undo/redo. The sibling `TabletSettings+*.swift`
+/// extensions hold profile handling (+Profiles), per-app overrides
+/// (+AppOverrides), turning the tablet (+Turn), what announces changes
+/// (+Changes), and the UserDefaults layer (+Persistence). Everything runs on
+/// the main actor.
 @MainActor
 final class TabletSettings: ObservableObject {
 

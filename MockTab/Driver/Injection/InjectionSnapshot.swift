@@ -155,8 +155,8 @@ extension TabletSettings {
     /// Captures every field required by the input-injection hot path into an
     /// immutable value type that's safe to read from HIDThread.
     ///
-    /// Cheap to call: ~30 scalars + small array copies. No I/O, no JSON parsing
-    /// (calibration entries are read from the already-decoded property cache).
+    /// Cheap to call: ~30 scalars + small array copies, and no I/O. A calibrated
+    /// tablet adds a JSON decode, since `calibrationEntries` keeps no copy.
     ///
     /// `pairedProductID` comes from the owning `DeviceContext`, not
     /// `TabletSettings` itself — see `InjectionSnapshot.pairedProductID`.
