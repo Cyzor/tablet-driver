@@ -26,8 +26,8 @@ folds the bits; see "Width" below.
 
 **Eraser bit.** For most pens bit 3 (`0x0008`) marks the eraser end: the
 same pen body reports `0x0802` tip and `0x080A` eraser, with the same
-serial. The GD-0608-U pen is the same: tip and eraser share serial
-`0x998005E5` and differ only in that bit. (observed)
+serial. The GD-0608-U pen is the same: tip and eraser share a
+serial and differ only in that bit. (observed)
 
 **Art Pen exception.** `0x1108` has bit 3 set but is a pen tip, not an
 eraser. Test for known Art Pen codes before applying the eraser rule, and
