@@ -35,7 +35,7 @@ Scegli l’orientamento che corrisponde alla posizione attuale della tavoletta (
 
 Ruotando la tavoletta, ogni assegnazione passa al tasto che ora ne occupa il posto, in tutti i profili e in tutte le eccezioni per app. Annulla ripristina entrambe le cose insieme.
 
-**Capovolgi assegnazioni** – Fai clic con il pulsante destro sul disegno della tavoletta nel pannello Pulsanti per scambiare ogni assegnazione con il tasto opposto senza cambiare l’orientamento. Sceglilo di nuovo per ripristinarle.
+**Capovolgi assegnazioni** – Fai clic con il pulsante destro sul disegno della tavoletta nel pannello Pulsanti per scambiare ogni assegnazione con il tasto opposto senza cambiare l’orientamento. Sceglilo di nuovo per ripristinarle. Riguarda solo l’app e il profilo visualizzati.
 
 ## Calibrazione (display interattivi)
 
@@ -129,9 +129,9 @@ L’estremità gomma ha una propria assegnazione nella sezione della penna. Su u
 
 ## Eccezioni per app
 
-La barra delle eccezioni per app in alto assegna pulsanti diversi a un’applicazione specifica. Le eccezioni si attivano automaticamente quando quell’app passa in primo piano. In tutti gli altri casi valgono le impostazioni globali.
+La barra delle eccezioni per app in alto in un pannello dà a un’app impostazioni proprie: pulsanti, area attiva, risposta della penna, tocco o mappatura dello schermo. Le eccezioni si attivano automaticamente quando quell’app passa in primo piano. In tutti gli altri casi valgono le impostazioni globali. Quando un profilo è attivo, le impostazioni globali sono quelle di quel profilo.
 
-**Ripristina** rimuove le eccezioni dell’app attuale. Tieni premuto **⌥** per trasformarlo in **Rimuovi tutto**, che rimuove le eccezioni di tutte le app per questa tavoletta.
+**Ripristina** rimuove le eccezioni dell’app attuale nel pannello visualizzato. Tieni premuto **⌥** per trasformarlo in **Rimuovi tutto**, che rimuove le eccezioni di tutte le app per questa tavoletta. Quando un profilo è attivo, entrambi rimuovono solo le eccezioni di quel profilo.
 
 [touch]
 
@@ -199,9 +199,9 @@ Come l’area attiva, ma dal lato dello schermo: ritaglia la parte del monitor c
 
 ## Dispositivi collegati
 
-Il pannello Dispositivi elenca ogni tavoletta e ogni penna rilevata da MockTab. Ogni riga mostra il nome del dispositivo, il tipo di connessione (USB o Bluetooth) e lo stato attuale.
+Il pannello Dispositivi elenca ogni tavoletta e ogni penna rilevata da MockTab. Ogni riga mostra il nome e il numero di serie o l’ID del dispositivo. Un segno di spunta verde indica una tavoletta collegata.
 
-Selezionando una riga, il pannello dei dettagli a destra mostra le impostazioni specifiche del modello e le penne.
+Seleziona una tavoletta per vedere qui sotto le sue penne. Ogni tavoletta conserva le proprie impostazioni per una penna.
 
 I dispositivi scollegati restano nell’elenco, così i loro profili si possono consultare e modificare anche quando non sono collegati. Quando un dispositivo in elenco si ricollega, MockTab applica automaticamente le impostazioni salvate.
 
@@ -215,7 +215,7 @@ Se un altro driver per tavolette (come il driver ufficiale Wacom) è in esecuzio
 
 ## Profili
 
-Un profilo ha le proprie versioni delle impostazioni della tavoletta: area attiva, curva di pressione, assegnazioni dei pulsanti e mappatura dello schermo. Un profilo nuovo segue le impostazioni della tavoletta e conserva solo ciò che modifichi mentre è attivo. Cambiando profilo, le sue impostazioni si applicano subito.
+Un profilo ha le proprie versioni delle impostazioni della tavoletta: area attiva, curva di pressione, assegnazioni dei pulsanti e mappatura dello schermo. Un profilo nuovo segue le impostazioni della tavoletta e conserva solo ciò che modifichi mentre è attivo. Cambiando profilo, le sue impostazioni si applicano subito. Orientamento, calibrazione, scostamento del puntatore e controlli dello schermo di un display interattivo appartengono alla tavoletta, quindi tutti i profili li condividono.
 
 ## Creare e rinominare
 
@@ -223,7 +223,7 @@ Fai clic su **Crea profilo** per iniziare un profilo nuovo. Fai doppio clic sul 
 
 ## Eccezioni per app nei profili
 
-I profili conservano le proprie eccezioni per app. Cambiando profilo si passa anche alle eccezioni associate al profilo attivo.
+I profili conservano le proprie eccezioni per app. Quelle create senza un profilo restano valide, ma quelle del profilo attivo hanno la precedenza.
 
 ## Esporta e importa
 

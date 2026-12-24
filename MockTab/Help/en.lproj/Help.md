@@ -35,7 +35,7 @@ Choose the orientation that matches the tablet's current position (⌘⌥1 throu
 
 Turning the tablet moves each assignment to the key now in its place, in every profile and app override. Undo reverses both together.
 
-**Turn Assignments Around** – Right-click the tablet drawing in the Buttons pane to swap each assignment to the opposite key without changing the orientation. Choose it again to restore them.
+**Turn Assignments Around** – Right-click the tablet drawing in the Buttons pane to swap each assignment to the opposite key without changing the orientation. Choose it again to restore them. It affects only the app and profile you're viewing.
 
 ## Calibration (Pen Displays)
 
@@ -129,9 +129,9 @@ The eraser end has its own assignment in the pen section. On a pen without one, 
 
 ## Per-App Overrides
 
-The app override bar at the top assigns different buttons for a specific application. Overrides activate automatically when that app moves to the foreground. Global settings apply in all other cases.
+The app override bar at the top of a pane gives one app its own settings: buttons, active area, pen feel, touch, or display mapping. Overrides activate automatically when that app moves to the foreground. Global settings apply in all other cases. While a profile is active, Global means that profile's settings.
 
-**Reset** removes the current app's overrides. Hold **⌥** to change it to **Remove All**, which removes every app's overrides for this tablet.
+**Reset** removes the current app's overrides in the pane you're viewing. Hold **⌥** to change it to **Remove All**, which removes every app's overrides for this tablet. While a profile is active, both remove only that profile's overrides.
 
 [touch]
 
@@ -199,9 +199,9 @@ Like Active Area, but on the screen side: crops which part of the display the pe
 
 ## Connected Devices
 
-The Devices pane lists every tablet and pen that MockTab has detected. Each row shows the device name, connection type (USB or Bluetooth), and current status.
+The Devices pane lists every tablet and pen that MockTab has detected. Each row shows the device's name and serial number or ID. A green checkmark marks a connected tablet.
 
-Selecting a device row reveals model-specific settings and pens in the details pane on the right.
+Select a tablet to list its pens below. Each tablet keeps its own settings for a pen.
 
 Disconnected devices remain in the list so their profiles remain available for inspection or adjustment even while unplugged. When a listed device reconnects, MockTab applies its saved settings automatically.
 
@@ -215,7 +215,7 @@ If another tablet driver (such as the official Wacom driver) runs at the same ti
 
 ## Profiles
 
-A profile keeps its own versions of tablet settings: active area, pressure curve, button assignments, and display mapping. A new profile follows the tablet's own settings and stores only what you change while it's active. Switching profiles applies its settings immediately.
+A profile keeps its own versions of tablet settings: active area, pressure curve, button assignments, and display mapping. A new profile follows the tablet's own settings and stores only what you change while it's active. Switching profiles applies its settings immediately. Orientation, calibration, Pointer Offset, and a pen display's screen controls belong to the tablet, so every profile shares them.
 
 ## Creating and Renaming
 
@@ -223,7 +223,7 @@ Click **Create Profile** to start a new profile. Double-click a profile name to 
 
 ## Per-App Overrides in Profiles
 
-Profiles store their own per-app overrides. Switching profiles also switches to the overrides associated with the active profile.
+Profiles store their own per-app overrides. Overrides made without a profile still apply, but the active profile's own come first.
 
 ## Export and Import
 

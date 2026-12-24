@@ -35,7 +35,7 @@ Choisissez l’orientation qui correspond à la position actuelle de la tablette
 
 Tourner la tablette déplace chaque affectation vers la touche qui occupe désormais sa place, dans tous les profils et toutes les exceptions d’app. Annuler rétablit les deux ensemble.
 
-**Retourner les affectations** – Cliquez avec le bouton droit sur le dessin de la tablette dans la sous-fenêtre Boutons pour échanger chaque affectation avec la touche opposée sans changer l’orientation. Choisissez-la de nouveau pour les rétablir.
+**Retourner les affectations** – Cliquez avec le bouton droit sur le dessin de la tablette dans la sous-fenêtre Boutons pour échanger chaque affectation avec la touche opposée sans changer l’orientation. Choisissez de nouveau cette commande pour les rétablir. Elle ne concerne que l’app et le profil affichés.
 
 ## Calibrage (écrans à stylet)
 
@@ -129,9 +129,9 @@ L’extrémité gomme a sa propre affectation dans la section du stylet. Sur un 
 
 ## Exceptions par app
 
-La barre d’exceptions d’app en haut attribue des boutons différents à une application donnée. Les exceptions s’activent automatiquement lorsque cette app passe au premier plan. Les réglages globaux s’appliquent dans tous les autres cas.
+La barre d’exceptions d’app en haut d’une sous-fenêtre donne à une app ses propres réglages : boutons, zone active, sensation du stylet, toucher ou correspondance d’écran. Les exceptions s’activent automatiquement lorsque cette app passe au premier plan. Les réglages globaux s’appliquent dans tous les autres cas. Lorsqu’un profil est actif, les réglages globaux sont ceux de ce profil.
 
-**Réinitialiser** supprime les exceptions de l’app actuelle. Maintenez **⌥** pour le changer en **Tout supprimer**, qui supprime les exceptions de toutes les apps pour cette tablette.
+**Réinitialiser** supprime les exceptions de l’app actuelle dans la sous-fenêtre affichée. Maintenez **⌥** pour le changer en **Tout supprimer**, qui supprime les exceptions de toutes les apps pour cette tablette. Lorsqu’un profil est actif, les deux ne suppriment que les exceptions de ce profil.
 
 [touch]
 
@@ -199,9 +199,9 @@ Comme la zone active, mais côté écran : rogne la partie de l’écran que le
 
 ## Appareils connectés
 
-La sous-fenêtre Appareils liste toutes les tablettes et tous les stylets que MockTab a détectés. Chaque ligne indique le nom de l’appareil, le type de connexion (USB ou Bluetooth) et l’état actuel.
+La sous-fenêtre Appareils liste toutes les tablettes et tous les stylets que MockTab a détectés. Chaque ligne indique le nom et le numéro de série ou l’identifiant de l’appareil. Une coche verte signale une tablette connectée.
 
-Sélectionner une ligne affiche les réglages propres au modèle et les stylets dans la sous-fenêtre de détails à droite.
+Sélectionnez une tablette pour voir ses stylets en dessous. Chaque tablette conserve ses propres réglages pour un stylet.
 
 Les appareils déconnectés restent dans la liste : leurs profils restent consultables et modifiables même débranchés. Lorsqu’un appareil de la liste se reconnecte, MockTab applique automatiquement ses réglages enregistrés.
 
@@ -215,7 +215,7 @@ Si un autre pilote de tablette (comme le pilote officiel de Wacom) est ouvert en
 
 ## Profils
 
-Un profil a ses propres versions des réglages de la tablette : zone active, courbe de pression, affectations des boutons et correspondance d’écran. Un nouveau profil suit les réglages de la tablette et ne conserve que ce que vous modifiez pendant qu’il est actif. Changer de profil applique immédiatement ses réglages.
+Un profil a ses propres versions des réglages de la tablette : zone active, courbe de pression, affectations des boutons et correspondance d’écran. Un nouveau profil suit les réglages de la tablette et ne conserve que ce que vous modifiez pendant qu’il est actif. Changer de profil applique immédiatement ses réglages. L’orientation, le calibrage, le décalage du pointeur et les commandes d’image d’un écran à stylet appartiennent à la tablette ; tous les profils les partagent.
 
 ## Créer et renommer
 
@@ -223,7 +223,7 @@ Cliquez sur **Créer un profil** pour commencer un nouveau profil. Double-clique
 
 ## Exceptions par app dans les profils
 
-Les profils conservent leurs propres exceptions par app. Changer de profil fait aussi passer aux exceptions associées au profil actif.
+Les profils conservent leurs propres exceptions par app. Celles créées sans profil restent valables, mais celles du profil actif sont prioritaires.
 
 ## Exportation et importation
 

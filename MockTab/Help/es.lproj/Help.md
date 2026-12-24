@@ -35,7 +35,7 @@ Elige la orientación que coincida con la posición actual de la tableta (⌘⌥
 
 Al girar la tableta, cada asignación pasa a la tecla que ahora ocupa su lugar, en todos los perfiles y excepciones de app. Deshacer revierte ambas cosas a la vez.
 
-**Invertir asignaciones** – Haz clic derecho en el dibujo de la tableta del panel Botones para pasar cada asignación a la tecla opuesta sin cambiar la orientación. Elígelo de nuevo para dejarlo como estaba.
+**Invertir asignaciones** – Haz clic derecho en el dibujo de la tableta del panel Botones para pasar cada asignación a la tecla opuesta sin cambiar la orientación. Elígelo de nuevo para dejarlo como estaba. Solo afecta a la app y al perfil que estás viendo.
 
 ## Calibración (pantallas con lápiz)
 
@@ -129,9 +129,9 @@ El extremo borrador tiene su propia asignación en la sección del lápiz. En un
 
 ## Excepciones de app
 
-La barra de excepciones de la parte superior permite asignar botones distintos a una aplicación concreta. Las excepciones se activan automáticamente cuando esa aplicación pasa al primer plano. La configuración global se aplica en todos los demás casos.
+La barra de excepciones de la parte superior de un panel da a una app sus propios ajustes: botones, área activa, respuesta del lápiz, toque o asignación de pantalla. Las excepciones se activan automáticamente cuando esa app pasa al primer plano. La configuración global se aplica en todos los demás casos. Mientras hay un perfil activo, la configuración global es la de ese perfil.
 
-**Restablecer** elimina las excepciones de la app actual. Mantén **⌥** para cambiarlo a **Eliminar todo**, que elimina las excepciones de todas las apps para esta tableta.
+**Restablecer** elimina las excepciones de la app actual en el panel que estás viendo. Mantén **⌥** para cambiarlo a **Eliminar todo**, que elimina las excepciones de todas las apps para esta tableta. Mientras hay un perfil activo, ambos eliminan solo las de ese perfil.
 
 [touch]
 
@@ -199,9 +199,9 @@ Como el área activa, pero del lado de la pantalla: recorta la zona de la pantal
 
 ## Dispositivos conectados
 
-El panel Dispositivos muestra todas las tabletas y lápices que MockTab ha detectado. Cada fila indica el nombre del dispositivo, el tipo de conexión (USB o Bluetooth) y el estado actual.
+El panel Dispositivos muestra todas las tabletas y lápices que MockTab ha detectado. Cada fila indica el nombre y el número de serie o ID del dispositivo. Una marca verde señala una tableta conectada.
 
-Al seleccionar una fila de dispositivo, en el panel de detalles de la derecha aparecen los ajustes y lápices específicos de ese modelo.
+Selecciona una tableta para ver sus lápices debajo. Cada tableta guarda sus propios ajustes para un lápiz.
 
 Los dispositivos desconectados permanecen en la lista para que sus perfiles sigan disponibles para inspección o ajuste aunque estén desenchufados. Cuando un dispositivo de la lista vuelve a conectarse, MockTab aplica automáticamente su configuración guardada.
 
@@ -215,7 +215,7 @@ Si otro controlador de tabletas, como el controlador oficial de Wacom, se ejecut
 
 ## Perfiles
 
-Un perfil tiene sus propias versiones de la configuración de la tableta: área activa, curva de presión, asignaciones de botones y asignación de pantalla. Un perfil nuevo sigue los ajustes de la tableta y solo guarda lo que cambies mientras está activo. Al cambiar de perfil, sus ajustes se aplican de inmediato.
+Un perfil tiene sus propias versiones de la configuración de la tableta: área activa, curva de presión, asignaciones de botones y asignación de pantalla. Un perfil nuevo sigue los ajustes de la tableta y solo guarda lo que cambies mientras está activo. Al cambiar de perfil, sus ajustes se aplican de inmediato. La orientación, la calibración, el desplazamiento del puntero y los controles de imagen de una pantalla con lápiz pertenecen a la tableta, así que todos los perfiles los comparten.
 
 ## Crear y renombrar
 
@@ -223,7 +223,7 @@ Haz clic en **Crear perfil** para empezar un perfil nuevo. Haz doble clic en el 
 
 ## Excepciones de app en los perfiles
 
-Cada perfil guarda sus propias excepciones de app. Al cambiar de perfil, también cambian las excepciones asociadas al perfil activo.
+Cada perfil guarda sus propias excepciones de app. Las creadas sin perfil siguen aplicándose, pero las del perfil activo tienen prioridad.
 
 ## Exportar e importar
 

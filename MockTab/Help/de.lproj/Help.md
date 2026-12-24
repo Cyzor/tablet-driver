@@ -35,7 +35,7 @@ Wähle die Ausrichtung, die zur aktuellen Lage des Grafiktabletts passt (⌘⌥1
 
 Beim Drehen wandert jede Belegung zu der Taste, die jetzt an ihrer Stelle sitzt, in jedem Profil und jeder App-Ausnahme. Mit Rückgängig stellst du beides gemeinsam wieder her.
 
-**Belegung umdrehen** – Klicke mit der rechten Maustaste auf das Grafiktablett im Tasten-Bereich, um jede Belegung auf die gegenüberliegende Taste zu tauschen, ohne die Ausrichtung zu ändern. Ein zweites Mal stellt alles wieder her.
+**Belegung umdrehen** – Klicke mit der rechten Maustaste auf das Grafiktablett im Tasten-Bereich, um jede Belegung auf die gegenüberliegende Taste zu tauschen, ohne die Ausrichtung zu ändern. Ein zweites Mal stellt alles wieder her. Das betrifft nur die angezeigte App und das angezeigte Profil.
 
 ## Kalibrierung (Stiftdisplays)
 
@@ -129,9 +129,9 @@ Das Radiererende hat eine eigene Zuweisung im Stiftabschnitt. Hat ein Stift kein
 
 ## App-Ausnahmen
 
-Über die Ausnahmen-Leiste oben kannst du für eine bestimmte Anwendung andere Tastenbelegungen festlegen. Die Ausnahmen werden automatisch aktiv, sobald diese App in den Vordergrund kommt. In allen anderen Fällen gelten die globalen Einstellungen.
+Über die Ausnahmen-Leiste oben in einem Bereich gibst du einer App eigene Einstellungen: Tasten, aktiver Bereich, Stifteigenschaften, Touch oder Display-Zuordnung. Die Ausnahmen werden automatisch aktiv, sobald diese App in den Vordergrund kommt. In allen anderen Fällen gelten die globalen Einstellungen. Ist ein Profil aktiv, sind damit die Einstellungen dieses Profils gemeint.
 
-**Zurücksetzen** entfernt die Ausnahmen der aktuellen App. Mit gedrückter **⌥**-Taste wird daraus **Alle entfernen**, das die Ausnahmen aller Apps für dieses Grafiktablett entfernt.
+**Zurücksetzen** entfernt die Ausnahmen der aktuellen App im angezeigten Bereich. Mit gedrückter **⌥**-Taste wird daraus **Alle entfernen**, das die Ausnahmen aller Apps für dieses Grafiktablett entfernt. Ist ein Profil aktiv, entfernen beide nur dessen Ausnahmen.
 
 [touch]
 
@@ -199,9 +199,9 @@ Wie der aktive Bereich, nur auf der Bildschirmseite: legt fest, welchen Teil des
 
 ## Verbundene Geräte
 
-Unter Devices siehst du alle Grafiktabletts und Stifte, die MockTab erkannt hat. Neben dem Namen stehen Verbindungsart (USB oder Bluetooth) und Status.
+Unter Geräte siehst du alle Grafiktabletts und Stifte, die MockTab erkannt hat. Neben dem Namen steht die Seriennummer oder ID. Ein grünes Häkchen kennzeichnet ein verbundenes Grafiktablett.
 
-Wählst du ein Gerät aus, erscheinen rechts die passenden Einstellungen und Stifte.
+Wählst du ein Grafiktablett aus, erscheinen darunter seine Stifte. Jedes Grafiktablett hat eigene Einstellungen für einen Stift.
 
 Auch nicht verbundene Geräte bleiben in der Liste, damit du ihre Profile prüfen oder anpassen kannst. Sobald ein Gerät wieder verbunden wird, übernimmt MockTab automatisch die gespeicherten Einstellungen.
 
@@ -215,7 +215,7 @@ Wenn gleichzeitig ein anderer Grafiktablett-Treiber läuft, etwa der offizielle 
 
 ## Profile
 
-Ein Profil hat eigene Fassungen der Grafiktablett-Einstellungen: aktiver Bereich, Druckkurve, Tastenbelegungen und Display-Zuordnung. Ein neues Profil folgt den Einstellungen des Grafiktabletts und speichert nur, was du änderst, während es aktiv ist. Beim Wechseln eines Profils werden seine Einstellungen sofort angewendet.
+Ein Profil hat eigene Fassungen der Grafiktablett-Einstellungen: aktiver Bereich, Druckkurve, Tastenbelegungen und Display-Zuordnung. Ein neues Profil folgt den Einstellungen des Grafiktabletts und speichert nur, was du änderst, während es aktiv ist. Beim Wechseln eines Profils werden seine Einstellungen sofort angewendet. Ausrichtung, Kalibrierung, Zeiger-Versatz und die Bildschirmregler eines Stiftdisplays gehören zum Grafiktablett und gelten daher in allen Profilen.
 
 ## Erstellen und Umbenennen
 
@@ -223,7 +223,7 @@ Klicke auf **Profil erstellen**, um ein neues Profil anzulegen. Mit einem Doppel
 
 ## App-Ausnahmen in Profilen
 
-Profile speichern ihre eigenen App-Ausnahmen. Wenn du das Profil wechselst, wechseln auch die Ausnahmen, die zum aktiven Profil gehören.
+Profile speichern ihre eigenen App-Ausnahmen. Ohne Profil angelegte Ausnahmen gelten weiterhin, die des aktiven Profils haben aber Vorrang.
 
 ## Export und Import
 
