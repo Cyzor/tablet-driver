@@ -8,11 +8,15 @@ import AppKit
 /// Device Defaults, a separator, then each profile, the active one checked.
 @MainActor
 enum ProfileMenuItems {
+    static var defaultsTitle: String {
+        String(localized: "Device Defaults", comment: "Profile option: use device's default settings")
+    }
+
     static func items(
         for settings: TabletSettings, target: AnyObject, defaultsAction: Selector, profileAction: Selector
     ) -> [NSMenuItem] {
         let defaults = NSMenuItem(
-            title: String(localized: "Device Defaults", comment: "Profile option: use device's default settings"),
+            title: defaultsTitle,
             action: defaultsAction, keyEquivalent: "")
         defaults.target = target
         defaults.state = settings.activeProfile == nil ? .on : .off

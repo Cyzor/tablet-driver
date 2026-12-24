@@ -229,7 +229,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func profileMenuTitle(settings: TabletSettings) -> String {
         String(
-            localized: "Profile: \(settings.activeProfile?.name ?? "Device Defaults")",
+            localized: "Profile: \(settings.activeProfile?.name ?? ProfileMenuItems.defaultsTitle)",
             comment: "Menu label showing current active profile")
     }
 
