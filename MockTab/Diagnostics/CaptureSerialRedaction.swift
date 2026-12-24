@@ -12,30 +12,38 @@ import os
 /// checks can compile it.
 enum CaptureSerialRedaction {
 
-    /// Byte positions holding the remote's serial, for one device and report ID.
+    /// Bytes that always hold a serial, little-endian, for one device and
+    /// report ID.
     ///
     /// The ExpressKey Remote puts its serial on the wire twice: report 0x11
     /// carries the sending remote's at bytes 3–5, and report 0x10 — the
     /// receiver's pairing table — repeats one per 6-byte slot at j+4...6.
     /// Both are 24-bit LE. See `ExpressKeyRemoteDecoder` for the layout.
     ///
-    static func serialByteOffsets(productID: Int, reportID: UInt8) -> [Int] {
-        guard productID == expressKeyRemoteProductID else { return [] }
+    /// Over Bluetooth, the Intuos Pro (2017) and the wireless Intuos repeat
+    /// the last pen's in every report, with no pen near too, so a decoder may
+    /// never announce it. See `IntuosV2Decoder+BT` for the layouts.
+    private static func serialFields(productID: Int, reportID: UInt8) -> [Range<Int>] {
         switch reportID {
-        case 0x11:
-            return [3, 4, 5]
-        case 0x10:
-            var offsets: [Int] = []
-            for slot in 0..<pairingSlotCount {
-                let base: Int = slot * pairingSlotStride
-                offsets.append(base + 4)
-                offsets.append(base + 5)
-                offsets.append(base + 6)
+        case 0x11 where productID == expressKeyRemoteProductID:
+            return [3..<6]
+        case 0x10 where productID == expressKeyRemoteProductID:
+            return (0..<pairingSlotCount).map { slot in
+                let base = slot * pairingSlotStride
+                return base + 4..<base + 7
             }
-            return offsets
+        case 0x80 where intuosProProductIDs.contains(productID):
+            return [99..<103]
+        case 0x81 where wirelessIntuosProductIDs.contains(productID):
+            return [33..<37]
         default:
             return []
         }
+    }
+
+    /// Those bytes one by one, so the summary withholds their values.
+    static func serialByteOffsets(productID: Int, reportID: UInt8) -> [Int] {
+        serialFields(productID: productID, reportID: reportID).flatMap { Array($0) }
     }
 
     // MARK: - Stand-in serials
@@ -46,17 +54,12 @@ enum CaptureSerialRedaction {
     static func redacted(_ bytes: [UInt8], productID: Int) -> [UInt8] {
         guard let reportID = bytes.first else { return bytes }
         var out = bytes
-        let offsets = serialByteOffsets(productID: productID, reportID: reportID)
-        for start in stride(from: 0, to: offsets.count, by: 3) {
-            let group = offsets[start..<Swift.min(start + 3, offsets.count)]
-            guard let last = group.last, last < out.count else { continue }
-            let serial = group.enumerated().reduce(UInt32(0)) {
-                $0 | UInt32(out[$1.element]) << ($1.offset * 8)
-            }
+        for field in serialFields(productID: productID, reportID: reportID) where field.upperBound <= out.count {
+            let serial = field.reversed().reduce(UInt32(0)) { $0 << 8 | UInt32(out[$1]) }
             // Keep empty slots readable as empty.
-            guard serial != 0, serial != 0xFF_FFFF else { continue }
-            let decoy = standIn(for: serial, bits: 24)
-            for (i, idx) in group.enumerated() {
+            guard serial != 0, !field.allSatisfy({ out[$0] == 0xFF }) else { continue }
+            let decoy = field.count == 4 ? standIn(forPenSerial: serial) : standIn(for: serial, bits: 24)
+            for (i, idx) in field.enumerated() {
                 out[idx] = UInt8(truncatingIfNeeded: decoy >> (i * 8))
             }
         }
@@ -221,6 +224,15 @@ enum CaptureSerialRedaction {
     private static let seen = OSAllocatedUnfairLock(initialState: Seen())
 
     private static let expressKeyRemoteProductID = 0x0331
+    /// PTH-460, 660, and 860. A capture may file a tablet under its USB or its
+    /// Bluetooth ID.
+    private static let intuosProProductIDs: Set<Int> = [
+        0x0392, 0x0393, 0x03DC, 0x03DD, 0x0357, 0x0360, 0x0358, 0x0361,
+    ]
+    /// CTL-4100WL and 6100WL, likewise.
+    private static let wirelessIntuosProductIDs: Set<Int> = [
+        0x0376, 0x0377, 0x03C5, 0x03C6, 0x0378, 0x0379, 0x03C7, 0x03C8,
+    ]
     private static let pairingSlotCount = 5
     private static let pairingSlotStride = 6
 }

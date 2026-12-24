@@ -127,4 +127,30 @@ expect(shownShort[16] == 0x3F && Array(shownShort[0...15]) == Array(short[0...15
        "a hover distance equal to a short serial survives")
 expect(Array(shownShort[17...20]) != [0x3F, 0x00, 0x00, 0x00], "the short serial is swapped")
 
+// MARK: - Bluetooth
+
+// The Intuos Pro (2017) and the wireless Intuos repeat the last pen's serial in
+// every Bluetooth report. Nothing announced this one (0x6D3B2F18, made up), as
+// in a capture that uses only touch.
+for (productIDs, reportID, length, offset) in [
+    ([0x0358, 0x0361], UInt8(0x80), 361, 99), ([0x03C5, 0x03C6], UInt8(0x81), 51, 33),
+] {
+    var frame = (0..<length).map { UInt8(truncatingIfNeeded: $0 &* 7) }
+    frame[0] = reportID
+    frame.replaceSubrange(offset..<offset + 4, with: [0x18, 0x2F, 0x3B, 0x6D])
+    let shownPen = CaptureSerialRedaction.standIn(forPenSerial: 0x6D3B_2F18)
+    let want = frame[..<offset] + (0..<4).map { UInt8(truncatingIfNeeded: shownPen >> ($0 * 8)) } + frame[(offset + 4)...]
+    for productID in productIDs {
+        expect(redacted(frame, productID) == Array(want), "only the serial is swapped, over \(length) bytes")
+        expect(CaptureSerialRedaction.serialByteOffsets(productID: productID, reportID: reportID) == Array(offset..<offset + 4),
+               "the summary withholds its bytes")
+    }
+    expect(redacted(Array(frame[..<(offset + 3)]), productIDs[0]) == Array(frame[..<(offset + 3)]), "a shorter report has none")
+    frame.replaceSubrange(offset..<offset + 4, with: [0, 0, 0, 0])
+    expect(redacted(frame, productIDs[0]) == frame, "with no pen seen yet, the field stays empty")
+    // A 27QHD's touch reports share the ID 0x81.
+    frame[offset] = 0x55
+    expect(redacted(frame, 0x032B) == frame, "another tablet's report is untouched")
+}
+
 finish()
