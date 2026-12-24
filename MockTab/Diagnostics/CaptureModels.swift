@@ -62,8 +62,6 @@ struct CaptureInitRead: Codable {
     var interfaceUsagePage: String?
 }
 
-/// A pen the tablet sensed without identifying it: reports with position
-/// only. `longestSeconds` is the longest unbroken stretch.
 /// Reports of one ID that decoded to nothing. `changingBytes` stops
 /// at `enough`, more than an idle status stream changes.
 struct CaptureUnreadReports: Codable, Equatable, Sendable {
@@ -72,6 +70,8 @@ struct CaptureUnreadReports: Codable, Equatable, Sendable {
     var changingBytes: Int
 }
 
+/// A pen the tablet sensed without identifying it: reports with position
+/// only. `longestSeconds` is the longest unbroken stretch.
 struct CaptureSenseOnlyPen: Codable {
     let reports: Int
     let longestSeconds: Double

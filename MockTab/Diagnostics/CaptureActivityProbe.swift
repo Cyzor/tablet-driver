@@ -21,10 +21,6 @@ import os
 /// `snapshot`/`reset` on the main actor, under one unfair lock.
 enum CaptureActivityProbe {
 
-    /// Decoded activity per row, plus a session-wide count of reports no
-    /// decoder claimed — unattributable, so it can't belong to a row. Kept
-    /// separate rather than summed, so a later "some activity" vs. "fully
-    /// understood" split needs no new plumbing.
     /// Reports of one ID that decoded to nothing: how many, and how many
     /// bytes changed among them, counted up to `CaptureUnreadReports.enough`.
     struct Unread: Equatable, Sendable {
@@ -43,6 +39,10 @@ enum CaptureActivityProbe {
         }
     }
 
+    /// Decoded activity per row, plus a session-wide count of reports no
+    /// decoder claimed — unattributable, so it can't belong to a row. Kept
+    /// separate rather than summed, so a later "some activity" vs. "fully
+    /// understood" split needs no new plumbing.
     struct Seen: Equatable, Sendable {
         var decoded: Set<Row> = []
         var rawReports = 0

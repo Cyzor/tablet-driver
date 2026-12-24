@@ -8,7 +8,7 @@ import SwiftUI
 
 // The UserDefaults layer: reload, the
 // layered-read and write helpers, the pressure-curve and touch-ring-slot
-// codecs, reset, and first-run express-key defaults. The backing-store
+// codecs, and first-run express-key defaults. The backing-store
 // stored state lives on the main class body (Swift class extensions can't
 // hold stored properties).
 extension TabletSettings {
