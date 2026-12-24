@@ -1145,7 +1145,7 @@ extension InputInjector {
         if hasMechanicalDial, !modifierHeld, case .scroll = slot.action {
             // Clamps Speed values saved under the old 20x ceiling, which would make
             // one click jump 600 points.
-            let lines = Double(rawDelta) * min(slot.speed, 3.0)
+            let lines = Double(rawDelta) * min(slot.boundedSpeed, 3.0)
             dialGlide.impulse(lines: Self.naturalScrollingEnabled ? lines : -lines)
             return
         }
@@ -1165,7 +1165,7 @@ extension InputInjector {
             case (.rotate, true):
                 scale = Self.dialGestureRotateScaleMechanical(steps: dialStepsPerRevolution)
             }
-            let delta = Double(rawDelta) * slot.speed * scale
+            let delta = Double(rawDelta) * slot.boundedSpeed * scale
             if hasMechanicalDial {
                 // A dial has no touch to bracket the gesture, so an idle timer ends it
                 // once clicks stop.
@@ -1180,11 +1180,11 @@ extension InputInjector {
             return
         }
         if !modifierHeld, case .scroll = slot.action {
-            let lines = Double(rawDelta) * slot.speed
+            let lines = Double(rawDelta) * slot.boundedSpeed
             ringGlide.impulse(lines: Self.naturalScrollingEnabled ? lines : -lines)
             return
         }
-        accum += Double(rawDelta) * slot.speed
+        accum += Double(rawDelta) * slot.boundedSpeed
         let lines = Int(accum)
         guard lines != 0 else { return }
         accum -= Double(lines)

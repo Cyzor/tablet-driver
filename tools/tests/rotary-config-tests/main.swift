@@ -298,6 +298,15 @@ private func testCapabilityFlagIsAbsentFromEncodedForm() {
     }
 }
 
+// MARK: - Speed
+
+/// A file can hold any number, and the driver turns lines into whole ones.
+func testSpeedStaysWithinWhatTheDriverCanPlay() {
+    for (saved, played) in [(0, 0), (0.25, 0.25), (3, 3), (20, 20), (1e300, 20), (-1e300, -20)] {
+        expectEqual(ControlSlot(label: "Zoom", speed: saved).boundedSpeed, played, "speed \(saved)")
+    }
+}
+
 // MARK: - Run
 
 testCyclingSkipsSkippedSlots()
@@ -323,5 +332,6 @@ testCyclingOnMirroredHardwareMovesTheSharedControl()
 testRotarySetRoundTrips()
 testCapabilityFlagIsAbsentFromEncodedForm()
 testDamagedActiveModeDecodes()
+testSpeedStaysWithinWhatTheDriverCanPlay()
 
 finish()

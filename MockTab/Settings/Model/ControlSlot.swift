@@ -109,6 +109,11 @@ struct ControlSlot: Codable, Equatable, Identifiable {
         return min(speed, ceiling)
     }
 
+    /// `speed` as the driver plays it, within 20, the highest any version of
+    /// the app has saved. A file can hold anything, and a huge number of
+    /// lines per step would crash the conversion to whole lines.
+    var boundedSpeed: Double { min(max(speed, -20), 20) }
+
     /// Changes the action, resetting `speed` to the new action's default if
     /// it has one, and the label to the action's name, since a slot has no
     /// rename UI. Use this rather than setting `action` directly, which can
