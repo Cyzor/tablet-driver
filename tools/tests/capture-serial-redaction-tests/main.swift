@@ -153,4 +153,40 @@ for (productIDs, reportID, length, offset) in [
     expect(redacted(frame, 0x032B) == frame, "another tablet's report is untouched")
 }
 
+// MARK: - Wireless kit and Quick Keys
+
+// The kit's receiver and its tablet name the same module (0x5A7E31, made up),
+// and nothing else in either report changes. A tablet without one sends zeros.
+let receiver: [UInt8] = [0x80, 0x01, 0x31, 0x7E, 0x5A, 0x9E, 0x00, 0x28, 0x01, 0x07, 0x6D] + [UInt8](repeating: 0x05, count: 21)
+let shownReceiver = redacted(receiver, 0x0084)
+expect(Array(shownReceiver[2...4]) != [0x31, 0x7E, 0x5A], "the receiver's status hides the module")
+expect(Array(shownReceiver[..<2] + shownReceiver[5...]) == Array(receiver[..<2] + receiver[5...]), "and nothing else")
+let overUSB: [UInt8] = [0xC0, 0, 0, 0x01, 0, 0x31, 0x7E, 0x5A, 0x9E, 0x03]
+let shownUSB = redacted(overUSB, 0x0028)
+expect(Array(shownUSB[5...7]) == Array(shownReceiver[2...4]), "the tablet's own names it the same")
+expect(Array(shownUSB[..<5] + shownUSB[8...]) == Array(overUSB[..<5] + overUSB[8...]), "and nothing else")
+let noKit: [UInt8] = [0xC0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]
+expect(redacted(noKit, 0x0028) == noKit, "no module, nothing to hide")
+expect(redacted(overUSB, 0x0358) == overUSB, "another tablet's report is untouched")
+
+// A Quick Keys' address (made up) sits at byte 10 of its status report and 12
+// of the rest, from the dongle or through a Pen Display 24.
+let address: [UInt8] = [0x21, 0x43, 0x65, 0x87, 0xA9, 0xCB]
+for productID in [0x5203, 0x520D] {
+    for (kind, offset) in [(UInt8(0xF0), 12), (0xF2, 12), (0xF8, 10)] {
+        var frame = [UInt8](repeating: 0x11, count: 32)
+        frame[0] = 0x02; frame[1] = kind
+        frame.replaceSubrange(offset..<offset + 6, with: address)
+        let shown = redacted(frame, productID)
+        expect(Set(shown.indices.filter { shown[$0] != frame[$0] }).isSubset(of: Set(offset..<offset + 6))
+                && Array(shown[offset..<offset + 6]) != address, "only the address is swapped in 0x\(String(kind, radix: 16))")
+    }
+}
+var penFrame = [UInt8](repeating: 0x22, count: 32)
+penFrame[0] = 0x02; penFrame[1] = 0xA0
+expect(redacted(penFrame, 0x520D) == penFrame, "a Pen Display 24's own pen reports are untouched")
+expect(CaptureSerialRedaction.serialByteOffsets(productID: 0x5203, reportID: 0x02) == Array(10..<18)
+        && CaptureSerialRedaction.serialByteOffsets(productID: 0x520D, reportID: 0x02).isEmpty,
+       "the summary withholds the dongle's, and keeps the pen's")
+
 finish()

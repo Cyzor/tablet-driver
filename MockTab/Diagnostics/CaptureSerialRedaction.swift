@@ -23,7 +23,12 @@ enum CaptureSerialRedaction {
     /// Over Bluetooth, the Intuos Pro (2017) and the wireless Intuos repeat
     /// the last pen's in every report, with no pen near too, so a decoder may
     /// never announce it. See `IntuosV2Decoder+BT` for the layouts.
-    private static func serialFields(productID: Int, reportID: UInt8) -> [Range<Int>] {
+    ///
+    /// Wacom's wireless kit names its tablet module in the receiver's status
+    /// report and in the tablet's own over USB. A Quick Keys on a dongle or a
+    /// Pen Display names itself at byte 10 of a status report and 12 of the rest.
+    /// Both are 24-bit pieces here; `kind` is a report's byte 1, nil for any.
+    private static func serialFields(productID: Int, reportID: UInt8, kind: UInt8?) -> [Range<Int>] {
         switch reportID {
         case 0x11 where productID == expressKeyRemoteProductID:
             return [3..<6]
@@ -36,6 +41,14 @@ enum CaptureSerialRedaction {
             return [99..<103]
         case 0x81 where wirelessIntuosProductIDs.contains(productID):
             return [33..<37]
+        case 0x80 where productID == wirelessReceiverProductID:
+            return [2..<5]
+        case 0xC0 where wirelessKitProductIDs.contains(productID):
+            return [5..<8]
+        case 0x02 where productID == quickKeysDongleProductID && kind == nil:
+            return [10..<18]
+        case 0x02 where productID == quickKeysDongleProductID || (productID == penDisplay24ProductID && kind ?? 0 >= 0xF0):
+            return kind == 0xF8 ? [10..<13, 13..<16] : [12..<15, 15..<18]
         default:
             return []
         }
@@ -43,7 +56,7 @@ enum CaptureSerialRedaction {
 
     /// Those bytes one by one, so the summary withholds their values.
     static func serialByteOffsets(productID: Int, reportID: UInt8) -> [Int] {
-        serialFields(productID: productID, reportID: reportID).flatMap { Array($0) }
+        serialFields(productID: productID, reportID: reportID, kind: nil).flatMap { Array($0) }
     }
 
     // MARK: - Stand-in serials
@@ -54,7 +67,8 @@ enum CaptureSerialRedaction {
     static func redacted(_ bytes: [UInt8], productID: Int) -> [UInt8] {
         guard let reportID = bytes.first else { return bytes }
         var out = bytes
-        for field in serialFields(productID: productID, reportID: reportID) where field.upperBound <= out.count {
+        let kind = out.count > 1 ? out[1] : 0
+        for field in serialFields(productID: productID, reportID: reportID, kind: kind) where field.upperBound <= out.count {
             let serial = field.reversed().reduce(UInt32(0)) { $0 << 8 | UInt32(out[$1]) }
             // Keep empty slots readable as empty.
             guard serial != 0, !field.allSatisfy({ out[$0] == 0xFF }) else { continue }
@@ -233,6 +247,15 @@ enum CaptureSerialRedaction {
     private static let wirelessIntuosProductIDs: Set<Int> = [
         0x0376, 0x0377, 0x03C5, 0x03C6, 0x0378, 0x0379, 0x03C7, 0x03C8,
     ]
+    private static let wirelessReceiverProductID = 0x0084
+    /// Tablets that take the kit: Intuos5, Intuos Pro gen 1, the Bamboos after
+    /// 2010, and the 2013 and 2015 Intuos.
+    private static let wirelessKitProductIDs: Set<Int> = [
+        0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x0314, 0x0315, 0x0317, 0x00DD, 0x00DE, 0x00DF,
+        0x0302, 0x0303, 0x030E, 0x0323, 0x033B, 0x033C, 0x033D, 0x033E,
+    ]
+    private static let quickKeysDongleProductID = 0x5203
+    private static let penDisplay24ProductID = 0x520D
     private static let pairingSlotCount = 5
     private static let pairingSlotStride = 6
 }
