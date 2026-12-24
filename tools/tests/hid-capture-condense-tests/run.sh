@@ -9,4 +9,6 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/../lib.sh"
 
 swift_test hid-capture-condense-tests --kit "$ROOT/MockTab/Diagnostics/HIDCapture.swift" "$ROOT/MockTab/Diagnostics/CaptureSerialRedaction.swift" "$ROOT/MockTab/App/DateStamp.swift" "$DIR/main.swift"
-"$TEST_BIN"
+# The log goes to the Desktop, so give the tests one of their own.
+mkdir "$WORK/Desktop"
+CFFIXED_USER_HOME="$WORK" "$TEST_BIN"

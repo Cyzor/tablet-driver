@@ -12,11 +12,8 @@ private let logger = Logger(subsystem: "com.cyzor.mocktab", category: "capture")
 /// Raw-HID capture buffer: records decoded field values alongside each
 /// report and condenses steady-state runs into value-range summaries.
 ///
-/// Call `record(tag:report:length:decoded:)` after the caller's own
-/// `decoder.decode(...)`, passing that result through — this never decodes
-/// on its own. Pass `decoded: nil` when no `TabletReportDecoder` is in
-/// scope (e.g. a report no decoder reads); those reports
-/// still get a raw hex line, just no annotation.
+/// Call `record` after the caller's own `decoder.decode(...)`, passing that
+/// result through — this never decodes on its own.
 ///
 /// Durability: periodically flushed to disk (`flushIfDue()`) and
 /// auto-stopped after `maxCaptureDuration`, so memory stays bounded and a
@@ -66,7 +63,7 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         var reportID: UInt8
         var length: Int
         var hex: String
-        var decoded: [TabletEvent]?
+        var decoded: [TabletEvent]
         /// Cheap-to-compare summary of `decoded`, so condensing can detect
         /// "did anything change" without re-parsing `hex`/`decoded`.
         var signature: Signature
@@ -113,19 +110,8 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         /// and lift is a transition and a contact that never lifts shows.
         var touchContactIDs: [Int]?
         var hasOneShotEvent: Bool  // toolEnter/battery/wireless/toolCompatibility/mouseButton/wheel present this report
-        /// True when this sample has no decoder. Two undecoded samples must
-        /// never compare equal — otherwise every all-nil signature would
-        /// collapse an entire unfamiliar report stream into one line.
-        var isUndecoded: Bool = false
-
-        static func == (lhs: Signature, rhs: Signature) -> Bool {
-            if lhs.isUndecoded || rhs.isUndecoded { return false }
-            return lhs.inProximity == rhs.inProximity && lhs.eraser == rhs.eraser
-                && lhs.buttonsDown == rhs.buttonsDown && lhs.toolEnterSerial == rhs.toolEnterSerial
-                && lhs.padContacts == rhs.padContacts && lhs.padMode == rhs.padMode
-                && lhs.touchContactIDs == rhs.touchContactIDs
-                && lhs.hasOneShotEvent == rhs.hasOneShotEvent
-        }
+        /// See `HIDCapture.keepsEveryChange`.
+        var keepsEveryChange = false
     }
 
     // MARK: - Per-report-ID summary (running, for the header block)
@@ -307,14 +293,24 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
 
     // MARK: - Recording
 
+    /// Whether every change in a report's bytes gets its own line, because the
+    /// bytes are all the log has: nothing read it, or an unknown tablet's
+    /// decoder did, which is a guess and may be wrong. A decoder that lists a
+    /// report can read it and have nothing to say, as for a pen out of range.
+    static func keepsEveryChange(
+        _ events: [TabletEvent], reportID: UInt8, format: ReportFormat, isGuess: Bool
+    ) -> Bool {
+        isGuess || events.isEmpty && format.reads(reportID: reportID) != true
+    }
+
     /// Appends one report to the buffer. Called from IOHIDReportCallback on
-    /// HIDThread — must stay allocation-light. `decoded` is the caller's
+    /// HIDThread — must stay allocation-light. `events` is the caller's
     /// own already-computed result, passed after its own decode call.
-    /// `productID` locates the ExpressKey Remote's serial. `tag` evaluates
-    /// only while capturing.
+    /// `isGuess` marks a tablet the registry doesn't know. `productID` locates
+    /// the ExpressKey Remote's serial. `tag` evaluates only while capturing.
     func record(
         tag: @autoclosure () -> String, report: UnsafePointer<UInt8>, length: Int,
-        decoded: [TabletEvent]? = nil, productID: Int? = nil
+        events: [TabletEvent], format: ReportFormat, isGuess: Bool, productID: Int
     ) {
         guard length > 0 else { return }
 
@@ -328,11 +324,11 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
 
         // See `CaptureSerialRedaction`.
         let bytes = [UInt8](UnsafeBufferPointer(start: report, count: length))
-        for case .tool(let tool) in decoded ?? [] where tool.phase == .enter {
+        for case .tool(let tool) in events where tool.phase == .enter {
             CaptureSerialRedaction.noteToolEnter(
-                serial: tool.identity.serial, in: bytes, productID: productID ?? 0)
+                serial: tool.identity.serial, in: bytes, productID: productID)
         }
-        let shown = CaptureSerialRedaction.redacted(bytes, productID: productID ?? 0)
+        let shown = CaptureSerialRedaction.redacted(bytes, productID: productID)
 
         // Built into a single allocation rather than `length` intermediate
         // Strings + join — dominant cost while capturing at ~133 Hz.
@@ -354,17 +350,18 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         }
         let id0 = report[0]
 
-        let decodedSummary = decoded.flatMap(Self.summarize)
-        let signature = Self.signature(for: decoded)
+        let decodedSummary = Self.summarize(events)
+        var signature = Self.signature(for: events)
+        signature.keepsEveryChange = Self.keepsEveryChange(events, reportID: id0, format: format, isGuess: isGuess)
         let label = Self.statusLabel(reportID: id0, bytes: bytes, productID: productID)
 
-        state.withLock {
+        state.withLock { [signature] in
             // Re-check: capture may have stopped while formatting.
             guard $0.isCapturing else { return }
             $0.samples.append(
                 Sample(
                     elapsed: elapsed, tag: tagText, reportID: id0, length: length, hex: hex,
-                    decoded: decoded, signature: signature, label: label))
+                    decoded: events, signature: signature, label: label))
             var summary = $0.summaries[id0] ?? ReportIDSummary()
             summary.count += 1
             summary.minLength = min(summary.minLength, length)
@@ -387,7 +384,7 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
             $0.samples.append(
                 Sample(
                     elapsed: elapsed, tag: tag, reportID: 0, length: 0, hex: "",
-                    decoded: nil, signature: Signature(hasOneShotEvent: true), note: text))
+                    decoded: [], signature: Signature(hasOneShotEvent: true), note: text))
         }
     }
 
@@ -463,14 +460,8 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
     }
 
     /// Extracts the "steady state vs. transition" fields from decoded
-    /// results. `decoded == nil` gets an all-nil, `isUndecoded` signature —
-    /// see `Signature.isUndecoded`.
-    static func signature(for results: [TabletEvent]?) -> Signature {
-        guard let results else {
-            return Signature(
-                inProximity: nil, eraser: nil, buttonsDown: nil, toolEnterSerial: nil,
-                hasOneShotEvent: false, isUndecoded: true)
-        }
+    /// results.
+    static func signature(for results: [TabletEvent]) -> Signature {
         var sig = Signature(
             inProximity: nil, eraser: nil, buttonsDown: nil, toolEnterSerial: nil,
             hasOneShotEvent: false)
@@ -511,8 +502,7 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
     // MARK: - Condensing
 
     /// Value-range accumulator for one run of same-key steady-state
-    /// samples. Tracks the `TabletPoint` axes plus a raw first/last hex
-    /// sample for undecoded report IDs.
+    /// samples. Tracks the `TabletPoint` axes.
     ///
     /// A min/max range alone can hide a single bad sample or discontinuity
     /// inside thousands of absorbed reports — `absorb` therefore rejects
@@ -526,11 +516,12 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         var minLength = Int.max
         var maxLength = 0
         var firstHex: String = ""
-        var firstDecoded: [TabletEvent]?
+        var firstDecoded: [TabletEvent] = []
+        /// Its reports are identical, since any change would have ended it.
+        var keepsEveryChange = false
         /// The same in every sample: a status report's bytes can't change
         /// inside a run.
         var label: String?
-        var lastHex: String = ""
         var xRange: ClosedRange<Int>?
         var yRange: ClosedRange<Int>?
         var pressureRange: ClosedRange<Int>?
@@ -602,8 +593,7 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         /// verbatim instead.
         func isOutlier(_ sample: Sample) -> Bool {
             guard count >= Self.baselineSampleCount,
-                let decoded = sample.decoded,
-                case .pen(let p)? = decoded.first(where: { if case .pen = $0 { return true } else { return false } })
+                case .pen(let p)? = sample.decoded.first(where: { if case .pen = $0 { return true } else { return false } })
             else { return false }
             guard let lastX, let lastY, let lastTiltX, let lastTiltY else { return false }
             let dx = Double(abs(p.x - lastX))
@@ -621,11 +611,14 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
             count += 1
             minLength = min(minLength, sample.length)
             maxLength = max(maxLength, sample.length)
-            if count == 1 { firstHex = sample.hex; firstDecoded = sample.decoded; label = sample.label }
-            lastHex = sample.hex
-            guard let decoded = sample.decoded else { return }
-            if decoded.isEmpty { noteVariedBytes(sample.hex) }
-            for result in decoded {
+            if count == 1 {
+                firstHex = sample.hex
+                firstDecoded = sample.decoded
+                keepsEveryChange = sample.signature.keepsEveryChange
+                label = sample.label
+            }
+            if sample.decoded.isEmpty { noteVariedBytes(sample.hex) }
+            for result in sample.decoded {
                 switch result {
                 case .touch(let frame):
                     touchContactRange = Self.extend(touchContactRange, with: frame.contacts.count)
@@ -696,9 +689,12 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         func render(hexDigitID: String) -> String {
             let ts = Self.formatElapsed(startElapsed)
             let padded = Self.pad(tag)
+            let decoded = (HIDCapture.summarize(firstDecoded) ?? label).map { "  → \($0)" } ?? ""
             if count == 1 {
-                return "[\(ts)] \(padded) ID=\(hexDigitID) len=\(String(format: "%-4d", minLength))  \(firstHex)"
-                    + ((firstDecoded.flatMap(HIDCapture.summarize) ?? label).map { "  → \($0)" } ?? "")
+                return "[\(ts)] \(padded) ID=\(hexDigitID) len=\(String(format: "%-4d", minLength))  \(firstHex)\(decoded)"
+            }
+            if keepsEveryChange {
+                return "[\(ts)] \(padded) ID=\(hexDigitID) len=\(minLength)  ×\(count) steady-state  →  \(firstHex)\(decoded)"
             }
             let lenRange = minLength == maxLength ? "\(minLength)" : "\(minLength)-\(maxLength)"
             var fields: [String] = []
@@ -732,8 +728,6 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
             fields += padPaths.keys.sorted().map { "\($0):\(padPaths[$0]!.rendered)" }
             fields += otherKinds.sorted().map { "\($0) unchanged" }
             if let label { fields.append(label) }
-            // Undecoded samples never join a run (see `Signature.isUndecoded`),
-            // so an empty field list here means decoded with nothing to range.
             let varied = variedBytes.sorted().map(String.init).joined(separator: ", ")
             let nothingDecoded = variedBytes.isEmpty
                 ? "(decoded — no changing fields)"
@@ -787,7 +781,7 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
         let padded = RunAccumulator.pad(sample.tag)
         if let note = sample.note { return "[\(ts)] \(padded) \(note)" }
         let idHex = String(format: "%02X", sample.reportID)
-        let decodedSummary = sample.decoded.flatMap(summarize) ?? sample.label
+        let decodedSummary = summarize(sample.decoded) ?? sample.label
         return "[\(ts)] \(padded) ID=\(idHex) len=\(String(format: "%-4d", sample.length))  \(sample.hex)"
             + (decodedSummary.map { "  → \($0)" } ?? "")
     }
@@ -798,7 +792,8 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
     ///
     /// Accumulators persist across `feed(_:)` calls so a periodic flush
     /// doesn't cut an open run into two lines — it only closes on a real
-    /// transition, an outlier, or `finish()`.
+    /// transition, an outlier, or `finish()`. Runs of identical reports
+    /// (`keepsEveryChange`) close every time.
     ///
     /// Runs are keyed on (tag, report ID), not report ID alone: a device
     /// with more than one registered HID interface can deliver the same
@@ -855,17 +850,17 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
                 // such as the Intuos Pro's with its touch switch. Its bytes
                 // are all the log has, so a change is a transition. Fast ones
                 // stay folded: an out-of-range pen changes bytes every report.
-                let statusChanged =
-                    sample.decoded?.isEmpty == true && prior.map {
-                        $0.hex != sample.hex && sample.elapsed - $0.elapsed >= Self.statusReportGap
-                    } == true
+                let isStatus =
+                    sample.decoded.isEmpty && prior.map { sample.elapsed - $0.elapsed >= Self.statusReportGap } == true
+                let bytesChanged =
+                    (isStatus || sample.signature.keepsEveryChange) && prior.map { $0.hex != sample.hex } == true
 
                 // A touch stream starts with no fingers down, so its first
                 // report with one is a landing.
                 let firstLanding =
                     lastSignature[key] == nil && sample.signature.touchContactIDs?.isEmpty == false
                 let isTransition =
-                    sample.signature.hasOneShotEvent || statusChanged || firstLanding
+                    sample.signature.hasOneShotEvent || bytesChanged || firstLanding
                     || sample.signature != (lastSignature[key] ?? sample.signature)
                 lastSignature[key] = sample.signature
 
@@ -891,6 +886,9 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
                     openRuns[key] = run
                 }
             }
+            // An idle stream never ends its run, which would keep every later
+            // line off the disk.
+            for (key, run) in openRuns where run.keepsEveryChange { closeRun(key) }
 
             return releaseUpToWatermark()
         }
@@ -953,19 +951,22 @@ final class HIDCapture: @unchecked Sendable {  // `state` is locked; the flush t
             MockTab HID Capture
             Started    : \(startTime)
             Flushed to disk every \(Int(flushInterval))s; auto-stops after \(Int(maxCaptureDuration / 60)) minutes.
-            Steady-state runs are collapsed to value ranges; proximity/button/
-            tool-identity transitions, each finger landing or lifting, and
-            changes in slow status reports are kept verbatim — see a run line's own
-            ×<count> steady-state marker to tell which is which. A single
-            implausible jump inside an otherwise steady run also breaks it
-            and appears as its own verbatim line, so a run's x/y/tilt range
-            never silently hides a discontinuity. A run shows rot: only when
-            that run carried a nonzero barrel rotation, so its absence means
-            the pen reported none — not that the field went unrecorded.
-            Hardware serials are replaced by stand-ins, consistent per device.
+            Steady-state runs are collapsed to value ranges, on lines marked
+            ×<count> steady-state. Kept verbatim are proximity/button/tool-identity
+            transitions, each finger landing or lifting, changes in slow status
+            reports, and every change in a report MockTab can't read or from a
+            tablet it doesn't know. A single implausible jump inside an otherwise
+            steady run also breaks it and appears as its own verbatim line, so a
+            run's x/y/tilt range never silently hides a discontinuity. A run shows
+            rot: only when that run carried a nonzero barrel rotation, so its
+            absence means the pen reported none — not that the field went
+            unrecorded.
+            Hardware serials MockTab can read are replaced by stand-ins,
+            consistent per device.
 
             Format  : [mm:ss.ms] <device-tag>            ID=<hex> len=<n>  <hex bytes>  → <decoded>
-                      A run line reads len=<range>  ×<count> steady-state  →  <value ranges> instead.
+                      A run line reads len=<range>  ×<count> steady-state  →  <value ranges> instead,
+                      or the bytes its reports share.
             ──────────────────────────────────────────────────────────────────────────────────────
 
             """

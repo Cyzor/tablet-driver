@@ -41,6 +41,16 @@ private func sample(
         signature: HIDCapture.signature(for: results))
 }
 
+/// A report whose bytes are all the log has: nothing read it, or an unknown
+/// tablet's decoder did, which is a guess.
+private func raw(at elapsed: TimeInterval, _ hex: String, decoded: [TabletEvent] = []) -> HIDCapture.Sample {
+    var signature = HIDCapture.signature(for: decoded)
+    signature.keepsEveryChange = true
+    return HIDCapture.Sample(
+        elapsed: elapsed, tag: "Unknown Tablet", reportID: UInt8(hex.prefix(2), radix: 16)!, length: (hex.count + 1) / 3,
+        hex: hex, decoded: decoded, signature: signature)
+}
+
 /// Matches the old one-shot `HIDCapture.condense(_:)` this file's tests were
 /// originally written against: feed everything in one batch, then close out
 /// whatever run is still open. Most tests don't care about flush boundaries,
@@ -129,17 +139,58 @@ do {
     expect(penLines.count == 1, "interleaved 0x13 status reports must not fragment the 0x1F run, got \(penLines.count) pen lines: \(penLines)")
 }
 
-// Undecoded reports (decoded == nil) never collapse into "the same steady
-// state" as each other — no meaning is assumed for their bytes, so every one
-// stays a distinct single-sample run rather than silently merging.
+// Which reports keep every change: any that decodes to nothing, unless its
+// decoder lists it, as for a pen out of range, and all of an unknown tablet's.
 do {
-    let samples = (0..<5).map { i in
-        HIDCapture.Sample(
-            elapsed: TimeInterval(i) * 0.01, tag: "Test Device", reportID: 0x37, length: 10,
-            hex: "37 00 00", decoded: nil, signature: HIDCapture.signature(for: nil))
+    func keeps(_ reportID: UInt8, _ format: ReportFormat, events: [TabletEvent] = [], isGuess: Bool = false) -> Bool {
+        HIDCapture.keepsEveryChange(events, reportID: reportID, format: format, isGuess: isGuess)
     }
-    let lines = condenseAll(samples)
-    expect(lines.count == 5, "undecoded reports must not be collapsed together, got \(lines.count) lines for 5 samples")
+    let pen: [TabletEvent] = [.pen(penPoint(x: 1, y: 1))]
+    expect(!keeps(0x10, .intuosV2), "a decoder that lists the report has read it")
+    expect(keeps(0x44, .intuosV2), "one that lists others hasn't")
+    expect(keeps(0x02, .xencelabs), "nor has one with no list")
+    expect(!keeps(0x02, .xencelabs, events: pen), "a report that decodes was read")
+    expect(keeps(0x10, .intuosV2, isGuess: true), "an unknown tablet's list may be wrong")
+    expect(keeps(0x02, .intuosV1, events: pen, isGuess: true), "and so may its decode")
+}
+
+// Every change keeps its own line, however fast the reports come and whatever
+// a guessed decoder made of them.
+for decoded in [[], [TabletEvent.pen(penPoint(x: 5, y: 5))]] {
+    let lines = condenseAll((0..<200).map { raw(at: Double($0) * 0.005, String(format: "44 C1 %02X", $0), decoded: decoded) })
+    expect(lines.count == 200, "200 different reports must keep 200 lines, got \(lines.count)")
+    expect(lines.last?.contains("  44 C1 C7") == true, "each with its bytes: \(lines.last ?? "")")
+}
+
+// Identical ones share a line that shows their bytes.
+do {
+    let hexes = Array(repeating: "37 00 00", count: 5) + Array(repeating: "37 01 00", count: 4)
+    let lines = condenseAll(hexes.enumerated().map { raw(at: Double($0.offset) * 0.005, $0.element) })
+    expect(lines.count == 3, "a run, the change, and a run: \(lines)")
+    expect(lines.first?.hasSuffix("×5 steady-state  →  37 00 00") == true, "a run shows its bytes: \(lines.first ?? "")")
+    expect(lines.last?.hasSuffix("×3 steady-state  →  37 01 00") == true, "so does the next: \(lines.last ?? "")")
+}
+
+// One that was read never joins them, though it left nothing to tell it apart.
+do {
+    var read = raw(at: 0.01, "37 00 00")
+    read.signature.keepsEveryChange = false
+    let lines = condenseAll([raw(at: 0, "37 00 00"), read, raw(at: 0.02, "37 00 00"), raw(at: 0.03, "37 00 00")])
+    expect(lines.count == 4 && lines.allSatisfy { $0.contains("  37 00 00") }, "each keeps its bytes: \(lines)")
+}
+
+// A tablet can idle on one such report for the whole capture. Its run ends
+// with each batch, so the other reports still reach the disk.
+do {
+    var condenser = HIDCapture.Condenser()
+    var saved: [String] = []
+    for batch in 0..<3 {
+        let start = Double(batch) * 15
+        saved += condenser.feed((0..<100).map { raw(at: start + Double($0) * 0.1, "37 00 00") } + [raw(at: start + 11, "44 C1 01")])
+    }
+    expect(saved.filter { $0.contains("44 C1 01") }.count == 3, "an idle stream must not hold back other lines: \(saved)")
+    expect(saved.filter { $0.contains("×100") }.count == 3, "it takes a line a batch: \(saved)")
+    expect(condenser.finish().isEmpty, "nothing waits for the end")
 }
 
 // Two different tags reporting the same report ID (a device with more than
@@ -154,7 +205,7 @@ do {
         samples.append(
             HIDCapture.Sample(
                 elapsed: TimeInterval(i) * 0.01 + 0.001, tag: "Test Device [iface2]", reportID: 0x02,
-                length: 8, hex: "02 FF FF FF", decoded: nil, signature: HIDCapture.signature(for: nil)))
+                length: 8, hex: "02 FF FF FF", decoded: [], signature: HIDCapture.signature(for: [])))
     }
     let lines = condenseAll(samples)
     let secondaryLines = lines.filter { $0.contains("[iface2]") }
@@ -347,7 +398,7 @@ do {
     let streamA = stride(from: 0.0, through: 44.5, by: 0.5).map { t in
         HIDCapture.Sample(
             elapsed: t, tag: "StreamA", reportID: 0x80, length: 4, hex: "80 00",
-            decoded: nil, signature: HIDCapture.signature(for: nil))
+            decoded: [], signature: HIDCapture.signature(for: []))
     }
     // Stream B (quiet): one sample at 10.6s, then silent until the buffer
     // is flushed — this is the ×16848 Xencelabs run from the real capture,
@@ -356,7 +407,7 @@ do {
     let streamB = [
         HIDCapture.Sample(
             elapsed: 10.6, tag: "StreamB", reportID: 0x02, length: 4, hex: "02 00",
-            decoded: nil, signature: HIDCapture.signature(for: nil))
+            decoded: [], signature: HIDCapture.signature(for: []))
     ]
     let buffer = streamA + streamB  // interleaved arrival order, as record() would see it
 
@@ -469,7 +520,7 @@ do {
     var samples = (0..<6).map { i in sample(at: 7.0 + Double(i) * 0.01, x: 1100 + i, y: 1200) }
     samples.insert(
         HIDCapture.Sample(
-            elapsed: 7.025, tag: "MockTab", reportID: 0, length: 0, hex: "", decoded: nil,
+            elapsed: 7.025, tag: "MockTab", reportID: 0, length: 0, hex: "", decoded: [],
             signature: HIDCapture.Signature(hasOneShotEvent: true),
             note: "pen button 2 down → leftClick, tool 0x0862"),
         at: 3)
@@ -644,6 +695,25 @@ do {
     expect(
         lines.contains { !$0.contains("steady-state") && $0.hasSuffix("13 64 0E 00 00 00 00 00 00  → touch switch off") },
         "the flip names the switch: \(lines)")
+}
+
+// From the driver's call to the file: an unknown tablet's reports arrive with
+// every byte, though its decoder read them. run.sh points the Desktop at a
+// scratch folder.
+do {
+    let log = HIDCapture.shared
+    log.start()
+    for (i, isGuess) in [true, true, false, false].enumerated() {
+        let report: [UInt8] = [0x10, 0x60, UInt8(i)]
+        log.record(
+            tag: isGuess ? "Unknown" : "Known", report: report, length: report.count,
+            events: [.pen(penPoint(x: 100 + i, y: 100))], format: .intuosV2, isGuess: isGuess, productID: 0x0357)
+    }
+    log.stop()
+    let text = log.finish().flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    let lines = text.split(separator: "\n").filter { $0.contains("ID=10") }
+    expect(lines.filter { $0.contains("Unknown") && !$0.contains("steady-state") }.count == 2, "a line each: \(lines)")
+    expect(lines.filter { $0.contains("Known") && $0.contains("×2 steady-state  →  x:102-103") }.count == 1, "a known tablet's fold: \(lines)")
 }
 
 finish()

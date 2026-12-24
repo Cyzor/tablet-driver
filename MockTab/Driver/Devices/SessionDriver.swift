@@ -69,7 +69,7 @@ final class SessionDriver: TabletDevice, @unchecked Sendable {
         parsedDescriptor = guessedAs != nil ? device.map(LiveHIDDescriptorInspector.read) : nil
         handler = TransportEventHandler(
             spec: transport.spec, isBluetooth: transport.isBluetooth,
-            isWireless: transport.isWireless, callbacks: callbacks,
+            isWireless: transport.isWireless, isGuess: transport.guessedAs != nil, callbacks: callbacks,
             keyDisplayClock: KeyDisplayIdleClock(
                 spec: transport.spec, isBluetooth: transport.isBluetooth, labels: transport.controls.labels))
     }
@@ -105,6 +105,8 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
     /// A wireless kit receiver, whose level reads high while its tablet
     /// charges (96% whatever the charge).
     private let isWireless: Bool
+    /// The registry doesn't know this tablet, so its decoder may be the wrong one.
+    private let isGuess: Bool
     private let callbacks: SessionDriver.Callbacks
     private let keyDisplayClock: KeyDisplayIdleClock?
     /// The kit's last link status; its receiver repeats it twice a second.
@@ -147,11 +149,12 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
     /// 3.8 ms apart, windows at least 13 ms apart.
     private static let penWindowGapNs: UInt64 = 5_000_000
 
-    init(spec: TabletSpec, isBluetooth: Bool, isWireless: Bool, callbacks: SessionDriver.Callbacks,
+    init(spec: TabletSpec, isBluetooth: Bool, isWireless: Bool, isGuess: Bool, callbacks: SessionDriver.Callbacks,
          keyDisplayClock: KeyDisplayIdleClock? = nil) {
         self.spec = spec
         self.isBluetooth = isBluetooth
         self.isWireless = isWireless
+        self.isGuess = isGuess
         self.callbacks = callbacks
         self.keyDisplayClock = keyDisplayClock
     }
@@ -192,7 +195,8 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
             let tag = siblingCount > 1 && device != nil
                 ? "\(name) [\(ObjectIdentifier(device!).hashValue & 0xFFFF)]" : name
             HIDCapture.shared.record(
-                tag: tag, report: pointer, length: report.count, decoded: events, productID: spec.productID)
+                tag: tag, report: pointer, length: report.count, events: events,
+                format: spec.format, isGuess: isGuess, productID: spec.productID)
         }
         if events.isEmpty {
             // Not a stretch of silence, which has no report at all.
