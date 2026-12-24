@@ -486,6 +486,38 @@ MainActor.assumeIsolated {
         expect(s.heldKeysRevision != before, "but the rows are told to refresh")
         expectEqual(s.appNamesByProfile(), [a.id: []], "and name no app")
     }
+    // 14. A pen display's first mapping belongs to the tablet.
+    do {
+        let s = fresh(), (a, _) = twoProfiles(s); select(s, a)
+        s.applyPenDisplayDefaults(display: CGMainDisplayID())
+        expectEqual(ud.object(forKey: s.devicePrefix + "proportionalMapping") as? Bool, false, "set on the tablet")
+        expect(ud.object(forKey: s.profileKeyPrefix(a) + "proportionalMapping") == nil, "not in the profile")
+        expect(ud.object(forKey: s.devicePrefix + "targetDisplayIndex") != nil, "with its screen")
+        expect(!s.hasNoDisplayMapping, "so the next connection leaves it alone")
+        select(s, nil); expectEqual(s.proportionalMapping, false, "and it holds without the profile")
+    }
+
+    // 15. Two pen displays of one model each get a screen of their own.
+    do {
+        let s = fresh(0x034F)
+        func own(_ recorded: String, _ taken: Set<String>, _ screens: [String] = ["U1", "U2"]) -> Int? {
+            DisplayMapper.ownScreen(among: screens, recorded: recorded, taken: taken)
+        }
+        expectEqual(own("", ["U1"]), 1, "a new unit gets the free screen")
+        expectEqual(own("U1", ["U1"]), 1, "so does one mapped to its twin's by mistake")
+        expectEqual(own("U2", ["U1"]), 1, "each keeps its own")
+        expectEqual(own("U1", ["U2"]), 0, "each keeps its own")
+        expectEqual(own("U2", []), 0, "alone, the closest match, whatever it maps to")
+        expectEqual(own("", ["U1"], ["U1"]), nil, "nothing while only the twin's is on")
+        expectEqual(own("U2", ["U1"], ["U1"]), nil, "nothing while only the twin's is on")
+        expectEqual(own("U1", ["U1"], ["U1"]), 0, "one saved under two serials keeps its screen")
+        ud.set(-2, forKey: "device-0x34F#B2.targetDisplayIndex"); ud.set("U1", forKey: "device-0x34F#B2.targetDisplayUUID")
+        expectEqual(s.recordedScreen(of: "device-0x34F#B2."), "U1", "a twin on Toggle still has its screen")
+        expectEqual(s.recordedScreen(of: s.devicePrefix), "", "and this one has none yet")
+        expect(s.hasNoDisplayMapping, "a new unit has no mapping")
+        s.targetDisplayIndex = 0
+        expect(!s.hasNoDisplayMapping, "but a choice of its own is kept")
+    }
 }
 
 ud.removePersistentDomain(forName: domain)

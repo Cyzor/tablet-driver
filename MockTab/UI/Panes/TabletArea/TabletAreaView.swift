@@ -453,7 +453,7 @@ struct TabletAreaView: View {
     /// mapped to it alone or included in Toggle. All Displays and Span are
     /// excluded because calibration applies per display.
     private var calibrationDisplayID: CGDirectDisplayID? {
-        guard let pid = boundProductID, let id = TabletManager.penDisplayID(forProductID: pid) else { return nil }
+        guard let pid = boundProductID, let id = TabletManager.penDisplayID(forProductID: pid, settings: settings) else { return nil }
         switch settings.targetDisplayIndex {
         case TabletSettings.displayModeAll, TabletSettings.displayModeSpan:
             return nil

@@ -718,10 +718,11 @@ struct DisplayMapper {
         return index > 0 && index <= ids.count ? ids[index - 1] : CGMainDisplayID()
     }
 
-    /// The external display whose physical size matches a pen display's
-    /// active area, within 10% on each axis. Matching on millimeters rather
-    /// than pixels survives scaled modes and display-list reordering.
-    static func penDisplayID(widthMM: Double, heightMM: Double) -> CGDirectDisplayID? {
+    /// The external displays whose physical size matches a pen display's
+    /// active area, within 10% on each axis, closest first. Matching on
+    /// millimeters rather than pixels survives scaled modes and display-list
+    /// reordering.
+    static func penDisplayIDs(widthMM: Double, heightMM: Double) -> [CGDirectDisplayID] {
         let ids = activeDisplayIDs()
         func error(_ id: CGDirectDisplayID) -> Double {
             // Either way around, so a display rotated in System Settings still matches.
@@ -733,7 +734,14 @@ struct DisplayMapper {
         return ids
             .filter { CGDisplayIsBuiltin($0) == 0 && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay }
             .filter { error($0) < 0.1 }
-            .min { error($0) < error($1) }
+            .sorted { error($0) < error($1) }
+    }
+
+    /// Which matching screen, closest first, is a pen display's own: the first
+    /// no other unit of its model has. When they all are, its own is off or
+    /// shared, so only the one it already has counts.
+    nonisolated static func ownScreen(among uuids: [String], recorded: String, taken: Set<String>) -> Int? {
+        uuids.firstIndex { !taken.contains($0) } ?? uuids.firstIndex(of: recorded)
     }
 
     /// Narrows a whole-display rect to the user-configured target sub-region

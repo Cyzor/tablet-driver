@@ -497,6 +497,13 @@ final class TabletSettings: ObservableObject {
         return ids.firstIndex(of: id).map { $0 + 1 } ?? targetDisplayIndex
     }
 
+    /// The target that maps to `display`, or nil when it isn't active.
+    func displayTarget(for display: CGDirectDisplayID) -> DisplayTarget? {
+        guard let i = DisplayMapper.activeDisplayIDs().firstIndex(of: display) else { return nil }
+        let uuid = CalibrationKey.uuidString(for: display)
+        return DisplayTarget(index: i + 1, uuid: CalibrationKey.isReliable(uuid) ? uuid : "")
+    }
+
     /// Selects a mode, or a display by list position, recording a display's UUID.
     func selectDisplay(index: Int) {
         if index > 0 {

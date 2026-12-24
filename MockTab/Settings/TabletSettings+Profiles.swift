@@ -249,14 +249,28 @@ extension TabletSettings {
 
     // MARK: - First connection
 
+    /// Whether this tablet has never been given a screen: a pen display that
+    /// hasn't connected before, or whose own screen wasn't found.
+    var hasNoDisplayMapping: Bool {
+        ["proportionalMapping", "targetDisplayIndex"].allSatisfy { ud.object(forKey: devicePrefix + $0) == nil }
+    }
+
     /// Applies pen-display defaults for the first connection of a pen display:
     /// map to its own screen, with proportional mapping off because the
     /// digitizer covers the screen exactly and correction would add dead zones.
+    /// Written to the tablet's own settings, whatever profile or app is active.
     func applyPenDisplayDefaults(display: CGDirectDisplayID) {
-        changeWithoutUndo {
-            proportionalMapping = false
-            guard let i = DisplayMapper.activeDisplayIDs().firstIndex(of: display) else { return }
-            selectDisplay(index: i + 1)
+        ud.set(false, forKey: devicePrefix + "proportionalMapping")
+        if let target = displayTarget(for: display) {
+            ud.set(target.index, forKey: devicePrefix + "targetDisplayIndex")
+            ud.set(target.uuid, forKey: devicePrefix + "targetDisplayUUID")
         }
+        reloadAll()
+    }
+
+    /// The UUID of the screen last chosen for the tablet at `prefix`, or "".
+    /// It outlasts a switch to Toggle or All Displays.
+    func recordedScreen(of prefix: String) -> String {
+        ud.string(forKey: prefix + "targetDisplayUUID") ?? ""
     }
 }

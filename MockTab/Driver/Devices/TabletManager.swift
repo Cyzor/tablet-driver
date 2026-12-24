@@ -112,12 +112,15 @@ final class TabletManager: ObservableObject {
         context(forKey: tablet.instanceKey)
     }
 
-    /// Context for a window/pane identity. An exact instance matches its own
-    /// unit; the legacy empty-instance identity resolves the way PID keying
-    /// did — to the unit holding the model's claimed namespace.
+    static func isPenDisplay(productID: Int) -> Bool {
+        VendorDeviceRegistry.profile(forProductID: productID)?.isPenDisplay == true
+            || WacomDeviceRegistry.spec(for: productID)?.isPenDisplay == true
+    }
+
     /// The screen a pen display draws on, matched by physical size; nil for
-    /// pen tablets and for models with no registered size.
-    static func penDisplayID(forProductID pid: Int) -> CGDirectDisplayID? {
+    /// pen tablets and for models with no registered size. `settings` tells
+    /// two of the same model apart.
+    static func penDisplayID(forProductID pid: Int, settings: TabletSettings) -> CGDirectDisplayID? {
         let mm: (Double?, Double?)
         if let p = VendorDeviceRegistry.profile(forProductID: pid), p.isPenDisplay {
             mm = (p.activeWidthMM, p.activeHeightMM)
@@ -127,7 +130,17 @@ final class TabletManager: ObservableObject {
             return nil
         }
         guard let w = mm.0, w > 0, let h = mm.1, h > 0 else { return nil }
-        return DisplayMapper.penDisplayID(widthMM: w, heightMM: h)
+        let ids = DisplayMapper.penDisplayIDs(widthMM: w, heightMM: h)
+        // Runs as the Tablet Area pane draws, so it reads only the twins' screens.
+        let twins = DeviceRegistry.shared.knownTablets.filter { $0.productID == pid }
+            .map { DeviceInstanceClaims.prefix(productID: pid, instance: $0.instanceKey.instance) }
+            .filter { $0 != settings.devicePrefix }
+        guard !twins.isEmpty else { return ids.first }
+        return DisplayMapper.ownScreen(
+            among: ids.map(CalibrationKey.uuidString(for:)),
+            recorded: settings.recordedScreen(of: settings.devicePrefix),
+            taken: Set(twins.map(settings.recordedScreen(of:))).subtracting([""])
+        ).map { ids[$0] }
     }
 
     /// Physical width ÷ height of a tablet's whole surface, before rotation.
@@ -170,6 +183,9 @@ final class TabletManager: ObservableObject {
         return CGSize(width: w, height: h)
     }
 
+    /// Context for a window/pane identity. An exact instance matches its own
+    /// unit; the legacy empty-instance identity resolves the way PID keying
+    /// did — to the unit holding the model's claimed namespace.
     func context(forKey key: DeviceInstanceKey?) -> DeviceContext? {
         guard let key else { return nil }
         if !key.instance.isEmpty {
@@ -713,14 +729,13 @@ final class TabletManager: ObservableObject {
             modeKeys: contextSpec.map { TabletControlMap.modeKeyDefaults(productID: context.productID, spec: $0) } ?? [:])
         refreshConnectedIDs(mostRecent: productID)
 
-        context.settings.penDisplayLocator = { Self.penDisplayID(forProductID: productID) }
+        context.settings.penDisplayLocator = { [weak settings = context.settings] in
+            settings.flatMap { Self.penDisplayID(forProductID: productID, settings: $0) }
+        }
         context.settings.migrateTargetDisplayUUID()
 
         // First connection of a pen display: map it to its own screen.
-        let prefix = DeviceInstanceClaims.prefix(productID: productID)
-        if UserDefaults.standard.object(forKey: prefix + "proportionalMapping") == nil,
-            let screen = Self.penDisplayID(forProductID: productID)
-        {
+        if context.settings.hasNoDisplayMapping, let screen = context.settings.penDisplayLocator?() {
             context.settings.applyPenDisplayDefaults(display: screen)
         }
 
