@@ -518,6 +518,28 @@ MainActor.assumeIsolated {
         s.targetDisplayIndex = 0
         expect(!s.hasNoDisplayMapping, "but a choice of its own is kept")
     }
+
+    // 16. Default keys on a turned tablet sit where a turn would carry them.
+    do {
+        let s = fresh(0x0358)
+        var figure = TabletFigure(layoutProductID: 0x0358, surfaceMM: nil, aspect: 1.5, isPenDisplay: false)
+        figure.controls = TabletControlMap.figureControls(productID: 0x0358)!
+        s.expressKeyBindings = TabletSettings.defaultExpressKeyBindings()
+        s.turn(to: .landscapeFlipped) { figure.turnCarry(from: $0, to: $1, ringLampsTurn: true) }
+        let carried = s.expressKeyBindings
+        expect(carried != TabletSettings.defaultExpressKeyBindings(), "a turn moves them")
+        let reset = s.defaultAssignments(
+            expressKeys: TabletSettings.defaultExpressKeyBindings(),
+            carry: figure.turnCarry(from: .landscape, to: s.tabletOrientation, ringLampsTurn: true))
+        expect(reset.expressKeys == carried, "and a reset puts them in the same places")
+        var unreadable: Set<String> = []
+        let turned = s.turnAssignments(in: Arrangement(tablet: s.devicePrefix), unreadable: &unreadable)
+        expect(reset.sharedSlots == turned.sharedSlots && reset.activeSlot == turned.activeSlot,
+               "with the ring's modes and active mode")
+        let upright = s.defaultAssignments(expressKeys: TabletSettings.defaultExpressKeyBindings(), carry: TurnCarry())
+        expect(upright.expressKeys == TabletSettings.defaultExpressKeyBindings() && upright.sharedSlots == ControlSlot.defaults
+                && upright.activeSlot == 0 && !upright.reverseDirection, "an unturned tablet gets them as shipped")
+    }
 }
 
 ud.removePersistentDomain(forName: domain)

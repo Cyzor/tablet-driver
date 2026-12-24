@@ -78,9 +78,21 @@ struct DisplayView: View {
     // MARK: - Reset to Defaults
 
     /// Restores the settings in `AppOverrideBar.displayKeys` to their shipped
-    /// defaults: primary display, no toggle set, full-display region.
+    /// defaults: primary display, no toggle set, full-display region. A pen
+    /// display goes back to its own screen, or keeps its mapping when that
+    /// screen isn't connected.
     private func resetToDefaults() {
-        applyDisplayReset(index: 0, ids: [], undoIndex: settings.targetDisplayIndex, undoIDs: settings.toggleDisplayIDSet)
+        let old = settings.displayTarget
+        var target = TabletSettings.DisplayTarget(index: 0, uuid: old.uuid), ids = ""
+        if let productID, TabletManager.isPenDisplay(productID: productID) {
+            let screen = TabletManager.penDisplayID(forProductID: productID, settings: settings)
+            if let own = screen.flatMap(settings.displayTarget(for:)) {
+                target = own
+            } else {
+                (target, ids) = (old, settings.toggleDisplayIDs)
+            }
+        }
+        applyDisplayReset(target, ids: ids, undoTarget: old, undoIDs: settings.toggleDisplayIDs)
         let snap = TabletSettings.AreaSnapshot(
             x: settings.displayRegionX, y: settings.displayRegionY,
             w: settings.displayRegionWidth, h: settings.displayRegionHeight)
@@ -90,13 +102,17 @@ struct DisplayView: View {
     }
 
     /// Self-recursive so "Reset to Defaults" also redoes: each invocation
-    /// applies its `index`/`ids` pair and registers the swap as the next
-    /// undo (which, from the redo stack, replays as the next redo).
-    private func applyDisplayReset(index: Int, ids: Set<CGDirectDisplayID>, undoIndex: Int, undoIDs: Set<CGDirectDisplayID>) {
-        settings.targetDisplayIndex = index
-        settings.toggleDisplayIDSet = ids
+    /// applies its `target`/`ids` pair and registers the swap as the next
+    /// undo (which, from the redo stack, replays as the next redo). `ids` is
+    /// the stored list, which also names displays that aren't connected.
+    private func applyDisplayReset(
+        _ target: TabletSettings.DisplayTarget, ids: String,
+        undoTarget: TabletSettings.DisplayTarget, undoIDs: String
+    ) {
+        settings.displayTarget = target
+        settings.toggleDisplayIDs = ids
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
-            self.applyDisplayReset(index: undoIndex, ids: undoIDs, undoIndex: index, undoIDs: ids)
+            self.applyDisplayReset(undoTarget, ids: undoIDs, undoTarget: target, undoIDs: ids)
         }
     }
 

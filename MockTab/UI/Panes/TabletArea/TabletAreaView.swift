@@ -372,8 +372,10 @@ struct TabletAreaView: View {
     }
 
     /// Restores this pane's settings to their shipped defaults: full-surface
-    /// active area, proportional mapping on, no parallax offset, landscape
-    /// orientation. Calibration has its own reset control above.
+    /// active area, proportional mapping (off for a pen display, as on its
+    /// first connection), no parallax offset, landscape orientation. The last
+    /// two are shared by every profile, so a reset made in one leaves them.
+    /// Calibration has its own reset control above.
     private typealias AreaState = (
         x: Double, y: Double, w: Double, h: Double, proportional: Bool,
         parallaxX: Double, parallaxY: Double
@@ -386,11 +388,15 @@ struct TabletAreaView: View {
             settings.proportionalMapping,
             settings.parallaxOffsetX, settings.parallaxOffsetY
         )
-        let defaults: AreaState = (0, 0, 1, 1, true, 0, 0)
+        let sharesTablet = settings.activeProfile != nil
+        let defaults: AreaState = (
+            0, 0, 1, 1, !activeDeviceIsPenDisplay, sharesTablet ? old.parallaxX : 0, sharesTablet ? old.parallaxY : 0)
         settings.undoManager?.beginUndoGrouping()
-        // Turned as the picker turns it, so the assignments move back too.
-        settings.turn(to: .landscape, undoName: String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) { [tabletFigure, ringLampsTurn] old, new in
-            tabletFigure.turnCarry(from: old, to: new, ringLampsTurn: ringLampsTurn)
+        if !sharesTablet {
+            // Turned as the picker turns it, so the assignments move back too.
+            settings.turn(to: .landscape, undoName: String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) { [tabletFigure, ringLampsTurn] old, new in
+                tabletFigure.turnCarry(from: old, to: new, ringLampsTurn: ringLampsTurn)
+            }
         }
         applyAreaState(defaults, undoTo: old)
         settings.undoManager?.endUndoGrouping()

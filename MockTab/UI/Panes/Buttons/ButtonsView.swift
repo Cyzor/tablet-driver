@@ -310,12 +310,17 @@ struct ButtonsView: View {
             settings.rotaries, settings.reverseRingDirection
         )
         let vendorID = tabletManager.context(forKey: instanceKey)?.vendorID ?? 0x056A
-        let settingsDefaults: ButtonSettingsState = (
-            TabletSettings.defaultExpressKeyBindings(
+        let defaults = settings.defaultAssignments(
+            expressKeys: TabletSettings.defaultExpressKeyBindings(
                 vendorID: vendorID, splitPad: hasSplitPadLayout,
                 modeKeys: spec.map { TabletControlMap.modeKeyDefaults(productID: $0.productID, spec: $0) } ?? [:]),
-            "", ButtonBinding(kind: .ringCycle), ButtonBinding(kind: .ringCycle2),
-            ControlSlot.defaults, 0, 0, settings.rotaries.resetToDefaults(slots: settings.defaultRingSlots), false
+            carry: turnCarry(from: .landscape, to: settings.tabletOrientation))
+        let defaultRotaries = RotarySet(
+            controls: defaults.rotaries ?? settings.rotaries.controls,
+            controlsAreIndependent: settings.rotaries.controlsAreIndependent)
+        let settingsDefaults: ButtonSettingsState = (
+            defaults.expressKeys, "", defaults.center, defaults.center2,
+            defaults.sharedSlots, defaults.activeSlot, defaults.activeSlot2, defaultRotaries, defaults.reverseDirection
         )
 
         settings.undoManager?.beginUndoGrouping()

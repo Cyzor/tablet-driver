@@ -500,11 +500,15 @@ extension ButtonsView {
     /// The escape hatch: what a half turn would do to the assignments, done
     /// without turning the tablet, on the settings the pane shows.
     func turnAssignmentsAround() {
-        guard let spec, let figure = Self.diagramFigure(for: spec, isWacom: tabletIsWacom) else { return }
         let orientation = settings.tabletOrientation
-        settings.turnAssignmentsAround(
-            figure.turnCarry(from: orientation, to: orientation.halfTurned,
-                             ringLampsTurn: TabletControlMap.ringLampsTurn(spec)))
+        settings.turnAssignmentsAround(turnCarry(from: orientation, to: orientation.halfTurned))
+    }
+
+    /// What turning this tablet moves; nothing for a remote or a tablet
+    /// without a drawing.
+    func turnCarry(from old: TabletOrientation, to new: TabletOrientation) -> TurnCarry {
+        guard !isRemote, let spec, let figure = Self.diagramFigure(for: spec, isWacom: tabletIsWacom) else { return TurnCarry() }
+        return figure.turnCarry(from: old, to: new, ringLampsTurn: TabletControlMap.ringLampsTurn(spec))
     }
 
     // MARK: - Places

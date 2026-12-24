@@ -51,6 +51,20 @@ extension TabletSettings {
         recordTurn(TurnCarry.turnAroundTitle, from: before, to: turnSnapshot())
     }
 
+    /// The Buttons pane's shipped assignments, placed as if the tablet had
+    /// been turned from Landscape by `carry`. Pen display buttons are left out:
+    /// a reset clears them, so each model falls back to its own.
+    func defaultAssignments(expressKeys: [ButtonBinding], carry: TurnCarry) -> TurnAssignments {
+        var new = carry.carried(TurnAssignments(
+            expressKeys: expressKeys, bezelButtons: [],
+            center: ButtonBinding(kind: .ringCycle), center2: ButtonBinding(kind: .ringCycle2),
+            sharedSlots: ControlSlot.defaults, activeSlot: 0, activeSlot2: 0,
+            rotaries: rotaries.resetToDefaults(slots: defaultRingSlots).controls, reverseDirection: false))
+        // A turn leaves these alone where the controls share their modes.
+        if !controlsAreIndependent { new.rotaries = rotaries.resetToDefaults(slots: defaultRingSlots).controls }
+        return new
+    }
+
     // MARK: - Layers
 
     /// Every layer of this tablet that stores an assignment a turn moves,
