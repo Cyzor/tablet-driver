@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Jay Petronis (Cyzor)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import AppKit
 import Combine
 import Foundation
 import IOKit.hid
@@ -656,6 +657,13 @@ final class DeviceContext: ObservableObject, Identifiable {
         // trigger or the snapshot stays at pairedProductID 0 indefinitely.
         $pairedProductID
             .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { _ in rebuild() }
+            .store(in: &snapshotCancellables)
+
+        // Span and Toggle Display save their screens by UUID, and the snapshot
+        // holds those connected when it was built.
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: RunLoop.main)
             .sink { _ in rebuild() }
             .store(in: &snapshotCancellables)
