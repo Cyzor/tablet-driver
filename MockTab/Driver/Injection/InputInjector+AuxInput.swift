@@ -253,6 +253,24 @@ extension InputInjector {
         }
     }
 
+    /// The tablet left with its rings and strips as they were. Lift any finger
+    /// on them: a gesture left open keeps the app zooming, and a position left
+    /// set reads as a held control, which holds off the modifier watchdogs.
+    func releaseRotaryControls() {
+        closeRingGestureEnvelopes()
+        lastRingPos = 0x7F
+        lastRing2Pos = 0x7F
+        ringLiftPos = 0x7F
+        lastStrip1Pos = 0xFF
+        lastStrip2Pos = 0xFF
+        ringAccum = 0
+        ring2Accum = 0
+        strip1Accum = 0
+        strip2Accum = 0
+        ringSteps.reset()
+        ring2Steps.reset()
+    }
+
     /// Rearms the idle timer that ends a dial's zoom/rotate gesture. Called on
     /// every tick. The close reads the current gesture kind when it fires.
     func rearmMechanicalDialGestureIdleTimer() {

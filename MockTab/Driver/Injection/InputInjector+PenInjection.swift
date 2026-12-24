@@ -709,6 +709,7 @@ extension InputInjector {
         guard let snap = injectionSnapshot else { return }
         releaseBindingHeldButton(at: currentCursorPosition(), snapshot: snap)
         releaseAuxButtons(at: currentCursorPosition(), snapshot: snap)
+        releaseRotaryControls()
         if lastProximity { FlightRecorder.shared.note(String(format: "pen leaves range: tablet disconnected (0x%04X)", deviceProductID)) }
         commitProximityExit(snap: snap)
         // See releaseHeldStateForToolChange.
@@ -734,7 +735,6 @@ extension InputInjector {
             cancelPanScrollSafetyNet()
             panScrollSafetyNetFired()
         }
-        closeRingGestureEnvelopes()
         releaseSharedAuxModifiers()
     }
 
