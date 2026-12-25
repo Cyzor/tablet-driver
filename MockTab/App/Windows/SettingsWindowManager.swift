@@ -209,8 +209,9 @@ final class SettingsWindowManager: ObservableObject {
     // MARK: - Default window API
 
     func show() {
+        let window = frontmostSettingsWindow()
         NSApp.activate(ignoringOtherApps: true)
-        ensureDefaultWindow().show()
+        window.show()
     }
 
     func showIfNoSavedSession() {
@@ -223,15 +224,17 @@ final class SettingsWindowManager: ObservableObject {
         ensureDefaultWindow().show()
     }
 
-    func showTab(_ tab: SettingsWindowController.Tab) {
+    @discardableResult
+    func showTab(_ tab: SettingsWindowController.Tab) -> SettingsWindowController? {
         // Menu validation only gates this when a window is already key; with
         // none key (or the resolved window's device lacks the tab, e.g.
         // Touch), fronting the window is still correct — just skip a tab
         // switch `hasTab` can't satisfy instead of silently no-oping deeper
         // in SettingsWindowController.showTab.
-        let window = frontmostSettingsWindow()
-        guard window.hasTab(tab) else { return }
+        let window = frontmostSettingsWindow(with: tab)
+        guard window.hasTab(tab) else { return nil }
         window.showTab(tab)
+        return window
     }
 
     /// Opens a `mocktab://settings` link in the settings window nearest the
@@ -239,9 +242,7 @@ final class SettingsWindowManager: ObservableObject {
     /// window is key, so this goes by window order. A device without the
     /// pane gets its window brought forward.
     func show(link section: HelpSection?) {
-        let front = NSApp.orderedWindows.lazy
-            .compactMap { window in self.windows.first { $0.window === window && window.isVisible } }
-            .first ?? ensureDefaultWindow()
+        let front = visibleWindowsFrontToBack().first ?? ensureDefaultWindow()
         NSApp.activate(ignoringOtherApps: true)
         if let tab = section.flatMap(Self.tab(for:)), front.hasTab(tab) {
             front.showTab(tab)
@@ -270,10 +271,7 @@ final class SettingsWindowManager: ObservableObject {
     /// active, then connected, then last seen (`activeDeviceKey`).
     func collectDeviceData() {
         NSApp.activate(ignoringOtherApps: true)
-        let front = NSApp.orderedWindows.lazy.compactMap { win in
-            self.windows.first(where: { $0.window === win && win.isVisible })
-        }.first
-        let wc = front
+        let wc = visibleWindowsFrontToBack().first
             ?? activeDeviceKey().flatMap { openWindow(forInstanceKey: $0) }
             ?? ensureDefaultWindow()
         wc.show()
@@ -576,7 +574,7 @@ final class SettingsWindowManager: ObservableObject {
     // MARK: - Window list (for menu bar / dock menus)
 
     struct WindowDescriptor: Identifiable, Equatable {
-        let id: String  // instance-key string, or "generic" for the generic window
+        let id: String  // one per window; a tablet can have several
         let label: String
     }
 
@@ -594,7 +592,7 @@ final class SettingsWindowManager: ObservableObject {
         let tablets = tablets ?? DeviceRegistry.shared.knownTablets
         let fresh = windows.map { wc in
             WindowDescriptor(
-                id: wc.instanceKey?.stringValue ?? "generic",
+                id: Self.descriptorID(of: wc),
                 label: Self.displayLabel(forKey: wc.instanceKey, in: tablets))
         }
         guard fresh != windowDescriptors else { return }
@@ -607,8 +605,7 @@ final class SettingsWindowManager: ObservableObject {
     /// The no-window case is the contract, not an oversight: connecting a
     /// tablet must not instantiate SwiftUI, which is the whole point of the
     /// no-auto-open behavior in `deviceObserver`. Deliberately not routed
-    /// through `focusWindow(id:)`, whose "generic" branch calls
-    /// `ensureDefaultWindow()` and *does* allocate.
+    /// through `openWindow(forInstanceKey:)`, which *does* allocate.
     private func frontExistingWindow(forProductID productID: Int) {
         // Restore shows its windows together at the end; raising one early
         // makes connected tablets' windows appear before the rest.
@@ -618,15 +615,15 @@ final class SettingsWindowManager: ObservableObject {
         wc.orderFront()
     }
 
-    /// Bring an open window to front by its descriptor ID
-    /// ("generic" = the no-device window).
+    private static func descriptorID(of wc: SettingsWindowController) -> String {
+        String(UInt(bitPattern: ObjectIdentifier(wc).hashValue))
+    }
+
+    /// Bring an open window to front by its descriptor ID.
     func focusWindow(id: String) {
-        if id == "generic" {
-            ensureDefaultWindow().show()
-        } else if let key = DeviceInstanceKey(stringValue: id), let wc = window(for: key) {
-            NSApp.activate(ignoringOtherApps: true)
-            wc.show()
-        }
+        guard let wc = windows.first(where: { Self.descriptorID(of: $0) == id }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        wc.show()
     }
 
     // MARK: - Labels
@@ -730,8 +727,19 @@ final class SettingsWindowManager: ObservableObject {
             ?? tm.deviceContexts.values.first(where: { sameDevice($0.instanceKey, deviceKey) }))?.settings
     }
 
-    private func frontmostSettingsWindow() -> SettingsWindowController {
-        windows.first(where: { $0.window?.isKeyWindow == true }) ?? ensureDefaultWindow()
+    private func visibleWindowsFrontToBack() -> [SettingsWindowController] {
+        NSApp.orderedWindows.compactMap { window in
+            windows.first { $0.window === window && window.isVisible }
+        }
+    }
+
+    /// The key window, else the one nearest the front, preferring one with
+    /// `tab`. None is key when the choice comes from the menu bar or Dock menu
+    /// while another app is active, or while Help or a sheet is in front.
+    private func frontmostSettingsWindow(with tab: SettingsWindowController.Tab? = nil) -> SettingsWindowController {
+        let key = windows.first { $0.window?.isKeyWindow == true }
+        let candidates = [key].compactMap { $0 } + visibleWindowsFrontToBack()
+        return candidates.first { wc in tab.map(wc.hasTab) ?? true } ?? candidates.first ?? ensureDefaultWindow()
     }
 
     private func ensureDefaultWindow() -> SettingsWindowController {
@@ -739,6 +747,7 @@ final class SettingsWindowManager: ObservableObject {
             return dw
         }
         let key = activeDeviceKey()
+        if let key, let open = window(for: key) { return open }
         let wc = makeWindow(instanceKey: key, frame: nil)
         // SettingsWindowController.init already sets this autosave name when
         // no device is bound; only needed here for the bound case, where

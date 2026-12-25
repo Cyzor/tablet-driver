@@ -4,6 +4,18 @@
 
 import AppKit
 
+/// A file chosen from the menu, for one Profiles pane to import. Every pane
+/// hears about it, also those of other windows; the first to ask gets it.
+@MainActor final class ConfigurationImportRequest {
+    private var data: Data?
+    init(_ data: Data) { self.data = data }
+
+    func take() -> Data? {
+        defer { data = nil }
+        return data
+    }
+}
+
 /// The save and open panels for configuration files, shared by the
 /// Profiles pane and the app menu. A file that can't be written or read
 /// gets the system's own explanation. Files are read and written off the main

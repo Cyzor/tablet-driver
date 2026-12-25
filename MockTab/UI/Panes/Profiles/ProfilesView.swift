@@ -103,7 +103,9 @@ struct ProfilesView: View {
             if editingProfile != nil { commitRename() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .mockTabImportData)) { note in
-            guard let data = note.userInfo?["data"] as? Data else { return }
+            guard note.object as? TabletSettings === settings,
+                let data = (note.userInfo?["file"] as? ConfigurationImportRequest)?.take()
+            else { return }
             handleImportData(data)
         }
     }

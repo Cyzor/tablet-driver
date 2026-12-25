@@ -70,7 +70,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Grays out pane shortcuts the key settings window doesn't carry (Touch on
     /// touchless devices, most tabs on aux-only ones). With no settings window
-    /// key, items stay enabled: activating one targets the default window.
+    /// key, items stay enabled: activating one targets the frontmost.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         // One recording at a time, process-wide.
         if item.action == #selector(collectDeviceDataFromMainMenu) {
@@ -801,10 +801,10 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     // MARK: - Configuration import / export / reveal
 
     @objc private func menuImportConfiguration() {
-        SettingsWindowManager.shared.showTab(.profiles)
+        guard let window = SettingsWindowManager.shared.showTab(.profiles) else { return }
         ConfigurationFilePanel.open { data in
             NotificationCenter.default.post(
-                name: .mockTabImportData, object: nil, userInfo: ["data": data])
+                name: .mockTabImportData, object: window.settings, userInfo: ["file": ConfigurationImportRequest(data)])
         }
     }
 
