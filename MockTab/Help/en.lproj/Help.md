@@ -259,7 +259,7 @@ Hold **⌥** to change **Check Now** to **Check for Pre-release**, which looks f
 
 **Launch at Login** – Opens MockTab when you log in.
 
-**Grant…** opens System Settings for a missing permission.
+**Allow…** opens System Settings for a missing permission.
 
 [website]
 

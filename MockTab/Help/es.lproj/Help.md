@@ -259,7 +259,7 @@ Mantén **⌥** para cambiar **Buscar ahora** a **Buscar versión preliminar**, 
 
 **Abrir al iniciar sesión** – Abre MockTab automáticamente al iniciar sesión.
 
-**Conceder…** abre Ajustes del Sistema para un permiso que falta.
+**Permitir…** abre Ajustes del Sistema para un permiso que falta.
 
 [website]
 

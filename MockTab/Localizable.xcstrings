@@ -2344,7 +2344,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fängt Handzittern und Druckschwankungen beim Aufsetzen der Spitze ab. Wird größer, wenn ein kleines Tablet einem großen Bildschirm zugeordnet ist. Zum Deaktivieren auf Aus ziehen."
+            "value" : "Fängt Handzittern und Druckschwankungen beim Aufsetzen der Spitze ab. Wird größer, wenn ein kleines Grafiktablett einem großen Bildschirm zugeordnet ist. Zum Deaktivieren auf Aus ziehen."
           }
         },
         "es" : {
@@ -2362,7 +2362,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Assorbe tremiti e sbalzi di pressione quando la punta si appoggia. Aumenta quando una tavoletta piccola è mappata su uno schermo grande. Trascina su Disattivato per disattivarlo."
+            "value" : "Assorbe il tremolio della mano e gli sbalzi di pressione quando la punta si appoggia. Aumenta quando una tavoletta piccola è mappata su un monitor grande. Trascina su Disattivato per disattivarlo."
           }
         },
         "ja" : {
@@ -2832,31 +2832,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Profil hinzufügen und dazu wechseln. Es entspricht zunächst den eigenen Einstellungen des Grafiktabletts; Änderungen, solange es aktiv ist, bleiben darin."
+            "value" : "Ein Profil hinzufügen und dazu wechseln. Es entspricht zunächst den eigenen Einstellungen des Grafiktabletts; was du änderst, während es aktiv ist, bleibt darin."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir un perfil y cambiar a él. Empieza igual que los ajustes propios de la tableta; los cambios hechos mientras está activo se quedan en él."
+            "value" : "Añadir un perfil y cambiar a él. Empieza con los mismos ajustes que la tableta; los cambios que hagas mientras esté activo se quedan en él."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter un profil et l’activer. Il reprend d’abord les réglages propres à la tablette ; les modifications faites pendant qu’il est actif y restent."
+            "value" : "Ajouter un profil et l’activer. Il reprend d’abord les réglages propres à la tablette ; les modifications faites pendant qu’il est actif y restent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiungi un profilo e passa a esso. Parte dalle impostazioni proprie della tavoletta; le modifiche fatte mentre è attivo restano nel profilo."
+            "value" : "Aggiungi un profilo e attivalo. Parte dalle impostazioni proprie della tavoletta; le modifiche fatte mentre è attivo restano nel profilo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プロファイルを追加して切り替えます。最初はタブレット自体の設定と同じで、有効な間の変更はこのプロファイルに残ります。"
+            "value" : "プロファイルを追加して切り替えます。最初はタブレット自体の設定と同じで、アクティブな間の変更はこのプロファイルに残ります。"
           }
         }
       }
@@ -2872,7 +2872,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir un perfil que empieza igual que los ajustes propios de la tableta"
+            "value" : "Añadir un perfil que empiece con los mismos ajustes que la tableta"
           }
         },
         "fr" : {
@@ -2890,7 +2890,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最初はタブレット自体の設定と同じになるプロファイルを追加"
+            "value" : "タブレット自体の設定と同じ状態から始まるプロファイルを追加"
           }
         }
       }
@@ -3499,7 +3499,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autoriser MockTab à lire la tablette…"
+            "value" : "Autoriser MockTab à lire votre tablette…"
           }
         },
         "it" : {
@@ -6517,13 +6517,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez sur +, ajoutez MockTab, choisissez « Ignorer les protections système », puis activez chaque demande."
+            "value" : "Cliquez sur +, ajoutez MockTab, choisissez « Ignorer les protections système », puis activez chaque demande."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fai clic su +, aggiungi MockTab, scegli «Ignora protezioni di sistema», poi attiva ogni richiesta."
+            "value" : "Fai clic su +, aggiungi MockTab, scegli “Ignora protezioni di sistema”, poi attiva ogni richiesta."
           }
         },
         "ja" : {
@@ -8132,7 +8132,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportation impossible : un réglage a une valeur que MockTab ne peut pas écrire dans un fichier."
+            "value" : "Exportation impossible : un réglage a une valeur que MockTab ne peut pas écrire dans un fichier."
           }
         },
         "it" : {
@@ -8144,7 +8144,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "書き出せませんでした：MockTab がファイルに書き込めない値を持つ設定があります。"
+            "value" : "エクスポートできませんでした：MockTab がファイルに書き込めない値を持つ設定があります。"
           }
         }
       }
@@ -8190,7 +8190,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gerät (%@) ließ sich nicht öffnen. Evtl. nutzt es ein anderer Treiber."
+            "value" : "Gerät ließ sich nicht öffnen (%@). Evtl. nutzt es ein anderer Treiber."
           }
         },
         "es" : {
@@ -8214,7 +8214,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デバイス（%@）を開けませんでした。他のドライバが使用中の可能性があります。"
+            "value" : "このデバイスを開けませんでした（%@）。他のドライバが使用中の可能性があります。"
           }
         }
       }
@@ -11839,7 +11839,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nach außen ziehen zum Exportieren, JSON-Datei hineinziehen zum Importieren, oder Control-Klick für weitere Aktionen."
+            "value" : "Zum Exportieren herausziehen, zum Importieren eine JSON-Datei hineinziehen. Control-Klick für weitere Aktionen."
           }
         },
         "es" : {
@@ -11863,7 +11863,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "エクスポートするにはドラッグアウト、インポートするにはJSONファイルをドラッグイン、または操作はControlクリック。"
+            "value" : "外へドラッグでエクスポート、JSONファイルを中へドラッグでインポート。Controlキーを押しながらクリックすると、ほかの操作を選べます。"
           }
         }
       }
@@ -12614,13 +12614,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez MockTab dans « Surveillance de l’entrée », puis choisissez « Quitter et rouvrir »."
+            "value" : "Activez MockTab dans « Surveillance de l’entrée », puis choisissez « Quitter et rouvrir »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attiva MockTab in «Monitoraggio input», poi scegli «Esci e riapri»."
+            "value" : "Attiva MockTab in “Monitoraggio input”, poi scegli “Esci e riapri”."
           }
         },
         "ja" : {
@@ -13422,7 +13422,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weitersuchen"
+            "value" : "Weitersuchen (vorwärts)"
           }
         },
         "es" : {
@@ -13457,7 +13457,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rückwärts suchen"
+            "value" : "Weitersuchen (rückwärts)"
           }
         },
         "es" : {
@@ -15730,7 +15730,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostazioni di questo file meno recente importate."
+            "value" : "Importate le impostazioni di questo file meno recente."
           }
         },
         "ja" : {
@@ -18847,7 +18847,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab %@ erfordert einen Mac mit Apple-Chip"
+            "value" : "MockTab %@ erfordert einen Mac mit Apple Chip"
           }
         },
         "es" : {
@@ -18865,7 +18865,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MockTab %@ richiede un Mac con processore Apple"
+            "value" : "MockTab %@ richiede un Mac con chip Apple"
           }
         },
         "ja" : {
@@ -20324,7 +20324,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouvelle sur ce Mac ; les réglages s’appliquent à sa connexion"
+            "value" : "Nouvelle sur ce Mac ; les réglages s’appliquent à sa connexion"
           }
         },
         "it" : {
@@ -21493,7 +21493,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde importiert: MockTab konnte nicht zuerst eine Kopie der aktuellen Einstellungen sichern. Prüfe, ob auf dem Volume Platz frei ist, und versuche es erneut."
+            "value" : "Es wurde nichts importiert: MockTab konnte vorher keine Kopie der aktuellen Einstellungen sichern. Prüfe, ob auf dem Volume Platz frei ist, und versuche es erneut."
           }
         },
         "es" : {
@@ -21505,7 +21505,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n’a été importé : MockTab n’a pas pu enregistrer d’abord une copie des réglages actuels. Vérifiez qu’il reste de l’espace sur le disque, puis réessayez."
+            "value" : "Rien n’a été importé : MockTab n’a pas pu enregistrer d’abord une copie des réglages actuels. Vérifiez qu’il reste de l’espace sur le disque, puis réessayez."
           }
         },
         "it" : {
@@ -22642,7 +22642,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Teil dieser Datei ist nicht lesbar, daher fehlt ein Grafiktablett daraus."
+            "value" : "Ein Teil dieser Datei ist nicht lesbar, daher wird ein Grafiktablett darin ausgelassen."
           }
         },
         "es" : {
@@ -22654,7 +22654,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une partie de ce fichier est illisible : une tablette est donc ignorée."
+            "value" : "Une partie de ce fichier est illisible : une tablette est donc ignorée."
           }
         },
         "it" : {
@@ -27477,7 +27477,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo %lld: acción"
+            "value" : "Ranura %lld del anillo: acción"
           }
         },
         "fr" : {
@@ -27512,7 +27512,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo %lld: antihorario"
+            "value" : "Ranura %lld del anillo: antihorario"
           }
         },
         "fr" : {
@@ -27547,7 +27547,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo %lld: horario"
+            "value" : "Ranura %lld del anillo: horario"
           }
         },
         "fr" : {
@@ -27582,7 +27582,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranura del anillo %lld: velocidad"
+            "value" : "Ranura %lld del anillo: velocidad"
           }
         },
         "fr" : {
@@ -29886,7 +29886,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains réglages sont illisibles et restent inchangés."
+            "value" : "Certains réglages du fichier sont illisibles : leurs valeurs actuelles sont conservées."
           }
         },
         "it" : {
@@ -30318,7 +30318,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beginne neu, füge MockTab mit „Schutzfunktionen des Systems umgehen“ wieder hinzu und aktiviere jede Anfrage."
+            "value" : "Beginne neu, füge MockTab dann erneut mit „Schutzfunktionen des Systems umgehen“ hinzu und aktiviere jede Anfrage."
           }
         },
         "es" : {
@@ -30330,13 +30330,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recommencez, rajoutez MockTab avec « Ignorer les protections système » et activez chaque demande."
+            "value" : "Recommencez, rajoutez MockTab avec « Ignorer les protections système » et activez chaque demande."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ricomincia, aggiungi di nuovo MockTab con «Ignora protezioni di sistema» e attiva ogni richiesta."
+            "value" : "Ricomincia, aggiungi di nuovo MockTab con “Ignora protezioni di sistema” e attiva ogni richiesta."
           }
         },
         "ja" : {
@@ -32003,7 +32003,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este build no busca actualizaciones."
+            "value" : "Esta versión no busca actualizaciones."
           }
         },
         "fr" : {
@@ -32190,13 +32190,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce n’est pas un fichier de configuration MockTab. Créez-en un avec « Exporter en JSON »."
+            "value" : "Ce n’est pas un fichier de configuration MockTab. Créez-en un avec « Exporter en JSON »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo non è un file di configurazione di MockTab. Creane uno con «Esporta come JSON»."
+            "value" : "Questo non è un file di configurazione di MockTab. Creane uno con “Esporta come JSON”."
           }
         },
         "ja" : {
