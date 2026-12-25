@@ -102,6 +102,13 @@ final class DeviceContext: ObservableObject, Identifiable {
     var isOnWirelessKit: Bool { activeDriverRawProductID == Self.wirelessKitRawProductID }
 
     private static let wirelessKitRawProductID = 0x0084
+    /// Receivers that report their device's battery level, which nothing
+    /// reports over its cable: the Wacom kit's and the Quick Keys'.
+    private static let batteryReceiverRawProductIDs: Set<Int> = [wirelessKitRawProductID, 0x5203]
+    private var hasBatteryReceiver: Bool { !Self.batteryReceiverRawProductIDs.isDisjoint(with: driverSlots.keys) }
+    private var batteryReceiverDrives: Bool {
+        activeDriverRawProductID.map(Self.batteryReceiverRawProductIDs.contains) ?? false
+    }
 
     /// The connection as shown: the kit's receiver is a USB device, but
     /// "USB" would read as a cable.
@@ -118,7 +125,7 @@ final class DeviceContext: ObservableObject, Identifiable {
     func installDriver(_ driver: any TabletDevice, forRawProductID rawPID: Int) {
         driverSlots[rawPID] = driver
         applyRotaryHardware()
-        showKitBatteryOnlyWhileKitDrives()
+        showBatteryOnlyWhileReceiverDrives()
     }
 
     /// Tells the settings how many rotary controls this tablet has. Two are
@@ -142,7 +149,7 @@ final class DeviceContext: ObservableObject, Identifiable {
     /// Does not touch other slots — a surviving transport keeps running.
     @discardableResult
     func removeDriverSlot(forRawProductID rawPID: Int) -> (any TabletDevice)? {
-        defer { showKitBatteryOnlyWhileKitDrives() }
+        defer { showBatteryOnlyWhileReceiverDrives() }
         return driverSlots.removeValue(forKey: rawPID)
     }
 
@@ -294,29 +301,29 @@ final class DeviceContext: ObservableObject, Identifiable {
     /// The kit's last reading, held while a cable drives the tablet: a cable
     /// carries no battery level, and the kit reports only changes, so a
     /// cleared reading wouldn't come back when the kit drives again.
-    private var heldKitBattery: (percent: Int?, charging: Bool)?
+    private var heldBattery: (percent: Int?, charging: Bool)?
 
-    /// Stores a battery reading. A tablet with the kit attached hears its
-    /// level only from the kit, so a reading while a cable drives is held.
+    /// Stores a battery reading. A device with its receiver attached hears its
+    /// level only from there, so a reading while a cable drives is held.
     func applyBatteryReading(percent: Int?, charging: Bool) {
-        if driverSlots[Self.wirelessKitRawProductID] != nil && !isOnWirelessKit {
-            heldKitBattery = (percent, charging)
+        if hasBatteryReceiver && !batteryReceiverDrives {
+            heldBattery = (percent, charging)
         } else {
             batteryPercent = percent
             batteryCharging = charging
         }
     }
 
-    private func showKitBatteryOnlyWhileKitDrives() {
-        if driverSlots[Self.wirelessKitRawProductID] == nil {
-            heldKitBattery = nil
-        } else if isOnWirelessKit {
-            guard let held = heldKitBattery else { return }
-            heldKitBattery = nil
+    private func showBatteryOnlyWhileReceiverDrives() {
+        if !hasBatteryReceiver {
+            heldBattery = nil
+        } else if batteryReceiverDrives {
+            guard let held = heldBattery else { return }
+            heldBattery = nil
             batteryPercent = held.percent
             batteryCharging = held.charging
-        } else if heldKitBattery == nil {
-            heldKitBattery = (batteryPercent, batteryCharging)
+        } else if heldBattery == nil {
+            heldBattery = (batteryPercent, batteryCharging)
             batteryPercent = nil
             batteryCharging = false
         }
