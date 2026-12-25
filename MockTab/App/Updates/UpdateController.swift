@@ -102,6 +102,8 @@ final class UpdateController: ObservableObject {
     }
 
     private var helper: Process?
+    /// Counts helpers started, and the last one canceled.
+    private var helperRun = 0, canceledRun = 0
     private var installOnQuit = false
     private var timer: Timer?
 
@@ -340,6 +342,8 @@ final class UpdateController: ObservableObject {
     func cancel() {
         helper?.terminate()
         helper = nil
+        // Lines already queued would put the download back, then fail it.
+        canceledRun = helperRun
         if case .downloading(let offer, _) = phase { phase = .available(offer) }
     }
 
@@ -412,18 +416,20 @@ final class UpdateController: ObservableObject {
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
         let buffer = LineBuffer()
+        helperRun += 1
+        let run = helperRun
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
             guard !chunk.isEmpty else {
                 handle.readabilityHandler = nil
                 // Queued after the last line; a result that lands later still wins.
-                Task { @MainActor in self?.helperEnded() }
+                Task { @MainActor in if let self, run > self.canceledRun { self.helperEnded() } }
                 return
             }
             for lineData in buffer.lines(appending: chunk) {
                 guard let object = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { continue }
                 nonisolated(unsafe) let line = object
-                Task { @MainActor in onLine(line) }
+                Task { @MainActor in if let self, run > self.canceledRun { onLine(line) } }
             }
         }
         p.terminationHandler = { [weak self] proc in
