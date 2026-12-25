@@ -905,7 +905,10 @@ final class TabletManager: ObservableObject {
     /// injector's own handling: cycle the target's mapper on HIDThread,
     /// persist the mode on main.
     private func toggleDisplayOnPenTablet(vendorID: Int) {
-        guard let target = penTablet(forAccessoryVendor: vendorID) else { return }
+        // As on the tablet's own keys, it does nothing while spanning.
+        guard let target = penTablet(forAccessoryVendor: vendorID),
+            target.settings.targetDisplayIndex != TabletSettings.displayModeSpan
+        else { return }
         let injector = target.injector
         HIDThread.shared.perform {
             if let snap = injector.injectionSnapshot {
