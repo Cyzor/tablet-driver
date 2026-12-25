@@ -288,8 +288,8 @@ struct InfoUpdatesSection: View {
                                 subtitle: String(localized: "Couldn't reach \(host).", comment: "Updates section subtitle naming the host a failed download was to come from, e.g. github.com"),
                                 action: UpdateAction(label: String(localized: "Try Again", comment: "Button in the Updates section: repeat the check"),
                                                      run: { updates.retryDownload() }),
-                                link: UpdateAction(label: String(localized: "Open Download Page", comment: "Update button: get the update in the browser instead"),
-                                                   run: { updates.openDownload(offer) }))
+                                link: UpdateAction(label: String(localized: "Open Update Page", comment: "Button in the Updates section: check on the website instead"),
+                                                 run: { updates.openUpdatePage() }))
         case .unreadable:
             return UpdateStatus(symbol: "exclamationmark.circle.fill", tint: .orange,
                                 title: String(localized: "Couldn't read the update information", comment: "Updates section title when the feed is damaged"),

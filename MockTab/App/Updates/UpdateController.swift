@@ -255,7 +255,7 @@ final class UpdateController: ObservableObject {
 
     /// `snapshot` is the Option check: the only way a release build is
     /// offered a snapshot. Automatic checks never ask.
-    func check(manual: Bool, snapshot: Bool = false) {
+    func check(manual: Bool, snapshot: Bool = false, retrying retry: (url: String, relaunch: Bool)? = nil) {
         guard canCheck else { return }
         switch phase {
         case .checking, .downloading, .verifying, .ready: return
@@ -270,7 +270,10 @@ final class UpdateController: ObservableObject {
             switch line["state"] as? String {
             case "available":
                 self.noteChecked()
-                self.phase = .available(Self.offer(from: line))
+                let offer = Self.offer(from: line)
+                self.phase = .available(offer)
+                // The same download, so Try Again goes straight on.
+                if let retry, retry.url == offer.url { self.install(relaunch: retry.relaunch) }
             case "unsupported":
                 self.noteChecked()
                 if manual {
@@ -335,8 +338,9 @@ final class UpdateController: ObservableObject {
 
     func retryDownload() {
         guard case .downloadFailed(let offer, _, let relaunch) = phase else { return }
-        phase = .available(offer)
-        install(relaunch: relaunch)
+        // The offer may be days old, and its download goes when a newer one is
+        // published, so look first.
+        check(manual: true, snapshot: offer.isSnapshot && Bundle.main.isReleaseBuild, retrying: (offer.url, relaunch))
     }
 
     func cancel() {

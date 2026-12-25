@@ -191,13 +191,14 @@ expect "feed from another host" "failed usage feed not allowed" \
 # MARK: - Redirects
 
 cat >$T/redirect.py <<'EOF'
-import http.server, sys, urllib.parse
+import http.server, socketserver, urllib.parse
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         to = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)["to"][0]
         self.send_response(302); self.send_header("Location", to); self.end_headers()
     def log_message(self, *a): pass
-http.server.HTTPServer(("127.0.0.1", 8767), H).serve_forever()
+# Not HTTPServer, which looks up this Mac's name first and can take seconds.
+socketserver.TCPServer(("127.0.0.1", 8767), H).serve_forever()
 EOF
 (python3 -I $T/redirect.py >/dev/null 2>&1 &)
 sleep 1
@@ -219,6 +220,17 @@ if (( LIVE )); then
         "$($H stage --running 0.6.0 --dest $T/stage --url https://mocktab.org/download/none.dmg | summary)"
 fi
 pkill -f $T/redirect.py
+
+# MARK: - No room
+
+# A 3 MB download onto a 2 MB disk.
+mkdir -p $T/small
+hdiutil create -quiet -size 2m -fs HFS+ -volname small $T/small.dmg
+hdiutil attach -quiet -nobrowse -mountpoint $T/small $T/small.dmg
+mkfile -n 3m $T/large.dmg
+expect "download that doesn't fit" "failed io *" \
+    "$($H stage --running 0.6.0 --local-ok --dest $T/small/stage --url file://$T/large.dmg | summary)"
+hdiutil detach -quiet -force $T/small
 
 # MARK: - Staging
 
@@ -263,6 +275,11 @@ else
             "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $T/standin/MockTab.app/Contents/Info.plist)"
         expect "staging folder removed after install" "gone" "$([[ -e $T/stage ]] && echo there || echo gone)"
 
+        # macOS clears old temporary files, so the staged copy can be gone.
+        sleep 1 &
+        expect "missing staged copy" "failed io the staged copy is missing or unreadable" \
+            "$($S install --pid $! --running 0.0.1 --staged $T/stage/MockTab.app --target $T/standin/MockTab.app | summary)"
+
         # A staged copy edited before the install is refused.
         stage $S $DMG 0.0.1 "staged" "good image staged again"
         echo x >>"$(find $T/stage/MockTab.app/Contents/Resources -name '*.strings' | head -1)"
@@ -274,7 +291,7 @@ else
 
         # The parent dies mid-download: the helper goes too, and cleans up.
         cat >$T/slow.py <<'EOF'
-import http.server, os, sys, time
+import http.server, os, socketserver, sys, time
 path = sys.argv[1]
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -283,7 +300,7 @@ class H(http.server.BaseHTTPRequestHandler):
             while chunk := f.read(30000):
                 self.wfile.write(chunk); time.sleep(0.1)
     def log_message(self, *a): pass
-http.server.ThreadingHTTPServer(("127.0.0.1", 8768), H).serve_forever()
+socketserver.ThreadingTCPServer(("127.0.0.1", 8768), H).serve_forever()
 EOF
         (python3 -I $T/slow.py $DMG >/dev/null 2>&1 &)
         sleep 1

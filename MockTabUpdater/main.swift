@@ -463,6 +463,8 @@ func label(ofApp app: String) -> Label? {
 final class Downloader: NSObject, URLSessionDownloadDelegate {
     var finished: URL?
     var error: Error?
+    /// The download arrived, or partly, but this Mac couldn't store it.
+    var couldNotSave = false
     let done = DispatchSemaphore(value: 0)
     var lastReported = -1
     let keep: URL
@@ -492,11 +494,19 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
             return
         }
         try? FileManager.default.removeItem(at: keep)
-        do { try FileManager.default.moveItem(at: location, to: keep); finished = keep } catch { self.error = error }
+        do { try FileManager.default.moveItem(at: location, to: keep); finished = keep } catch { self.error = error; couldNotSave = true }
     }
 
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error { self.error = error }
+        if let error {
+            self.error = error
+            let e = error as NSError
+            let disk = [ENOSPC, EDQUOT, EROFS, EIO].map(Int.init)
+            let file = [NSURLErrorCannotCreateFile, NSURLErrorCannotOpenFile, NSURLErrorCannotWriteToFile, NSURLErrorCannotMoveFile]
+            if e.domain == NSPOSIXErrorDomain && disk.contains(e.code) || e.domain == NSURLErrorDomain && file.contains(e.code) {
+                couldNotSave = true
+            }
+        }
         done.signal()
     }
 }
@@ -550,7 +560,7 @@ func stage() {
     downloader.done.wait()
     guard downloader.finished != nil else {
         try? fm.removeItem(at: dest)
-        fail(.network, downloader.error?.localizedDescription ?? "download failed")
+        fail(downloader.couldNotSave ? .io : .network, downloader.error?.localizedDescription ?? "download failed")
     }
 
     emit(["state": "verifying"])
@@ -597,15 +607,18 @@ func install() {
     // The staged copy may have sat for hours where anything running as this
     // user can write, so check it again. Runs while MockTab quits, so
     // the check doesn't lengthen the pause in pen input.
-    var rejection: String?
+    var rejection: (kind: FailKind, why: String)?
     let built = releaseBuilt(for: running)
     let checked = DispatchGroup()
     checked.enter()
     Thread.detachNewThread {
-        if let candidate = label(ofApp: staged), isNewer(candidate, than: running, releaseBuilt: built) {
-            rejection = verify(app: staged)
+        if let candidate = label(ofApp: staged) {
+            rejection = isNewer(candidate, than: running, releaseBuilt: built)
+                ? verify(app: staged).map { (.rejected, $0) }
+                : (.rejected, "the staged copy isn't newer than the running MockTab")
         } else {
-            rejection = "the staged copy isn't newer than the running MockTab"
+            // macOS clears old temporary files, and this one can wait for days.
+            rejection = (.io, "the staged copy is missing or unreadable")
         }
         checked.leave()
     }
@@ -641,7 +654,7 @@ func install() {
         fail(kind, why)
     }
 
-    if let rejection { abandon(.rejected, rejection) }
+    if let rejection { abandon(rejection.kind, rejection.why) }
 
     // Atomic on APFS: the target is always one complete app.
     if renamex_np(staged, target, UInt32(RENAME_SWAP)) != 0 {
