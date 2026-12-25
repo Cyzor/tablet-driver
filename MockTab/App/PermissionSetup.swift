@@ -166,6 +166,19 @@ enum PermissionSetup {
         if !granted { openSettings(inputMonitoringAnchor) }
     }
 
+    /// Where MockTab is now. `Bundle.main` keeps the path it was opened from,
+    /// which is gone after a move in the Finder.
+    static var currentAppPath: String {
+        let opened = Bundle.main.bundlePath
+        guard !FileManager.default.fileExists(atPath: opened) else { return opened }
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = Int(proc_pidpath(getpid(), &buffer, UInt32(buffer.count)))
+        guard length > 0 else { return opened }
+        // Up from MockTab.app/Contents/MacOS/MockTab.
+        let binary = URL(fileURLWithPath: String(decoding: buffer[..<length], as: UTF8.self))
+        return binary.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+    }
+
     /// Quits and opens again once this copy has exited, since a new copy
     /// started earlier would hand off to this one and quit.
     static func reopen() {
@@ -173,7 +186,7 @@ enum PermissionSetup {
         relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
         relaunch.arguments = [
             "-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$0\"",
-            Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier),
+            currentAppPath, String(ProcessInfo.processInfo.processIdentifier),
         ]
         do { try relaunch.run() } catch { return }
         NSApp.terminate(nil)

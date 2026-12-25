@@ -1194,7 +1194,8 @@ final class TabletManager: ObservableObject {
     private func checkInFreshProcess() {
         if let at = freshCheckAt, Date().timeIntervalSince(at) < 10 { return }
         freshCheckAt = Date()
-        guard let url = Bundle.main.executableURL else { return }
+        guard let name = Bundle.main.executableURL?.lastPathComponent else { return }
+        let url = URL(fileURLWithPath: PermissionSetup.currentAppPath).appendingPathComponent("Contents/MacOS/\(name)")
         let process = Process()
         process.executableURL = url
         process.arguments = [Self.permissionCheckArgument]
