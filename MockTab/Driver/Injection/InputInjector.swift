@@ -633,6 +633,12 @@ final class InputInjector: @unchecked Sendable {
     /// Whether a Pan View release coasts, from the pen's Momentum setting as
     /// the pan starts to scroll. The pan itself always carries scroll phases.
     var panScrollCoasts = false
+    /// Uptime when the pen last left range during a pan, whose key may still
+    /// be held.
+    var panSuspendedAt: TimeInterval = 0
+    /// A key let go this long after the pen left still coasts, as one quick
+    /// motion: flick, lift, release. Later, the page would jump on its own.
+    static let panCoastGrace: TimeInterval = 0.25
     /// Where the pointer rests during a pan: where MockTab last sent it, taken
     /// at engage. The pan's scrolls and its badge use it; nil reads the
     /// pointer instead. macOS moves the pointer to a scroll event's location,

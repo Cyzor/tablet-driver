@@ -850,6 +850,7 @@ extension InputInjector {
         // re-entry doesn't jump; the release (or the safety net) ends it.
         if panScroll.isActive {
             panScroll.suspend()
+            panSuspendedAt = ProcessInfo.processInfo.systemUptime
             schedulePanScrollSafetyNet()
         }
         hasPostedPoint = false

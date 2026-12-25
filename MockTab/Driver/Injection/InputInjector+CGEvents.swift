@@ -1117,7 +1117,9 @@ extension InputInjector {
             active.postPanScroll(
                 active.panScroll.disengage(backdate: pendingButtonUpBackdate))
             active.panAnchor = nil
-            if active.panScrollCoasts {
+            // The tracker's clock stops while the pen is away.
+            let away = active.lastProximity ? 0 : ProcessInfo.processInfo.systemUptime - active.panSuspendedAt
+            if active.panScrollCoasts, away < Self.panCoastGrace {
                 active.panMomentumTail.start(velocity: active.panScroll.releaseVelocity)
             }
             SharedPanScrollState.shared.driver = nil
