@@ -285,6 +285,48 @@ private func testRelandedFingerDoesNotJumpPointer() {
     expect(largest > 0 && largest < 40, "no jump on landing: \(largest)")
 }
 
+/// Soon after the pen, a touch is held back as the pen hand until it slides
+/// as one contact.
+private func testPenHandGuard() {
+    /// Plays a touch from `start`, and returns how long it was held back, or
+    /// nil if it was until it lifted.
+    func held(
+        _ guardian: inout PenHandGuard, start: Double, frames: Int = 60, penExit: Double = 10,
+        isFinger: Bool = true, knowsPalms: Bool = true, count: (Int) -> Int = { _ in 1 }, mm: (Int) -> Double
+    ) -> Double? {
+        var released: Double?
+        for i in 0..<frames {
+            let t = start + Double(i) * 0.01
+            guardian.note(
+                first: (7, CGPoint(x: mm(i), y: 20)), isFinger: isFinger, knowsPalms: knowsPalms, count: count(i),
+                isStarting: i < 4, penExit: penExit, now: t)
+            if !guardian.isSuspect, released == nil { released = t - start }
+        }
+        if guardian.isSuspect { released = nil }
+        guardian.endTouch()
+        return released
+    }
+    let swipe: (Int) -> Double = { Double($0) * 0.5 }, rest: (Int) -> Double = { _ in 5 }
+
+    var g = PenHandGuard()
+    expect(held(&g, start: 10.3, frames: 8, mm: rest) == nil, "a tap soon after the pen is held back until it lifts")
+    expect(held(&g, start: 10.6, mm: rest) == nil, "so is a resting hand")
+    expect(held(&g, start: 11.3, mm: { $0 < 2 ? 0 : 9 }).map { $0 >= 0.1 } ?? false, "a jump on landing isn't a slide at once")
+    g = PenHandGuard()
+    expect(held(&g, start: 11, count: { $0 < 3 ? 1 : 2 }, mm: swipe) == nil, "a hand settling on more contacts stays held back")
+    expect(held(&g, start: 11.7, isFinger: false, mm: swipe) == nil, "a sliding palm doesn't count as a finger")
+    let release = held(&g, start: 12.4, mm: swipe)
+    expect(release.map { $0 >= 0.1 && $0 < 0.15 } ?? false, "a swipe gets through in about a tenth of a second: \(String(describing: release))")
+    expect(held(&g, start: 12.8, frames: 8, mm: rest) == 0, "after a swipe, a tap gets through")
+    var plain = PenHandGuard()
+    let early = held(&plain, start: 11, knowsPalms: false, mm: swipe)
+    expect(early.map { $0 < 0.15 } ?? false, "a swipe gets through as soon where palms can't be told")
+    expect(held(&plain, start: 11.8, frames: 8, knowsPalms: false, mm: rest) == nil, "but a tap still waits out the window")
+    expect(held(&plain, start: 12.2, knowsPalms: false, mm: swipe) == early, "and the next swipe gets through too")
+    expect(held(&g, start: 13.2, frames: 8, penExit: 13, mm: rest) == nil, "but not once the pen has been back")
+    expect(held(&g, start: 16.1, frames: 8, penExit: 13, mm: rest) == 0, "nor is touch held back past the window")
+}
+
 /// With two-finger scroll off, pan is not a candidate at all — pure
 /// translation (which would otherwise fall back to pan) must stay silent
 /// indefinitely rather than ever emit a scroll, even with pinch enabled and
@@ -2017,6 +2059,7 @@ enum TouchStateTrackerTestRunner {
         testPinchCommitsWithTwoFingerScrollDisabled()
         testRelandedFingerDoesNotUndoPinch()
         testRelandedFingerDoesNotJumpPointer()
+        testPenHandGuard()
         testPanStaysSilentWithTwoFingerScrollDisabled()
         testRotateCommitsWithTwoFingerScrollDisabled()
         testPalmRejectionOnCalibratedFamily()

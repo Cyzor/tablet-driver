@@ -23,6 +23,7 @@ extension InputInjector {
         releaseTouchDrag(snapshot: snap)
         touchPenHeldIDs.removeAll()
         touchSequenceTainted = false
+        penHandGuard.endTouch()
         touchPalmRejector.reset()
     }
 
@@ -77,6 +78,7 @@ extension InputInjector {
             windDownTouchGesture(snap: snap, now: ProcessInfo.processInfo.systemUptime)
             touchMomentumTail.stop()
             releaseTouchDrag(snapshot: snap)
+            penHandGuard.endTouch()
             return
         }
 
@@ -137,6 +139,7 @@ extension InputInjector {
             // Only those still down; tablets reuse a lifted finger's number.
             touchPenHeldIDs = Set(contacts.map(\.id))
             touchSequenceTainted = !contacts.isEmpty
+            penHandGuard.endTouch()
             touchOwnedPointerPosition = nil
             // Wind down whenever a gesture is live, even on a frame with no
             // contacts. That empty frame is the lift signal; gating on
@@ -162,9 +165,15 @@ extension InputInjector {
         let presentIDs = Set(contacts.map(\.id))
         touchPenHeldIDs.formIntersection(presentIDs)
         let acceptedIDs = filtered.acceptedIDs.subtracting(touchPenHeldIDs)
-        if touchTracker.mode == .idle, !contacts.isEmpty,
-           now - pen.penProximityExitTime < Self.penInHandWindow {
-            touchSequenceTainted = true
+        let mmPerUnitX = cachedTouchWidthMM / Double(cachedTouchMaxX)
+        let mmPerUnitY = cachedTouchHeightMM / Double(cachedTouchMaxY)
+        if let first = contacts.first {
+            penHandGuard.note(
+                first: (first.id, CGPoint(x: Double(first.x) * mmPerUnitX, y: Double(first.y) * mmPerUnitY)),
+                isFinger: acceptedIDs.contains(first.id),
+                knowsPalms: TouchPalmRejector.supports(productID: deviceProductID),
+                count: contacts.count, isStarting: touchTracker.mode == .idle,
+                penExit: pen.penProximityExitTime, now: now)
         }
         if acceptedIDs.count < contacts.count { touchSequenceTainted = true }
         if !contacts.isEmpty, now - lastPhysicalKeyDownTime < Self.typingHoldOff {
@@ -331,8 +340,6 @@ extension InputInjector {
         var rawTouchPositionsMM: [Int: CGPoint] = [:]
         if snap.rotateEnabled || snap.twoFingerRightClick || snap.threeFingerDrag {
             rawTouchPositionsMM.reserveCapacity(filteredContacts.count)
-            let mmPerUnitX = cachedTouchWidthMM / Double(cachedTouchMaxX)
-            let mmPerUnitY = cachedTouchHeightMM / Double(cachedTouchMaxY)
             for c in filteredContacts {
                 rawTouchPositionsMM[c.id] = CGPoint(x: Double(c.x) * mmPerUnitX, y: Double(c.y) * mmPerUnitY)
             }
@@ -346,7 +353,7 @@ extension InputInjector {
             sensitivity: snap.touchSensitivity,
             pinchZoom: snap.pinchZoomEnabled,
             twoFingerRightClick: snap.twoFingerRightClick,
-            threeFingerDrag: snap.threeFingerDrag && !touchSequenceTainted,
+            threeFingerDrag: snap.threeFingerDrag && !touchSequenceTainted && !penHandGuard.isSuspect,
             rotate: snap.rotateEnabled,
             rawPositions: rawTouchPositionsMM,
             touchDiagonal: hypot(cachedTouchWidthMM, cachedTouchHeightMM),
@@ -364,10 +371,11 @@ extension InputInjector {
         handleTouchIntent(intent, snap: snap)
         if contacts.isEmpty {
             if let miss = touchTracker.threeFingerTapMiss {
-                let reason = touchSequenceTainted ? "blocked" : miss
+                let reason = touchSequenceTainted || penHandGuard.isSuspect ? "blocked" : miss
                 TouchPipelineProbe.note { $0.threeFingerTapMisses = ($0.threeFingerTapMisses ?? [:]).merging([reason: 1], uniquingKeysWith: +) }
             }
             touchSequenceTainted = false
+            penHandGuard.endTouch()
         }
     }
 
@@ -452,7 +460,7 @@ extension InputInjector {
     ) {
         // The diagnostics count resolved intents, not posted CGEvents; the
         // post helpers below have their own failure paths.
-        if touchSequenceTainted {
+        if touchSequenceTainted || penHandGuard.isSuspect {
             switch intent {
             case .tapClick, .secondaryClick, .pointerMove, .pointerWarp:
                 TouchPipelineProbe.note { $0.taintedActionsDropped = ($0.taintedActionsDropped ?? 0) + 1 }

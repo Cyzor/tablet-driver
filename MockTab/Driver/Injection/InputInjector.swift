@@ -1075,18 +1075,17 @@ final class InputInjector: @unchecked Sendable {
     var singleContactDragStart: TimeInterval = 0
     /// Starting value; tune if reports show false positives.
     static let touchArbitrationGrace: TimeInterval = 0.08
-    /// After the pen leaves proximity, the hand most likely still holds it:
-    /// a touch starting this soon can scroll, zoom, or rotate, but not click
-    /// or move the cursor. Reasoned, not measured.
-    static let penInHandWindow: TimeInterval = 3.0
     /// Contacts already down while the pen was busy: the hand that held the
     /// pen. Ignored until they lift, so a resting hand never turns into
     /// fingers when the pen leaves.
     var touchPenHeldIDs: Set<Int> = []
-    /// The current touch sequence included a palm, a pen-held contact, or
-    /// began with the pen in hand. Until every contact lifts, it may scroll,
-    /// zoom, or rotate, but its clicks and cursor moves are dropped.
+    /// The current touch sequence included a palm or a pen-held contact, or
+    /// began while typing. Until every contact lifts, it may scroll, zoom, or
+    /// rotate, but its clicks and cursor moves are dropped.
     var touchSequenceTainted = false
+    /// Holds a touch soon after the pen to the same limits, until it proves
+    /// to be a finger.
+    var penHandGuard = PenHandGuard()
     /// Last physical key press, from the keyDown tap on HIDThread.
     var lastPhysicalKeyDownTime: TimeInterval = 0
     /// Where a three-finger drag holds the left button; nil when none is

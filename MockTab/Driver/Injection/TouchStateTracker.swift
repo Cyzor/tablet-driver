@@ -85,6 +85,60 @@ struct TouchPalmRejector {
     }
 }
 
+/// Tells a finger from the hand still holding the pen, for touches soon after
+/// the pen leaves. That hand taps the tablet as it settles, but it doesn't
+/// slide on one contact: none of about 300 such touches in recordings of the
+/// PTH-860 passed these limits, while deliberate swipes did.
+struct PenHandGuard {
+    /// How long after the pen leaves a touch may be its hand.
+    static let window: TimeInterval = 3.0
+    private static let slideMM = 3.0
+    private static let slideTime: TimeInterval = 0.1
+
+    /// The current touch may be the pen hand: it can scroll, zoom, or rotate,
+    /// but not click or move the pointer.
+    private(set) var isSuspect = false
+    /// Where and when the touch landed, while it stays one contact.
+    private var landing: (id: Int, mm: CGPoint, time: TimeInterval)?
+    /// The pen exit after which a finger already slid. Touch is in use again,
+    /// so later touches aren't held to the rest of the window.
+    private var settledExit: TimeInterval?
+    /// The pen exit before the current touch, once it was let through.
+    private var freedExit: TimeInterval?
+
+    /// Takes one frame with `count` contacts down, `first` among them, which
+    /// `isFinger` unless it was already told to be a palm or the pen hand.
+    /// `isStarting` is true until a gesture is under way. Without `knowsPalms`
+    /// a slide could be a palm's, so it frees only its own touch, and taps wait
+    /// out the window.
+    mutating func note(
+        first: (id: Int, mm: CGPoint), isFinger: Bool, knowsPalms: Bool, count: Int, isStarting: Bool,
+        penExit: TimeInterval, now: TimeInterval
+    ) {
+        if isStarting, !isSuspect, now - penExit < Self.window, settledExit != penExit, freedExit != penExit {
+            isSuspect = true
+            landing = (first.id, first.mm, now)
+        }
+        guard isSuspect, let from = landing else { return }
+        guard isFinger, count == 1, first.id == from.id else { landing = nil; return }
+        if now - from.time >= Self.slideTime,
+           hypot(first.mm.x - from.mm.x, first.mm.y - from.mm.y) >= Self.slideMM {
+            isSuspect = false
+            landing = nil
+            freedExit = penExit
+            if knowsPalms { settledExit = penExit }
+        }
+    }
+
+    /// Every contact lifted, or the pen took over. A tap counts as part of the
+    /// touch it ends, so this comes after the lift is handled.
+    mutating func endTouch() {
+        isSuspect = false
+        landing = nil
+        freedExit = nil
+    }
+}
+
 /// Translates a per-frame set of capacitive contacts into one sticky-mode
 /// gesture intent (pointer, two-finger scroll, tap-click, or drag).
 ///
