@@ -867,7 +867,8 @@ struct TouchStateTracker {
 
         let dx = rawDx * gain
         let dy = rawDy * gain
-        lastPositions[first.id] = first.screen
+        // Only this finger's: another's old spot would be a jump when it lands.
+        lastPositions = [first.id: first.screen]
         if let anchor = tapAnchor {
             tapMaxDelta = Swift.max(tapMaxDelta, hypot(
                 first.screen.x - anchor.x, first.screen.y - anchor.y))
@@ -894,6 +895,12 @@ struct TouchStateTracker {
         let tracked = current.filter { lastPositions[$0.id] != nil }
         let oldCentroid = centroid(of: tracked.compactMap { lastPositions[$0.id] })
         let newCentroid = centroid(of: tracked.map { $0.screen })
+        // A finger that lifted and landed again starts from its new spot; its
+        // way there isn't a pinch or a twist.
+        if current.count >= 2, tracked.count < 2 {
+            lastPinchDistance = Self.distance(between: current)
+            lastPairAngle = Self.angle(between: current.sorted { $0.id < $1.id })
+        }
         // Hold the last distance when a finger lifts mid-gesture; zero would
         // invent a huge scale delta.
         let newDistance = current.count >= 2

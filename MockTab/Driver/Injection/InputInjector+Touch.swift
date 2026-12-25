@@ -132,7 +132,8 @@ extension InputInjector {
         if penBusy {
             TouchPipelineProbe.note { $0.noteTouchPenBusy() }
             touchPalmRejector.reset()
-            touchPenHeldIDs.formUnion(contacts.map(\.id))
+            // Only those still down; tablets reuse a lifted finger's number.
+            touchPenHeldIDs = Set(contacts.map(\.id))
             touchSequenceTainted = !contacts.isEmpty
             touchOwnedPointerPosition = nil
             // Wind down whenever a gesture is live, even on a frame with no

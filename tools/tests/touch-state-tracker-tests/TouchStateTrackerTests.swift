@@ -243,6 +243,48 @@ private func testPinchCommitsWithTwoFingerScrollDisabled() {
         "pinch must commit even when two-finger scroll is disabled")
 }
 
+/// Lifting one finger of a pinch and landing it close again goes on from
+/// there. The way back isn't a pinch the other way.
+private func testRelandedFingerDoesNotUndoPinch() {
+    var tracker = TouchStateTracker(), t = 0.0, scale = 1.0, smallest = 0.0
+    func frame(_ contacts: [(id: Int, screen: CGPoint)]) {
+        t += 0.01
+        if case .twoFingerGesture(let magnify?, _) = process(&tracker, contacts, at: t) {
+            scale *= 1 + magnify.value
+            smallest = min(smallest, magnify.value)
+        }
+    }
+    let thumb = (id: 1, screen: CGPoint(x: 100, y: 400))
+    func spread() { for x in stride(from: 300.0, through: 700, by: 10) { frame([thumb, (id: 2, screen: CGPoint(x: x, y: 400))]) } }
+    spread()
+    let once = scale
+    for _ in 0..<30 { frame([thumb]) }
+    spread()
+    expect(once > 1.5 && smallest >= 0, "landing again posts no shrink: \(smallest)")
+    expect(scale > once * 1.5, "two spreads zoom more than one: \(once), \(scale)")
+}
+
+/// With two-finger gestures off, a finger that lifts and lands elsewhere
+/// while another rests doesn't throw the pointer.
+private func testRelandedFingerDoesNotJumpPointer() {
+    var tracker = TouchStateTracker(), t = 0.0, largest = 0.0
+    let resting = (id: 2, screen: CGPoint(x: 900, y: 500))
+    func frame(_ contacts: [(id: Int, screen: CGPoint)]) {
+        t += 0.01
+        let intent = tracker.process(
+            contacts: contacts, tapToClick: false, twoFingerScroll: false,
+            reverseScrollDirection: false, sensitivity: 1, pinchZoom: false, now: t)
+        if case .pointerMove(let dx, let dy) = intent { largest = max(largest, hypot(dx, dy)) }
+    }
+    for _ in 0..<2 {
+        for x in stride(from: 100.0, through: 300, by: 4) {
+            frame([(id: 1, screen: CGPoint(x: x, y: 300))] + (x > 150 ? [resting] : []))
+        }
+        for _ in 0..<10 { frame([resting]) }
+    }
+    expect(largest > 0 && largest < 40, "no jump on landing: \(largest)")
+}
+
 /// With two-finger scroll off, pan is not a candidate at all — pure
 /// translation (which would otherwise fall back to pan) must stay silent
 /// indefinitely rather than ever emit a scroll, even with pinch enabled and
@@ -1973,6 +2015,8 @@ enum TouchStateTrackerTestRunner {
         testNewTouchAfterLiftDoesNotJumpFromOldPosition()
         testTapResolvesImmediatelyOnLift()
         testPinchCommitsWithTwoFingerScrollDisabled()
+        testRelandedFingerDoesNotUndoPinch()
+        testRelandedFingerDoesNotJumpPointer()
         testPanStaysSilentWithTwoFingerScrollDisabled()
         testRotateCommitsWithTwoFingerScrollDisabled()
         testPalmRejectionOnCalibratedFamily()
