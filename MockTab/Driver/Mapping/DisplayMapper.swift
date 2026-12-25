@@ -709,14 +709,24 @@ struct DisplayMapper {
 
     /// The display a single-display mapping targets. A recorded UUID wins;
     /// while that display is unplugged the pen falls back to the main
-    /// display. Without a usable UUID, the index picks by list position.
+    /// display. Without a usable UUID, the index picks by list position, as
+    /// it does between displays of one model that report the same serial
+    /// number or none.
     nonisolated static func specificDisplay(
         index: Int, uuid: String, in ids: [CGDirectDisplayID]
     ) -> CGDirectDisplayID {
-        if index > 0, CalibrationKey.isReliable(uuid) {
-            return ids.first { CalibrationKey.uuidString(for: $0) == uuid } ?? CGMainDisplayID()
-        }
-        return index > 0 && index <= ids.count ? ids[index - 1] : CGMainDisplayID()
+        specificDisplay(index: index, uuid: uuid, in: ids, identity: CalibrationKey.uuidString(for:)) ?? CGMainDisplayID()
+    }
+
+    /// `specificDisplay` with the displays' identities passed in; nil for the
+    /// main display.
+    nonisolated static func specificDisplay(
+        index: Int, uuid: String, in ids: [CGDirectDisplayID], identity: (CGDirectDisplayID) -> String
+    ) -> CGDirectDisplayID? {
+        let listed = index > 0 && index <= ids.count ? ids[index - 1] : nil
+        guard index > 0, CalibrationKey.isReliable(uuid) else { return listed }
+        if let listed, identity(listed) == uuid { return listed }
+        return ids.first { identity($0) == uuid }
     }
 
     /// The external displays whose physical size matches a pen display's

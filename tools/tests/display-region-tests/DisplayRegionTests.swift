@@ -281,6 +281,14 @@ enum DisplayRegionTestRunner {
                "unreliable UUID: index picks by list position")
         expect(DisplayMapper.specificDisplay(index: 5, uuid: "", in: [11, 22]) == main,
                "index past the list: main display")
+        // Two displays of one model, neither with a serial number.
+        let twins: (CGDirectDisplayID) -> String = { $0 == 33 ? "9-9-9" : "100-7-0" }
+        expect(DisplayMapper.specificDisplay(index: 2, uuid: "100-7-0", in: [11, 22, 33], identity: twins) == 22,
+               "twins: the one chosen, not the first")
+        expect(DisplayMapper.specificDisplay(index: 2, uuid: "9-9-9", in: [11, 22, 33], identity: twins) == 33,
+               "a unique identity still outranks the position")
+        expect(DisplayMapper.specificDisplay(index: 2, uuid: "5-6-7", in: [11, 22, 33], identity: twins) == nil,
+               "an absent display leaves the main one")
         expect(DisplayMapper.specificDisplay(index: 1, uuid: "5-6-7", in: [11, 22]) == main,
                "recorded display unplugged: main display, not the index")
         let mainUUID = CalibrationKey.uuidString(for: main)
