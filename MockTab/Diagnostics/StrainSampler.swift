@@ -84,9 +84,10 @@ final class StrainSampler: @unchecked Sendable {
     // MARK: - Sampling
 
     private static func load(_ a: Sample, _ b: Sample) -> (cpu: Int, gpu: Int) {
-        let total = b.totalTicks &- a.totalTicks
-        let cpu = total > 0 ? Int((b.busyTicks &- a.busyTicks) * 100 / total) : 0
-        return (cpu, b.gpuPercent)
+        // The kernel's counters roll over after months without a restart, and
+        // read 0 when the call fails. Skip that interval.
+        guard b.busyTicks >= a.busyTicks, b.totalTicks > a.totalTicks else { return (0, b.gpuPercent) }
+        return (Int((b.busyTicks - a.busyTicks) * 100 / (b.totalTicks - a.totalTicks)), b.gpuPercent)
     }
 
     private func name(_ pid: pid_t) -> String {
