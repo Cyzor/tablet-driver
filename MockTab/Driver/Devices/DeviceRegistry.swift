@@ -298,10 +298,12 @@ final class DeviceRegistry: ObservableObject {
         // already, from USB.
         if identity.serial != 0 {
             let genericID = identity.isEraser ? "eraser" : "stylus"
-            let codeID = Self.toolID(for: ToolIdentity(
-                serial: 0, toolCode: identity.toolCode,
-                isEraser: identity.isEraser, isMouse: identity.isMouse))
-            list.removeAll { $0.id == genericID || $0.id == codeID }
+            // Bluetooth entries can hold the code without its top bits.
+            let codeIDs = [identity.toolCode, identity.toolCode & 0xEFFF].map {
+                Self.toolID(for: ToolIdentity(
+                    serial: 0, toolCode: $0, isEraser: identity.isEraser, isMouse: identity.isMouse))
+            }
+            list.removeAll { $0.id == genericID || codeIDs.contains($0.id) }
         }
 
         // Refresh an existing entry, since the name table or the catalog may
