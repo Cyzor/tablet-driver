@@ -307,15 +307,22 @@ final class DeviceRegistry: ObservableObject {
         // Refresh an existing entry, since the name table or the catalog may
         // have improved.
         if let idx = list.firstIndex(where: { $0.id == toolID }) {
-            if list[idx].kind != kind {
+            // A code with bits missing is a misread, as with serials below.
+            let stored = list[idx].toolCode
+            if let stored, stored != identity.toolCode, stored & identity.toolCode == identity.toolCode {
+                commitTools(list, for: key)
+                return toolID
+            }
+            let isRenamed = list[idx].kind != kind
+            if isRenamed {
                 // A nickname still equal to the old kind is a default; keep
                 // anything the user typed.
                 if list[idx].nickname == list[idx].kind { list[idx].nickname = kind }
                 list[idx].kind = kind
-                if list[idx].toolCode == nil {
-                    list[idx].toolCode = identity.toolCode
-                    list[idx].serial = identity.serial
-                }
+            }
+            if stored == nil ? isRenamed : stored != identity.toolCode {
+                list[idx].toolCode = identity.toolCode
+                list[idx].serial = identity.serial
             }
             list[idx].isSupported = isSupported
             commitTools(list, for: key)

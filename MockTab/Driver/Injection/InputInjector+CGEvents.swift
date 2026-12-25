@@ -733,10 +733,13 @@ extension InputInjector {
             isArtPen = false
         } else {
             switch toolCode {
-            case 0x0804, 0x1108, 0x1804, 0x0204:  // Art Pen variants and Art Pen 2
+            case 0x0804, 0x1804, 0x0204:  // Art Pen variants and Art Pen 2
                 vendorPtr = 0x0804
                 isArtPen = true
-            case 0x0842, 0x0832, 0x0852:  // Pro Pen 2, Stroke Pen, Intuos2 Grip Pen
+            case 0x0842, 0x1842:  // Pro Pen 2, Pro Pen Slim
+                vendorPtr = 0x0842
+                isArtPen = false
+            case 0x0832, 0x0852:  // Stroke Pen, Intuos2 Grip Pen
                 vendorPtr = Int64(toolCode)
                 isArtPen = false
             default:
