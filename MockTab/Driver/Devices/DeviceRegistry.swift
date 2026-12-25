@@ -474,10 +474,8 @@ final class DeviceRegistry: ObservableObject {
             guard let key = DeviceInstanceKey(stringValue: deviceID) else { continue }
             ud.set(blob, forKey: toolsKey(key))
         }
-        // Refresh in-memory list if the origin device is currently loaded
-        if let key = DeviceInstanceKey(stringValue: snapshot.originDeviceID) ?? knownToolsKey {
-            loadTools(for: key)
-        }
+        // Refresh the list on screen, whichever tablet's it is.
+        if let key = knownToolsKey { loadTools(for: key) }
         rebuildAllTools()
     }
 
@@ -533,6 +531,8 @@ final class DeviceRegistry: ObservableObject {
     /// Reverses a prior `removeTablet`.
     func restoreTablet(_ snapshot: TabletRemovalSnapshot) {
         // Restore tablet entry at its original position (clamp if list shrank elsewhere)
+        // It can be listed again already, if it reconnected meanwhile.
+        knownTablets.removeAll { $0.id == snapshot.tablet.id }
         let idx = min(snapshot.tabletIndex, knownTablets.count)
         knownTablets.insert(snapshot.tablet, at: idx)
         saveTablets()

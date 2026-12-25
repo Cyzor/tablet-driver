@@ -846,6 +846,7 @@ struct DevicesView: View {
         undoManager?.registerUndo(withTarget: registry) { target in
             target.restoreTablet(snapshot)
             Self.reloadSettings(of: snapshot)
+            self.syncTools()
             self.registerTabletRemovalRedo(snapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))
@@ -857,6 +858,8 @@ struct DevicesView: View {
         undoManager?.registerUndo(withTarget: registry) { target in
             guard let newSnapshot = target.removeTablet(id: old.tablet.id) else { return }
             Self.reloadSettings(of: newSnapshot)
+            if self.selectedTabletID == newSnapshot.tablet.id { self.selectedTabletID = nil }
+            self.syncTools()
             self.registerTabletRemovalUndo(newSnapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))
