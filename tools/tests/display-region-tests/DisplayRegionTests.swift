@@ -382,7 +382,27 @@ enum DisplayRegionTestRunner {
         expect(map(-50, 2000, .fixture()) == CGPoint(x: bounds.minX, y: bounds.maxY), "past the active area is its edge")
     }
 
+    /// A pen at rest repeats its point. Pinning applies to moves only, or a
+    /// position taken over near a hidden Dock would drift to the edge.
+    static func testRestingPenStaysPut() {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard bounds.width > 100 else { return }
+        var mapper = DisplayMapper()
+        let still = TabletPoint(
+            x: 500, y: 500, maxX: 1000, maxY: 1000, pressure: 0, maxPressure: 1, tiltX: 0, tiltY: 0,
+            penButton1: false, penButton2: false, eraser: false, inProximity: true, hoverDistance: 0)
+        for cursor in [CGPoint(x: bounds.midX, y: bounds.maxY - 1), CGPoint(x: bounds.minX, y: bounds.midY + 0.4)] {
+            mapper.clearRelativeAnchor()
+            for _ in 0..<3 {
+                let p = mapper.resolveRelativePoint(
+                    still, snapshot: .fixture(), currentCursorPosition: cursor, deviceProductID: 0)
+                expect(p == cursor, "a resting pen leaves the pointer at \(cursor): \(p)")
+            }
+        }
+    }
+
     static func main() {
+        testRestingPenStaysPut()
         testShapesStayCentered()
         testParallaxOffsetMovesThePoint()
         testZeroRangeMapsNowhere()

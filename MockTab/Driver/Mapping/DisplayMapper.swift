@@ -118,6 +118,9 @@ struct DisplayMapper {
     /// keeps its fraction. Seeded from the real cursor once per anchor (first
     /// report after proximity entry) so it can't drift from reality.
     private var ownedRelativePosition: CGPoint? = nil
+    /// The point last returned. A pen at rest repeats it, since pinning a
+    /// position taken over from another device would move the pointer.
+    private var lastRelativePosted: CGPoint? = nil
 
     /// Cached physical active-area size in millimeters, used to convert
     /// relative-mode deltas into a gain expressed relative to real pen
@@ -162,6 +165,7 @@ struct DisplayMapper {
     mutating func clearRelativeAnchor() {
         lastRelativeNorm = nil
         ownedRelativePosition = nil
+        lastRelativePosted = nil
         relativeBallistics.reset()
     }
 
@@ -280,6 +284,7 @@ struct DisplayMapper {
             lastRelativeTime = now
             relativeBallistics.reset()
             ownedRelativePosition = currentCursorPosition
+            lastRelativePosted = currentCursorPosition
             return currentCursorPosition
         }
         lastRelativeNorm = pen
@@ -310,6 +315,7 @@ struct DisplayMapper {
         }
         let (dx, dy) = relativeBallistics.cursorDelta(
             dxMM: dxMM, dyMM: dyMM, dxPoints: pointsX, dyPoints: pointsY, dt: dt)
+        if dx == 0, dy == 0, let lastRelativePosted { return lastRelativePosted }
 
         // Accumulate on the owned float — never on a value read back from the
         // OS. The float itself carries sub-point precision across reports, so
@@ -320,6 +326,7 @@ struct DisplayMapper {
         let step = Self.relativeStep(
             from: base, dx: dx, dy: dy, displays: desktopRects(), dockEdge: dockEdge)
         ownedRelativePosition = step.carried
+        lastRelativePosted = step.posted
         return step.posted
     }
 

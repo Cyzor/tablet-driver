@@ -49,6 +49,8 @@ extension InputInjector {
             now: now)
         noteOnsetLifecycle(now: now)
         handleTouchIntent(windDown, snap: snap)
+        // The next touch starts from wherever the pointer is by then.
+        touchOwnedPointerPosition = nil
     }
 
     /// Injects a touch contact frame.
