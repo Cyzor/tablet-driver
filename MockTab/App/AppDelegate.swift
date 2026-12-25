@@ -158,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted {
             TabletManager.shared.reopenIfClosed()
         }
+        TabletManager.shared.recheckFreshAnswer()
         TabletManager.shared.refreshPermissionState()
     }
 

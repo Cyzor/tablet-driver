@@ -1176,6 +1176,15 @@ final class TabletManager: ObservableObject {
         OSAllocatedUnfairLock<(posting: Bool, reading: Bool, trusted: Bool)?>(initialState: nil)
     private var freshCheckAt: Date?
 
+    /// Asks again when a fresh process's earlier yes is all that vouches for
+    /// a grant, since this process never learns of its removal.
+    func recheckFreshAnswer() {
+        guard PermissionSetup.overridePage, Self.accessibilityInEffect,
+            !AXIsProcessTrusted() || !CGPreflightPostEventAccess()
+        else { return }
+        checkInFreshProcess()
+    }
+
     /// Asks a new process of this app, at most every 10 s, and rereads the
     /// permissions when its answer changes.
     private func checkInFreshProcess() {
