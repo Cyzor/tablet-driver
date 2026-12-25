@@ -32,13 +32,28 @@ struct TouchPalmRejector {
         // A palm starts at raw width/height 6/7; finger-sized fragments beside
         // it stay at 1–4.
         case 0x0357, 0x0360, 0x0358, 0x0361: 5
-        // PTH-850: in recordings, fingers reach 8, and palms 10–39.
+        // PTH-850: in recordings, fingers reach 8, and palms 19–39.
         case 0x0028: 9
         default: nil
         }
     }
 
+    /// On the PTH-850, how near a palm a smaller contact counts as its edge if
+    /// it landed no earlier. Without this, the edges alone still scrolled and
+    /// zoomed. A finger already down, or landing farther off, stays usable.
+    private static let palmEdgeMM = 40.0
+
     private var rejectedIDs: Set<Int> = []
+    /// The rejected contacts that reached palm size.
+    private var palmIDs: Set<Int> = []
+    /// Contacts seen clear of every palm down, which stay fingers however
+    /// near they come.
+    private var clearIDs: Set<Int> = []
+    /// The frame each contact landed in, counted from the last reset.
+    private var landedFrame: [Int: Int] = [:]
+    private var frame = 0
+
+    var isRejecting: Bool { !rejectedIDs.isEmpty }
 
     static func supports(productID: Int) -> Bool {
         palmSize(productID: productID) != nil
@@ -51,7 +66,7 @@ struct TouchPalmRejector {
     /// `keep` holds fingers already committed to a drag. Pressing harder
     /// flattens them to palm size, and rejecting one mid-drag lost the drag.
     mutating func filter(
-        contacts: [(id: Int, major: Int?, minor: Int?)],
+        contacts: [(id: Int, major: Int?, minor: Int?, mm: CGPoint)],
         productID: Int,
         keep: Set<Int> = []
     ) -> Result {
@@ -64,6 +79,11 @@ struct TouchPalmRejector {
 
         let activeIDs = Set(contacts.map(\.id))
         rejectedIDs.formIntersection(activeIDs)
+        palmIDs.formIntersection(activeIDs)
+        clearIDs.formIntersection(activeIDs)
+        frame += 1
+        for id in landedFrame.keys where !activeIDs.contains(id) { landedFrame[id] = nil }
+        for id in activeIDs where landedFrame[id] == nil { landedFrame[id] = frame }
 
         var acceptedIDs: Set<Int> = []
         var newlyRejectedIDs: [Int] = []
@@ -71,14 +91,31 @@ struct TouchPalmRejector {
         acceptedIDs.reserveCapacity(contacts.count)
 
         for contact in contacts {
+            let isPalm = !keep.contains(contact.id)
+                && Self.isPalm(major: contact.major, minor: contact.minor, from: palmSize)
+            // An edge that grows into a palm has edges of its own.
+            if isPalm { palmIDs.insert(contact.id) }
             if rejectedIDs.contains(contact.id) { continue }
-
-            guard !keep.contains(contact.id), Self.isPalm(major: contact.major, minor: contact.minor, from: palmSize) else {
+            guard isPalm else {
                 acceptedIDs.insert(contact.id)
                 continue
             }
             rejectedIDs.insert(contact.id)
             newlyRejectedIDs.append(contact.id)
+        }
+
+        if productID == 0x0028, !palmIDs.isEmpty {
+            let palms = contacts.filter { palmIDs.contains($0.id) }
+            for contact in contacts
+            where acceptedIDs.contains(contact.id) && !keep.contains(contact.id) && !clearIDs.contains(contact.id) {
+                let near = palms.filter { hypot($0.mm.x - contact.mm.x, $0.mm.y - contact.mm.y) < Self.palmEdgeMM }
+                if near.isEmpty { clearIDs.insert(contact.id) }
+                let landed = landedFrame[contact.id] ?? 0
+                guard near.contains(where: { landed >= landedFrame[$0.id] ?? 0 }) else { continue }
+                acceptedIDs.remove(contact.id)
+                rejectedIDs.insert(contact.id)
+                newlyRejectedIDs.append(contact.id)
+            }
         }
 
         return Result(
@@ -89,6 +126,10 @@ struct TouchPalmRejector {
 
     mutating func reset() {
         rejectedIDs.removeAll(keepingCapacity: true)
+        palmIDs.removeAll(keepingCapacity: true)
+        clearIDs.removeAll(keepingCapacity: true)
+        landedFrame.removeAll(keepingCapacity: true)
+        frame = 0
     }
 }
 

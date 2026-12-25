@@ -988,8 +988,8 @@ struct CaptureTouchPipeline: Codable {
     mutating func noteTouchNotPenBusy() {
         currentPenBusyStreak = 0
     }
-    /// Contacts removed by `TouchPalmRejector`. Only ever nonzero on the
-    /// calibrated PTH-660/860 family.
+    /// Contacts removed by `TouchPalmRejector`, on the tablets it has a palm
+    /// size for, or held back as the pen hand.
     var contactsPalmRejected: Int = 0
     /// Times a ≥2-contact frame left palm filtering with fewer than two,
     /// counted once per entry, not per frame. Nonzero during a failed pinch
@@ -1044,7 +1044,7 @@ struct CaptureTouchPipeline: Codable {
     /// separate finger high; a group-rejection radius is tuned from this.
     var palmNeighborSpacingMM: [Int]?
     /// The same contacts by their own size (larger axis), index n for size
-    /// n and the last for 5 and up. Contacts without a size aren't counted.
+    /// n and the last for 9 and up. Contacts without a size aren't counted.
     var palmNeighborSize: [Int]?
     /// Touch sequences with a rejected palm in them, and what they did:
     /// cursor moves, clicks (taps and right-clicks), and scroll or gesture
@@ -1068,8 +1068,8 @@ struct CaptureTouchPipeline: Codable {
         if palmNeighborSpacingMM == nil { palmNeighborSpacingMM = [0, 0, 0, 0, 0, 0] }
         palmNeighborSpacingMM![bucket] += 1
         guard let size else { return }
-        if palmNeighborSize == nil { palmNeighborSize = [0, 0, 0, 0, 0, 0] }
-        palmNeighborSize![Swift.min(Swift.max(size, 0), 5)] += 1
+        if palmNeighborSize == nil { palmNeighborSize = Array(repeating: 0, count: 10) }
+        palmNeighborSize![Swift.min(Swift.max(size, 0), 9)] += 1
     }
 
     mutating func noteContactSpacing(mm: Double) {

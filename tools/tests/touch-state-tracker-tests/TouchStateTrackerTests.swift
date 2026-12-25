@@ -375,9 +375,9 @@ private func testRotateCommitsWithTwoFingerScrollDisabled() {
 }
 
 private func rawContact(
-    id: Int, major: Int?, minor: Int? = nil
-) -> (id: Int, major: Int?, minor: Int?) {
-    (id: id, major: major, minor: minor)
+    id: Int, major: Int?, minor: Int? = nil, x: Double = 0
+) -> (id: Int, major: Int?, minor: Int?, mm: CGPoint) {
+    (id: id, major: major, minor: minor, mm: CGPoint(x: x, y: 0))
 }
 
 /// PTH-660 and PTH-860 share the same IntuosV2 touch report layout — the
@@ -412,10 +412,29 @@ private func testPalmRejectionOnCalibratedFamily() {
 /// The PTH-850 counts size as an area, so fingers run larger than on the
 /// Intuos Pro family.
 private func testPalmSizeOnPTH850() {
-    var rejector = TouchPalmRejector()
-    let result = rejector.filter(
-        contacts: [rawContact(id: 2, major: 8), rawContact(id: 3, major: 9)], productID: 0x0028)
-    expectEqual(result.acceptedIDs, Set([2]), "a firm finger stays, a palm goes")
+    func accepted(_ frames: [(id: Int, major: Int?, minor: Int?, mm: CGPoint)]..., productID: Int = 0x0028) -> Set<Int> {
+        var rejector = TouchPalmRejector()
+        return frames.map { rejector.filter(contacts: $0, productID: productID).acceptedIDs }.last!
+    }
+    let finger = rawContact(id: 2, major: 8, x: 100), palm = rawContact(id: 3, major: 9, x: 100)
+    let edge = rawContact(id: 4, major: 2, x: 130), far = rawContact(id: 5, major: 2, x: 150)
+    expectEqual(accepted([finger]), Set([2]), "a firm finger stays")
+    expectEqual(accepted([palm]), Set(), "a palm goes")
+    expectEqual(accepted([palm, edge, far]), Set([5]), "its edge goes with it, a finger farther off stays")
+    expectEqual(accepted([palm], [palm, edge]), Set(), "so does an edge that lands after it")
+    expectEqual(accepted([edge], [edge, palm]), Set([4]), "a finger that was down first stays")
+    expectEqual(accepted([palm, far], [palm, rawContact(id: 5, major: 2, x: 120)]), Set([5]),
+                "a finger that landed clear of the palm stays as it moves nearer")
+    expectEqual(accepted([rawContact(id: 7, major: 20, x: 0)], [rawContact(id: 7, major: 20, x: 0), edge],
+                         [rawContact(id: 7, major: 20, x: 0), edge, palm]), Set([4]),
+                "a finger down before the palm beside it stays, whatever another palm did")
+    expectEqual(accepted([rawContact(id: 3, major: 3, x: 100), edge], [palm, edge]), Set(),
+                "an edge goes once the contact it landed with grows into a palm")
+    expectEqual(accepted([palm, edge], [edge]), Set(), "and stays out after the palm lifts")
+    expectEqual(accepted([palm, edge], [palm, rawContact(id: 4, major: 12, x: 130), rawContact(id: 6, major: 2, x: 160)]), Set(),
+                "an edge that grows into a palm has edges too")
+    expectEqual(accepted([rawContact(id: 3, major: 9, x: 100), edge], productID: 0x0358), Set([4]),
+                "other tablets keep a small contact beside a palm")
 }
 
 private func testPalmFilteringIsFamilySpecific() {

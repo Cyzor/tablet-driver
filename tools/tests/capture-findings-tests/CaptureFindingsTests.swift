@@ -419,9 +419,9 @@ do {
     expect(touch.palmNeighborSpacingMM == nil, "no palm figures until a palm is seen")
     touch.notePalmNeighbor(mm: 3, size: 2)
     touch.notePalmNeighbor(mm: 22, size: nil)
-    touch.notePalmNeighbor(mm: 400, size: 9)
+    touch.notePalmNeighbor(mm: 400, size: 12)
     expect(touch.palmNeighborSpacingMM == [1, 0, 0, 1, 0, 1], "palm neighbors bucket by mm")
-    expect(touch.palmNeighborSize == [0, 0, 1, 0, 0, 1], "sizes bucket, capped at 5, unsized skipped")
+    expect(touch.palmNeighborSize == [0, 0, 1, 0, 0, 0, 0, 0, 0, 1], "sizes bucket, capped at 9, unsized skipped")
 }
 
 do {

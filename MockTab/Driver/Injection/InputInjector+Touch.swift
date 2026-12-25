@@ -13,8 +13,11 @@ import TabletKit
 // `pen`'s.
 extension InputInjector {
 
-    /// Whether a touch gesture or three-finger drag still needs its end.
-    var hasOpenTouch: Bool { touchTracker.mode != .idle || touchDragPosition != nil }
+    /// Whether a touch gesture or three-finger drag still needs its end, or a
+    /// palm is being ignored, which must not outlast touch being turned off.
+    var hasOpenTouch: Bool {
+        touchTracker.mode != .idle || touchDragPosition != nil || touchPalmRejector.isRejecting
+    }
 
     /// Ends touch as a lift of every finger would, for a tablet that's gone.
     /// Left open, a gesture made the next touch do nothing.
@@ -79,6 +82,8 @@ extension InputInjector {
             touchMomentumTail.stop()
             releaseTouchDrag(snapshot: snap)
             penHandGuard.endTouch()
+            touchPalmRejector.reset()
+            touchSequenceTainted = false
             return
         }
 
@@ -156,17 +161,18 @@ extension InputInjector {
         // the calibrated touch families it keeps a simultaneous finger and rejects
         // only the palm-sized contact; other tablets pass through until they
         // have calibrated thresholds.
+        let mmPerUnitX = cachedTouchWidthMM / Double(cachedTouchMaxX)
+        let mmPerUnitY = cachedTouchHeightMM / Double(cachedTouchMaxY)
         let filtered = touchPalmRejector.filter(
             contacts: contacts.map {
-                (id: $0.id, major: $0.contactArea, minor: $0.contactMinor)
+                (id: $0.id, major: $0.contactArea, minor: $0.contactMinor,
+                 mm: CGPoint(x: Double($0.x) * mmPerUnitX, y: Double($0.y) * mmPerUnitY))
             },
             productID: effectiveTouchPID,
             keep: touchTracker.dragFingerIDs)
         let presentIDs = Set(contacts.map(\.id))
         touchPenHeldIDs.formIntersection(presentIDs)
         let acceptedIDs = filtered.acceptedIDs.subtracting(touchPenHeldIDs)
-        let mmPerUnitX = cachedTouchWidthMM / Double(cachedTouchMaxX)
-        let mmPerUnitY = cachedTouchHeightMM / Double(cachedTouchMaxY)
         if let first = contacts.first {
             penHandGuard.note(
                 first: (first.id, CGPoint(x: Double(first.x) * mmPerUnitX, y: Double(first.y) * mmPerUnitY)),
