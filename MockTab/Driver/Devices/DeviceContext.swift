@@ -527,7 +527,7 @@ final class DeviceContext: ObservableObject, Identifiable {
                 guard let self, value >= 0, let device = self.tabletDevice else { return }
                 // Entering Custom mode re-applies any contrast/gamma the user
                 // already set, since presets don't accept those writes.
-                let customMode = self.isCustomColorMode
+                let customMode = value == TabletSettings.displayColorModeCustomIndex
                 let contrast = self.settings.displayContrast
                 let gamma = self.settings.displayGamma
                 self.onHIDThread(device) { device in
