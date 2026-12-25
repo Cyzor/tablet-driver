@@ -135,8 +135,10 @@ extension InputInjector {
         let rawPoint: CGPoint
         if snap.relativeCursorMovement {
             if point.inProximity {
+                let cursor = currentCursorPosition()
+                adoptPointerMovedElsewhere(cursor)
                 rawPoint = displayMapper.resolveRelativePoint(
-                    point, snapshot: snap, currentCursorPosition: currentCursorPosition(),
+                    point, snapshot: snap, currentCursorPosition: cursor,
                     deviceProductID: deviceProductID)
             } else {
                 // An out-of-range report's position is unreliable and would
@@ -156,6 +158,27 @@ extension InputInjector {
         return rawPoint
     }
 
+    /// Relative mode starts over from `cursor` when another device moved the
+    /// pointer while the pen rested. Posts nothing, so a resting pen doesn't
+    /// tug at a pointer still on the move.
+    private func adoptPointerMovedElsewhere(_ cursor: CGPoint) {
+        guard lastProximity, !anyButtonHeld, hoverDragButton == nil, !panScroll.isActive,
+            DisplayMapper.pointerMovedElsewhere(
+                cursor, lastSent: lastDeltaOrigin,
+                sinceSent: ProcessInfo.processInfo.systemUptime - lastDeltaOriginAt)
+        else { return }
+        displayMapper.clearRelativeAnchor()
+        lastDeltaOrigin = cursor
+        lastPostedPoint = cursor
+        // The smoother then takes the new point as is instead of gliding there.
+        lastSmoothingFrameTime = 0
+    }
+
+    private var anyButtonHeld: Bool {
+        pen.lastTipDown || pen.lastButton1Down || pen.lastButton2Down || pen.lastButton3Down
+            || lastMiddleDown || usbMouseLeftHeld || lastUSBMouseMask != 0
+    }
+
     /// Xencelabs pens drop out of range for single reports. Returns true when
     /// this report's exit was deferred and `inject` should stop here.
     private func deferXencelabsProximityExit(point: TabletPoint, snap: InjectionSnapshot) -> Bool {
@@ -170,9 +193,6 @@ extension InputInjector {
                 }
             } else if lastProximity && proximityExitDebounceTimer == nil {
                 // A held button gets the long safety-net delay instead.
-                let anyButtonHeld =
-                    pen.lastTipDown || pen.lastButton1Down || pen.lastButton2Down || pen.lastButton3Down
-                    || lastMiddleDown || usbMouseLeftHeld || lastUSBMouseMask != 0
                 let delay = anyButtonHeld
                     ? proximityExitHeldButtonSafetyInterval : proximityExitDebounceInterval
                 if anyButtonHeld {

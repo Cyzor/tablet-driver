@@ -328,8 +328,22 @@ enum DisplayRegionTestRunner {
         expect(moved.x.isFinite && moved.x > start.x, "real range afterward: relative cursor moves")
     }
 
+    /// A pointer another device moved while the pen rested becomes the new
+    /// start; one whose reading only trails MockTab's own move doesn't.
+    static func testPointerMovedElsewhere() {
+        let sent = CGPoint(x: 700, y: 400), away = CGPoint(x: 200, y: 200)
+        func moved(_ p: CGPoint, _ last: CGPoint?, _ pause: TimeInterval) -> Bool {
+            DisplayMapper.pointerMovedElsewhere(p, lastSent: last, sinceSent: pause)
+        }
+        expect(moved(away, sent, 0.5), "moved while the pen rested")
+        expect(!moved(away, sent, 0.005), "reading trails a move just sent")
+        expect(!moved(CGPoint(x: 701, y: 401), sent, 0.5), "rounding isn't a move")
+        expect(moved(away, nil, 0.5), "a finger moved it")
+    }
+
     static func main() {
         testZeroRangeMapsNowhere()
+        testPointerMovedElsewhere()
         testDefaultRegionIsWholeDisplay()
         testPartialRegionNarrowsIntoSubRect()
         testOffsetRegionTranslatesOrigin()

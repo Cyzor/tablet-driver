@@ -323,6 +323,15 @@ struct DisplayMapper {
         return step.posted
     }
 
+    /// Whether something other than the pen moved the pointer since MockTab
+    /// last sent it to `lastSent` (nil after a finger did). The pointer's
+    /// reading trails a move just sent, so only a pause makes it trustworthy.
+    static func pointerMovedElsewhere(_ cursor: CGPoint, lastSent: CGPoint?, sinceSent: TimeInterval) -> Bool {
+        guard sinceSent > 0.12 else { return false }
+        guard let lastSent else { return true }
+        return hypot(cursor.x - lastSent.x, cursor.y - lastSent.y) > 2
+    }
+
     /// One relative move from `base`. `carried` stays on the display it
     /// lands on, or stops at the edge of the one it's leaving where no other
     /// continues, as a mouse does. It's unpinned, so slow motion can leave

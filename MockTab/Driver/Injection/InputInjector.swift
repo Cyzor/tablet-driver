@@ -649,7 +649,10 @@ final class InputInjector: @unchecked Sendable {
     /// Where the last pointer event went, or nil to read the pointer. Pan
     /// View moves `lastPostedPoint` with the pen while the pointer stays put,
     /// so deltas start from here.
-    var lastDeltaOrigin: CGPoint?
+    var lastDeltaOrigin: CGPoint? {
+        didSet { lastDeltaOriginAt = ProcessInfo.processInfo.systemUptime }
+    }
+    private(set) var lastDeltaOriginAt: TimeInterval = 0
     var lastPostedPressure: Double = -1.0
     var lastPostedRotation: Double = 0.0
     var hasPostedPoint = false
