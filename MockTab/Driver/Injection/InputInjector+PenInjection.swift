@@ -96,7 +96,7 @@ extension InputInjector {
         lastPanScrollFrameTime = panNow
         if panScroll.isActive {
             FlightRecorder.shared.mark(.panHeld)
-            if !panScroll.hasBegun {
+            if panScroll.awaitsFirstScroll {
                 panScroll.adopt(reverse: tool.panScrollReverse, speed: tool.panScrollSpeed)
                 panScrollCoasts = tool.panScrollMomentum
             }

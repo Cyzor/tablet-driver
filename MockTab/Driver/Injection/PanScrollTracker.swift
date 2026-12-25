@@ -38,7 +38,7 @@ struct PanScrollTracker {
     private(set) var isActive = false
 
     /// Whether this gesture's `.began` has gone out (see `engage`).
-    private(set) var hasBegun = false
+    private var hasBegun = false
 
     /// Screen position from the previous frame while active; the scroll delta
     /// is `current - last`. Nil on the first frame after engage/resume so a
@@ -182,12 +182,16 @@ struct PanScrollTracker {
         return .scroll(dx: 0, dy: 0, phase: .mayBegin)
     }
 
-    /// Takes the direction and speed of the pen that's moving, until the pan
-    /// starts to scroll. A key on another device can go down before the pen
+    /// Whether this hold hasn't scrolled yet. A turn to the other axis
+    /// restarts the gesture but not the hold, so it stays false.
+    var awaitsFirstScroll: Bool { isActive && mayBeginOpen }
+
+    /// Takes the direction and speed of the pen that's moving, until the hold
+    /// first scrolls. A key on another device can go down before the pen
     /// arrives, when the settings at hand are the last pen's.
     mutating func adopt(reverse: Bool, speed newSpeed: Double) {
         let newSign = reverse ? -1.0 : 1.0, newSpeed = max(0.05, newSpeed)
-        guard isActive, !hasBegun, newSign != sign || newSpeed != speed else { return }
+        guard awaitsFirstScroll, newSign != sign || newSpeed != speed else { return }
         // `.began` carries the travel so far, so it has to turn too.
         let change = (newSign * newSpeed) / (sign * speed)
         accumX *= change

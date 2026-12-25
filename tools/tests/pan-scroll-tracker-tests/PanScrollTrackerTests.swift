@@ -385,6 +385,16 @@ private func testMovingPenDecidesDirection() {
         if case .scroll(_, let dy, _) = t.process(screen: CGPoint(x: 0, y: Double(i)), dt: frameDt) { after += dy }
     }
     expect(after < 0, "a pan already scrolling keeps its direction: \(after)")
+    // Turning to the other axis restarts the gesture, not the hold.
+    var sideways = 0.0, restarts = 0
+    for i in 0..<120 {
+        t.adopt(reverse: false, speed: 1.0)
+        guard case .scroll(let dx, _, let phase) = t.process(screen: CGPoint(x: Double(i) * 2, y: 79), dt: frameDt)
+        else { continue }
+        sideways += dx
+        if phase == .began { restarts += 1 }
+    }
+    expect(restarts == 1 && sideways < 0, "nor does a turn change it: \(restarts), \(sideways)")
 }
 
 @main
