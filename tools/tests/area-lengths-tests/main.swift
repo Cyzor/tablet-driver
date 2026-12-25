@@ -41,4 +41,15 @@ expect(lengths.fraction(fromTyped: "-5 mm", horizontal: true) == nil, "negative 
 let unknown = AreaLengths(surfaceMM: nil)
 expect(near(unknown.fraction(fromTyped: "40 mm", horizontal: true), 0.4), "an unknown surface reads units as percent")
 
+// Shape names, either way around and within 1%.
+for (w, h, name) in [
+    (16.0, 9.0, "16:9"), (16, 10, "16:10"), (3, 2, "3:2"), (4, 3, "4:3"), (5, 4, "5:4"), (1, 1, "1:1"),
+    (21, 9, "21:9"), (9, 16, "9:16"), (2, 3, "2:3"), (1.005, 1, "1:1"),
+] {
+    expect(AreaLengths.shapeName(aspect: w / h) == name, "\(w) by \(h) is \(name)")
+}
+for aspect in [1.05, 2.0, 0, -1, .nan, .infinity] {
+    expect(AreaLengths.shapeName(aspect: aspect) == nil, "\(aspect) has no name")
+}
+
 finish()

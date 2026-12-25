@@ -300,6 +300,27 @@ private func testCapabilityFlagIsAbsentFromEncodedForm() {
 
 // MARK: - Speed
 
+/// Choosing another action resets the slot's speed and label; choosing the
+/// same one again leaves them alone.
+private func testChangingAnActionResetsSpeedAndLabel() {
+    var slot = ControlSlot(label: "Mine", action: .zoom, speed: 3)
+    let before = slot
+    slot.setAction(.zoom)
+    expect(slot == before, "the same action changes nothing")
+    slot.setAction(.rotate)
+    expect(slot.action == .rotate && slot.label == ControlSlot.Action.rotate.displayLabel, "a new action names the slot")
+    expect(slot.speed == ControlSlot.Action.rotate.defaultSpeedOnSwitch, "and takes its own speed: \(slot.speed)")
+    let changes: [(inout ControlSlot) -> Void] = [
+        { $0.id = UUID() }, { $0.label = "Other" }, { $0.speed = 9 }, { $0.action = .scroll },
+        { $0.cwBinding = .middleClick }, { $0.ccwBinding = .middleClick },
+    ]
+    for change in changes {
+        var other = before
+        change(&other)
+        expect(other != before, "slots that differ in one part aren't equal")
+    }
+}
+
 /// A file can hold any number, and the driver turns lines into whole ones.
 func testSpeedStaysWithinWhatTheDriverCanPlay() {
     for (saved, played) in [(0, 0), (0.25, 0.25), (3, 3), (20, 20), (1e300, 20), (-1e300, -20)] {
@@ -333,5 +354,6 @@ testRotarySetRoundTrips()
 testCapabilityFlagIsAbsentFromEncodedForm()
 testDamagedActiveModeDecodes()
 testSpeedStaysWithinWhatTheDriverCanPlay()
+testChangingAnActionResetsSpeedAndLabel()
 
 finish()

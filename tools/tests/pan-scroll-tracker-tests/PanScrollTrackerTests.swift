@@ -359,6 +359,33 @@ private func testReleaseWithoutMotionCancels() {
     expect(speed(t.releaseVelocity) == 0, "release without a .began must not coast")
 }
 
+/// A pan scrolls by its speed, both ways, and Reverse only turns it around.
+/// The coast after a flick does the same.
+private func testSpeedAndReverseScaleTheScroll() {
+    func pan(sideways: Bool, reverse: Bool, speed: Double) -> (scrolled: Double, coast: Double) {
+        var t = PanScrollTracker(), total = 0.0
+        _ = t.engage(reverse: reverse, speed: speed)
+        for i in 0..<40 {
+            let along = Double(i) * 8
+            if case .scroll(let dx, let dy, _) = t.process(
+                screen: sideways ? CGPoint(x: along, y: 0) : CGPoint(x: 0, y: along), dt: frameDt) {
+                total += sideways ? dx : dy
+            }
+        }
+        _ = t.disengage()
+        return (total, sideways ? t.releaseVelocity.dx : t.releaseVelocity.dy)
+    }
+    for sideways in [false, true] {
+        let base = pan(sideways: sideways, reverse: false, speed: 1)
+        let fast = pan(sideways: sideways, reverse: false, speed: 2.5)
+        let back = pan(sideways: sideways, reverse: true, speed: 1)
+        expect(base.scrolled > 0 && base.coast > 0, "scrolls and coasts with the pen")
+        expect(abs(fast.scrolled / base.scrolled - 2.5) < 0.05, "speed scales the scroll: \(fast.scrolled / base.scrolled)")
+        expect(abs(fast.coast / base.coast - 2.5) < 0.05, "and the coast: \(fast.coast / base.coast)")
+        expect(abs(back.scrolled + base.scrolled) < 0.001 && abs(back.coast + base.coast) < 0.001, "Reverse mirrors both")
+    }
+}
+
 /// A key pressed before its pen arrives starts with the last pen's settings.
 /// The pen that moves decides, until the pan scrolls; after that nothing
 /// turns it around.
@@ -401,6 +428,7 @@ private func testMovingPenDecidesDirection() {
 enum PanScrollTrackerTestRunner {
     static func main() {
         testMovingPenDecidesDirection()
+        testSpeedAndReverseScaleTheScroll()
         testBeganCarriesFirstMotion()
         testReleaseWithoutMotionCancels()
         testContactJoltDoesNotSetBeganAxis()

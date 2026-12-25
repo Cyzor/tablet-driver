@@ -341,7 +341,50 @@ enum DisplayRegionTestRunner {
         expect(moved(away, nil, 0.5), "a finger moved it")
     }
 
+    /// The largest centered shape inside a rectangle, and how a crop turns
+    /// with the tablet.
+    static func testShapesStayCentered() {
+        let wide = CGRect(x: 100, y: 50, width: 2000, height: 1000)
+        expect(DisplayMapper.aspectFitRect(wide, aspect: 1) == CGRect(x: 600, y: 50, width: 1000, height: 1000), "narrower shape")
+        expect(DisplayMapper.aspectFitRect(wide, aspect: 4) == CGRect(x: 100, y: 300, width: 2000, height: 500), "wider shape")
+        expect(DisplayMapper.aspectFitRect(wide, aspect: 0) == wide, "no shape, no change")
+
+        // 2:1 surface onto a square screen, then a square one onto 2:1.
+        let narrow = DisplayMapper.proportionalCrop(
+            areaX: 0, areaY: 0, areaW: 2000, areaH: 1000, effMaxX: 2000, effMaxY: 1000, surfaceAspect: 2, displayAspect: 1)
+        expect(narrow == (500, 0, 1000, 1000), "surface wider than the screen: \(narrow)")
+        let low = DisplayMapper.proportionalCrop(
+            areaX: 0, areaY: 0, areaW: 1000, areaH: 1000, effMaxX: 1000, effMaxY: 1000, surfaceAspect: 1, displayAspect: 2)
+        expect(low == (0, 250, 1000, 500), "surface taller than the screen: \(low)")
+
+        let crop = DisplayMapper.orientedCropRect(
+            areaX: 0, areaY: 0, areaWidth: 0.25, areaHeight: 0.5, orientation: .landscapeFlipped)
+        expect(crop == (0.75, 0.5, 0.25, 0.5), "a flipped tablet's corner moves to the opposite one: \(crop)")
+    }
+
+    /// The parallax offset moves the point, which stops at the screen's edges.
+    static func testParallaxOffsetMovesThePoint() {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard bounds.width > 100 else { return }
+        func map(_ x: Int, _ y: Int, _ snapshot: InjectionSnapshot) -> CGPoint? {
+            var mapper = DisplayMapper()
+            return mapper.mapToScreen(
+                TabletPoint(
+                    x: x, y: y, maxX: 1000, maxY: 1000, pressure: 0, maxPressure: 1, tiltX: 0, tiltY: 0,
+                    penButton1: false, penButton2: false, eraser: false, inProximity: true, hoverDistance: 0),
+                snapshot: snapshot, deviceProductID: 0)
+        }
+        let nudged = InjectionSnapshot.fixture(parallaxOffsetX: 10, parallaxOffsetY: -5)
+        let p = map(500, 500, nudged) ?? .zero
+        expect(abs(p.x - bounds.midX - 10) < 0.01 && abs(p.y - bounds.midY + 5) < 0.01, "parallax offset adds: \(p)")
+        let far = InjectionSnapshot.fixture(parallaxOffsetX: 1e6, parallaxOffsetY: -1e6)
+        expect(map(500, 500, far) == CGPoint(x: bounds.maxX, y: bounds.minY), "and stops at the edges")
+        expect(map(-50, 2000, .fixture()) == CGPoint(x: bounds.minX, y: bounds.maxY), "past the active area is its edge")
+    }
+
     static func main() {
+        testShapesStayCentered()
+        testParallaxOffsetMovesThePoint()
         testZeroRangeMapsNowhere()
         testPointerMovedElsewhere()
         testDefaultRegionIsWholeDisplay()

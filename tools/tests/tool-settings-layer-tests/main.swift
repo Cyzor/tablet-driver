@@ -160,6 +160,21 @@ MainActor.assumeIsolated {
         && penAfterMouse.penButton3Binding == .none, "a mouse's reset leaves the pen its own actions")
     mouse.storedBindings = actions
     expect(mouse.penButton1Binding == .middleClick, "undoing a reset restores the stored action")
+
+    // Pressure below the click threshold is no contact; the rest stretches to
+    // the full range.
+    do {
+        let pen = serialPen("0xE")
+        pen.pressureCurve = .linear
+        pen.pressureThreshold = 0
+        let plain = pen.pressureLUT
+        expect(plain.count == 256 && plain[0] == 0 && abs(plain[255] - 1) < 1e-6 && abs(plain[128] - 128.0 / 255) < 0.01,
+               "a linear curve passes pressure through")
+        pen.pressureThreshold = 0.2
+        let raised = pen.pressureLUT
+        expect(raised[51] == 0 && raised[52] > 0 && raised[52] < 0.02, "contact starts at the threshold: \(raised[51]), \(raised[52])")
+        expect(abs(raised[255] - 1) < 1e-6 && abs(raised[153] - 0.5) < 0.01, "the rest covers the full range: \(raised[153])")
+    }
 }
 
 ud.removePersistentDomain(forName: domain)

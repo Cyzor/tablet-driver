@@ -45,6 +45,30 @@ private func testExactScaleTranslate() {
     expect(maxRes < 1e-9, "clean data should fit with ~zero residual, got \(maxRes)")
 }
 
+/// Each coefficient does its own part, including the perspective ones.
+private func testTransformsUseEveryCoefficient() {
+    let p = (0.4, 0.7)
+    let a = CalibrationEntry.applyAffine([2, 3, 5, 7, 11, 13], to: p)
+    expectClose(a.0, 2 * 0.4 + 3 * 0.7 + 5, 1e-12, "affine x")
+    expectClose(a.1, 7 * 0.4 + 11 * 0.7 + 13, 1e-12, "affine y")
+    let h = CalibrationEntry.applyHomography([2, 3, 5, 7, 11, 13, 0.5, 0.25], to: p)
+    let w = 0.5 * 0.4 + 0.25 * 0.7 + 1
+    expectClose(h.0, a.0 / w, 1e-12, "perspective x")
+    expectClose(h.1, a.1 / w, 1e-12, "perspective y")
+    let r = CalibrationEntry.residuals(transform: .none, samples: [sample(0.1, 0.1, 0.4, 0.5)])
+    expectClose(r[0], 0.5, 1e-12, "a residual is the straight distance")
+}
+
+/// Two taps are enough for a scale and an offset.
+private func testTwoSamplesFit() {
+    let c = CalibrationEntry.fitScaleTranslate(samples: [sample(0.1, 0.2, 0.2, 0.3), sample(0.9, 0.8, 0.8, 0.8)])
+    expect(c != nil && CalibrationEntry.fitScaleTranslate(samples: [sample(0, 0, 0, 0)]) == nil, "two samples fit; one doesn't")
+    guard let c else { return }
+    expectClose(c[0], 0.8 / 0.6, 1e-9, "x scale")
+    expectClose(c[2], 0.5 - 0.5 * 0.8 / 0.6, 1e-9, "x offset")
+    expectClose(c[4], 1.2, 1e-9, "y scale")
+}
+
 /// A wild per-axis scale (here ~5×, well outside scaleBounds) must be rejected in
 /// favor of unit scale, while the translation term is still corrected.
 private func testOutOfRangeScaleRejected() {
@@ -122,6 +146,8 @@ private func testSavedHomographyApplies() {
 @main
 enum CalibrationTestRunner {
     static func main() {
+        testTransformsUseEveryCoefficient()
+        testTwoSamplesFit()
         testExactScaleTranslate()
         testOutOfRangeScaleRejected()
         testDegenerateSpreadFallsBack()
