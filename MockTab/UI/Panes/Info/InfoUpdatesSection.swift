@@ -279,7 +279,7 @@ struct InfoUpdatesSection: View {
                                 title: String(localized: "Couldn't reach mocktab.org", comment: "Updates section title when the check or download failed to connect"),
                                 subtitle: lastCheckedText,
                                 action: UpdateAction(label: String(localized: "Try Again", comment: "Button in the Updates section: repeat the check"),
-                                                     run: { updates.check(manual: true) }),
+                                                     run: { updates.check(manual: true, snapshot: updates.lastCheckWantedSnapshot) }),
                                 link: UpdateAction(label: String(localized: "Open Update Page", comment: "Button in the Updates section: check on the website instead"),
                                                    run: { updates.openUpdatePage() }))
         case .downloadFailed(let offer, let host, _):

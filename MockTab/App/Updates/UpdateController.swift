@@ -102,6 +102,8 @@ final class UpdateController: ObservableObject {
     }
 
     private var helper: Process?
+    /// So Try Again repeats the check that failed.
+    private(set) var lastCheckWantedSnapshot = false
     /// Counts helpers started, and the last one canceled.
     private var helperRun = 0, canceledRun = 0
     private var installOnQuit = false
@@ -263,7 +265,10 @@ final class UpdateController: ObservableObject {
         }
         // An automatic check never replaces what's on screen unless it finds
         // something, and never shows a failure.
-        if manual { phase = .checking }
+        if manual {
+            phase = .checking
+            lastCheckWantedSnapshot = snapshot
+        }
         let args = ["check", "--running", runningLabel, "--feed", feedURL] + (snapshot ? ["--snapshot"] : [])
         runHelper(args) { [weak self] line in
             guard let self else { return }
