@@ -272,7 +272,30 @@ do {
     apply(A.writes(file, rows: A.plan(file, domain: clash), domain: clash, dateLabel: "Dec 2"), to: &clash)
     let profileNames = A.jsonList(clash["device-0xFA._presets"]).compactMap { $0["name"] as? String }.sorted()
     expectEqual(profileNames, ["Kid", "Kid (Dec 2)"], "a recreated profile of the same name: the file's copy gets the date")
+
+    // The file's Kid, imported under a dated name, keeps it the second time.
+    apply(A.writes(file, rows: A.plan(file, domain: clash), domain: clash, dateLabel: "Dec 3"), to: &clash)
+    expectEqual(A.jsonList(clash["device-0xFA._presets"]).compactMap { $0["name"] as? String }.sorted(),
+                ["Kid", "Kid (Dec 2)"], "importing again leaves both names alone")
 } catch { expect(false, "matching: \(error)") }
+
+do {
+    // Two tablets of one model in the file, one of them known here.
+    let env: [String: Any] = ["format": "mocktab-configuration", "version": 3, "tablets": ["Travel", "Desk"].map {
+        ["identity": ["productID": "0xFA", "model": "Cintiq 22HD", "nickname": $0, "serial": "S-" + $0],
+         "settings": ["dragThreshold": $0 == "Desk" ? 1 : 2]]
+    }]
+    let file = try A.read(JSONSerialization.data(withJSONObject: env))
+    let d: [String: Any] = [
+        "_knownTablets": A.jsonData([["id": 0xFA, "nickname": "Desk", "modelName": "Cintiq 22HD", "usbSerial": "S-Desk"]]),
+        "device-0xFA.dragThreshold": 9,
+    ]
+    let rows = A.plan(file, domain: d)
+    let desk = rows.first { $0.tablet.nickname == "Desk" }, travel = rows.first { $0.tablet.nickname == "Travel" }
+    expect(desk?.match == .serial && desk?.prefix == "device-0xFA." && desk?.selected == true,
+           "the tablet that's here matches itself, though listed second")
+    expect(travel?.match == A.Row.Match.none && travel?.prefix != desk?.prefix, "the other one is new")
+} catch { expect(false, "two of one model: \(error)") }
 
 // MARK: - Many tablets
 

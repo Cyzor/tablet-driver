@@ -42,6 +42,22 @@ extension ConfigurationArchive {
                     arrangement: ConfigurationArchive.Arrangement(layer: ConfigurationArchive.Layer(settings: clean($0.values))))
             }
             t.activeProfileIndex = e.profiles.firstIndex(where: \.active)
+            for i in t.profiles.indices {
+                var values = t.profiles[i].arrangement.layer.settings
+                // Orientation and calibration went into the profile in use;
+                // now only the tablet has them.
+                for key in values.keys.filter({ SettingKey.named($0)?.group == .hardware }) {
+                    let value = values.removeValue(forKey: key)
+                    if i == t.activeProfileIndex { t.base.layer.settings[key] = value }
+                }
+                t.profiles[i].arrangement.layer.settings = values
+                // A pen's own value came before the profile's. It still does
+                // when the profile holds it for that pen.
+                for (pen, own) in t.base.layer.pens {
+                    let covered = own.filter { values[$0.key] != nil && SettingKey.named($0.key)?.group == .pen }
+                    if !covered.isEmpty { t.profiles[i].arrangement.layer.pens[pen] = covered }
+                }
+            }
             tablets.append(t)
         }
         var file = ConfigurationArchive.File(created: ISO8601DateFormatter().date(from: plan.sourceDate), build: "",

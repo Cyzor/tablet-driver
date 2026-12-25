@@ -588,16 +588,33 @@ enum ConfigurationArchive {
         let locals = localTablets(domain)
         var used: Set<String> = []
         var rows: [Row] = []
-        for (i, var t) in file.tablets.enumerated() {
+        let tablets = file.tablets.map { t in
+            var t = t
             t.productID = canonical(t.productID, t.vendorID)
+            return t
+        }
+        // Every tablet that's here for certain takes its place before any
+        // goes by model, or two of one model would trade settings.
+        var certain: [Int: (Row.Match, LocalTablet)] = [:]
+        func claim(_ kind: Row.Match, _ matches: (Tablet, LocalTablet) -> Bool) {
+            for (i, t) in tablets.enumerated() where certain[i] == nil {
+                guard let l = locals.first(where: { $0.productID == t.productID && !used.contains($0.prefix) && matches(t, $0) })
+                else { continue }
+                certain[i] = (kind, l)
+                used.insert(l.prefix)
+            }
+        }
+        claim(.serial) { t, l in
+            guard let s = t.serial, !s.isEmpty else { return false }
+            return l.serial?.caseInsensitiveCompare(s) == .orderedSame
+        }
+        claim(.token) { t, l in t.token != nil && l.token == t.token }
+        for (i, t) in tablets.enumerated() {
             let same = locals.filter { $0.productID == t.productID && !used.contains($0.prefix) }
             var match = Row.Match.none
             var local: LocalTablet?
-            if let s = t.serial, !s.isEmpty,
-               let l = same.first(where: { $0.serial?.caseInsensitiveCompare(s) == .orderedSame }) {
-                (match, local) = (.serial, l)
-            } else if let tok = t.token, let l = same.first(where: { $0.token == tok }) {
-                (match, local) = (.token, l)
+            if let known = certain[i] {
+                (match, local) = (known.0, known.1)
             } else if let l = same.first(where: { $0.instance == nil }) ?? same.first {
                 // Leftover settings with no listed unit aren't another tablet:
                 // the file's takes their place, checked.
@@ -749,7 +766,11 @@ enum ConfigurationArchive {
                 var held = Set(prof.arrangement.layer.settings.filter { !($0.value is NSNull) }.keys)
                 if let j = localProfiles.firstIndex(where: { localID($0) == id }) {
                     if file.partial { held.formUnion(localProfiles[j]["overriddenKeys"] as? [String] ?? []) }
-                    entry["name"] = prof.name
+                    // A name a profile only this Mac has took since stays its own.
+                    let isTaken = localProfiles.contains {
+                        $0["name"] as? String == prof.name && !profileIDs.values.contains(localID($0))
+                    }
+                    entry["name"] = isTaken ? localProfiles[j]["name"] : prof.name
                     entry["overriddenKeys"] = held.sorted()
                     localProfiles[j] = entry
                 } else {

@@ -147,7 +147,7 @@ struct LegacyConfigurationReader {
             if let v = region["height"] as? Double, v.isFinite, v > 0, v <= 1 { values["displayRegionHeight"] = v }
         }
         if let v = s["smoothing"] as? Double, v.isFinite, v >= 0, v <= 1 { values["smoothingStrength"] = v }
-        if let v = s["doubleClickDistance"] as? Double, v.isFinite, v > 0, v <= 200 { values["doubleClickDistance"] = v }
+        if let v = s["doubleClickDistance"] as? Double, v.isFinite, v >= 0, v <= 200 { values["doubleClickDistance"] = v }
         if let v = s["invertRotation"] as? Bool { values["invertRotation"] = v }
         if let v = s["relativeCursorMovement"] as? Bool { values["relativeCursorMovement"] = v }
         if let v = s["requireContact"] as? Int { values["requireContact"] = v }

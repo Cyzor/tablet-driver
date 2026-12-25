@@ -163,7 +163,31 @@ func checkImport() throws {
            "import: the app override writes its values and no retired one")
 }
 
+/// With a profile in use, older versions kept orientation and calibration in
+/// it, and a pen's own settings came before the profile's.
+@MainActor func checkProfileInUse() throws {
+    let file = A.fromOlderFormat(try plan(#"""
+    { "version": 2, "exportedAt": "2026-03-04T05:06:07Z", "tablets": [ {
+      "productID": "0xFA", "modelName": "Cintiq 22HD", "usbSerial": "RIG00001",
+      "settings": { "doubleClickDistance": 0 },
+      "profiles": [
+        { "name": "Work", "active": true,
+          "settings": { "tabletOrientation": "Portrait", "tabletOrientationKey": 1, "calibrationJSON": "[]", "smoothingStrength": 0.1, "dragThreshold": 4 } },
+        { "name": "Spare", "settings": { "tabletOrientation": "Landscape", "tabletOrientationKey": 2, "dragThreshold": 5 } } ],
+      "tools": [ { "id": "0xB523D239", "kind": "Pro Pen 2", "settings": { "smoothingStrength": 0.6 } } ]
+    } ] }
+    """#))
+    let tablet = file.tablets[0], base = tablet.base.layer.settings
+    let work = tablet.profiles[0].arrangement.layer, spare = tablet.profiles[1].arrangement.layer
+    expect(same(base["tabletOrientation"], 1) && base["calibrationJSON"] is String, "the profile in use sets the tablet's orientation and calibration")
+    expect(work.settings["tabletOrientation"] == nil && spare.settings["tabletOrientation"] == nil, "no profile holds them")
+    expect(same(work.settings["dragThreshold"], 4) && same(spare.settings["dragThreshold"], 5), "profiles keep the rest")
+    expect(same(work.pens["0xB523D239"]?["smoothingStrength"], 0.6) && spare.pens.isEmpty, "the pen's own value still comes first")
+    expect(base["doubleClickTravel"] != nil, "a Double-Click Distance of Off arrives: \(base)")
+}
+
 MainActor.assumeIsolated {
+    do { try checkProfileInUse() } catch { expect(false, "profile in use: \(error)") }
     do { try checkConversion() } catch { expect(false, "older file: \(error)") }
     do { try checkImport() } catch { expect(false, "older import: \(error)") }
     // A version no Int can hold is refused instead of crashing.
