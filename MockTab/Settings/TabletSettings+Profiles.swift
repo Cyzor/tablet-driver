@@ -255,6 +255,13 @@ extension TabletSettings {
         ["proportionalMapping", "targetDisplayIndex"].allSatisfy { ud.object(forKey: devicePrefix + $0) == nil }
     }
 
+    /// Maps a pen display that has no screen yet to its own, once that screen
+    /// is there. Its USB often comes up seconds before its picture.
+    func mapNewPenDisplay() {
+        guard hasNoDisplayMapping, let screen = penDisplayLocator?() else { return }
+        applyPenDisplayDefaults(display: screen)
+    }
+
     /// Applies pen-display defaults for the first connection of a pen display:
     /// map to its own screen, with proportional mapping off because the
     /// digitizer covers the screen exactly and correction would add dead zones.

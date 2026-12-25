@@ -662,10 +662,14 @@ final class DeviceContext: ObservableObject, Identifiable {
             .store(in: &snapshotCancellables)
 
         // Span and Toggle Display save their screens by UUID, and the snapshot
-        // holds those connected when it was built.
+        // holds those connected when it was built. A new pen display's own
+        // screen may be the one that just arrived.
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: RunLoop.main)
-            .sink { _ in rebuild() }
+            .sink { [weak self] _ in
+                self?.settings.mapNewPenDisplay()
+                rebuild()
+            }
             .store(in: &snapshotCancellables)
 
         // A key's label can name a file, whose name from Finder arrives later.

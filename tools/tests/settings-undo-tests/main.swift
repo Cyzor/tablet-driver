@@ -519,6 +519,21 @@ MainActor.assumeIsolated {
         expect(!s.hasNoDisplayMapping, "but a choice of its own is kept")
     }
 
+    // 15b. A new pen display's picture can come up after its USB.
+    do {
+        let s = fresh(0x034F)
+        var screen: CGDirectDisplayID?
+        s.penDisplayLocator = { screen }
+        s.mapNewPenDisplay()
+        expect(s.hasNoDisplayMapping && s.proportionalMapping, "nothing changes while its screen is missing")
+        screen = CGMainDisplayID()
+        s.mapNewPenDisplay()
+        expect(!s.hasNoDisplayMapping && !s.proportionalMapping, "it's mapped once the screen is there")
+        s.targetDisplayIndex = 0; s.proportionalMapping = true
+        s.mapNewPenDisplay()
+        expect(s.targetDisplayIndex == 0 && s.proportionalMapping, "and a later choice stays")
+    }
+
     // 16. Default keys on a turned tablet sit where a turn would carry them.
     do {
         let s = fresh(0x0358)

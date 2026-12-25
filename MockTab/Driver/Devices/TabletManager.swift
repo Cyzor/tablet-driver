@@ -734,10 +734,7 @@ final class TabletManager: ObservableObject {
         }
         context.settings.migrateTargetDisplayUUID()
 
-        // First connection of a pen display: map it to its own screen.
-        if context.settings.hasNoDisplayMapping, let screen = context.settings.penDisplayLocator?() {
-            context.settings.applyPenDisplayDefaults(display: screen)
-        }
+        context.settings.mapNewPenDisplay()
 
         // A dongle still pairing must never become the active context.
         if activeContext == nil && !isDongleAwaitingPairing(productID: productID) {
