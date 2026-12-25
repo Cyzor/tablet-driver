@@ -56,6 +56,9 @@ func checkWriter(_ report: Report, _ expect: (Bool, String) -> Void) {
     ])
     seed[pp + "smoothingStrength"] = 0.7
     seed[pp + coveredOnly] = "old"
+    // A pen's own values for Paint would come before the import's.
+    seed[pp + "tool-0x12345678." + coveredOnly] = "old"
+    seed[pp + "tool-0x12345678.smoothingStrength"] = 0.7
     ud.removePersistentDomain(forName: domain)
     ud.setPersistentDomain(seed, forName: domain)
     defer { ud.removePersistentDomain(forName: domain) }
@@ -71,6 +74,9 @@ func checkWriter(_ report: Report, _ expect: (Bool, String) -> Void) {
 
     WacomWriter.apply(plan, domain: domain)
     let after = UserDefaults(suiteName: domain)?.persistentDomain(forName: domain) ?? [:]
+
+    expect(after[pp + "tool-0x12345678." + coveredOnly] == nil && after[pp + "tool-0x12345678.smoothingStrength"] as? Double == 0.7,
+           "A pen's own app settings go where the import covers them")
 
     // Kept
     expect(after[p + "calibrationJSON"] as? String == "keep" && after[p + "smoothingStrength"] as? Double == 0.3,

@@ -84,8 +84,13 @@ enum WacomWriter {
             var overrides = try list(current[p + "_appOverrides"], key: p + "_appOverrides")
             for app in e.apps {
                 let ap = "\(p)appOverride-\(app.bundleID)."
-                for key in current.keys.sorted() where key.hasPrefix(ap) && covered.contains(String(key.dropFirst(ap.count))) {
-                    plan.remove.append(key)
+                for key in current.keys.sorted() where key.hasPrefix(ap) {
+                    var setting = key.dropFirst(ap.count)
+                    // A pen's own value for the app would come before the import's.
+                    if setting.hasPrefix("tool-"), let dot = setting.firstIndex(of: ".") {
+                        setting = setting[setting.index(after: dot)...]
+                    }
+                    if covered.contains(String(setting)) { plan.remove.append(key) }
                 }
                 for (key, value) in app.values { plan.set[ap + key] = value }
                 let i = overrides.firstIndex { $0["bundleID"] as? String == app.bundleID }
