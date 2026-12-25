@@ -624,6 +624,11 @@ struct DisplayMapper {
         return Self.pinNearEdges(p, in: bounds, members: cachedMemberRects, dockEdge: refreshDockEdge())
     }
 
+    /// `pinNearEdges` on one screen, whatever the pen is mapped to.
+    mutating func pinNearEdges(_ p: CGPoint, of screen: CGRect) -> CGPoint {
+        Self.pinNearEdges(p, in: screen, members: [], dockEdge: refreshDockEdge())
+    }
+
     /// `pinNearEdges` across every display rather than the pen's mapping.
     mutating func pinNearDesktopEdges(_ p: CGPoint) -> CGPoint {
         _ = refreshDockEdge()

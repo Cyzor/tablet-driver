@@ -751,11 +751,11 @@ extension InputInjector {
         }
     }
 
-    /// Absolute touch follows the pen's mapping; relative touch roams the
-    /// whole desktop, like a trackpad.
+    /// A finger on a pen display stays on that screen, wherever the pen is
+    /// mapped; relative touch roams the whole desktop, like a trackpad.
     private func pinTouchPoint(_ p: CGPoint, snapshot: InjectionSnapshot) -> CGPoint {
         cachedTouchIsDirect
-            ? displayMapper.pinNearEdges(p, snapshot: snapshot)
+            ? displayMapper.pinNearEdges(p, of: touchPanelBounds(snap: snapshot))
             : displayMapper.pinNearDesktopEdges(p)
     }
 
