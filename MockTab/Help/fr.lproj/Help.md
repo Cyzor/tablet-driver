@@ -277,7 +277,7 @@ MockTab s’appuie sur des travaux open source. [OpenTabletDriver](https://opent
 
 ## Licence
 
-MockTab est un logiciel libre sous [licence publique générale GNU, version 3 ou ultérieure](https://www.gnu.org/licenses/gpl-3.0.html). Son code source se trouve sur [github.com/Cyzor/tablet-driver](https://github.com/Cyzor/tablet-driver). TabletKit, la bibliothèque que MockTab utilise pour lire les tablettes, est sous [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
+MockTab est un logiciel libre sous [licence publique générale GNU, version 3 ou ultérieure](https://www.gnu.org/licenses/gpl-3.0.html). Son code source se trouve sur [github.com/Cyzor/tablet-driver](https://github.com/Cyzor/tablet-driver). TabletKit, la bibliothèque que MockTab utilise pour lire les tablettes, est sous [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/), sauf sa liste de tablettes issue d’OpenTabletDriver, qui est sous [licence publique générale limitée GNU, version 3 ou ultérieure](https://www.gnu.org/licenses/lgpl-3.0.html).
 
 Les dessins des tablettes utilisent des dispositions de commandes issues de libwacom :
 

@@ -160,4 +160,4 @@ MOCKTAB_UPDATE_CHECKS = NO
 
 ### Reuse the decoders
 
-To build something without GPL obligations, consider using [TabletKit](https://github.com/Cyzor/TabletKit) directly.  The decoder layer ships as a separate MPL-2.0 Swift package, usable from any macOS app without GPL contamination.
+To build something without GPL obligations, consider using [TabletKit](https://github.com/Cyzor/TabletKit) directly.  The decoder layer ships as a separate Swift package under MPL-2.0, except for one LGPL file that you can leave out; see its [`THIRD-PARTY-NOTICES.md`](https://github.com/Cyzor/TabletKit/blob/next/THIRD-PARTY-NOTICES.md).

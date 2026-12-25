@@ -110,7 +110,7 @@ It lives here as a git submodule at `TabletKit/`.
 
 The app is **GPL-3.0-or-later** ([`LICENSE`](LICENSE)). You can run, study, change, and share it. Changed versions must keep the same license.
 
-TabletKit is **MPL-2.0** ([`LICENSES/MPL-2.0.txt`](https://github.com/Cyzor/TabletKit/blob/main/LICENSES/MPL-2.0.txt)). Changes to its own files must stay open, but any project can use it, whatever its license.
+TabletKit is **MPL-2.0** ([`LICENSES/MPL-2.0.txt`](https://github.com/Cyzor/TabletKit/blob/main/LICENSES/MPL-2.0.txt)). Changes to its own files must stay open, but any project can use it, whatever its license. One file, its list of tablets from OpenTabletDriver, is under the LGPL instead; see [`THIRD-PARTY-NOTICES.md`](https://github.com/Cyzor/TabletKit/blob/next/THIRD-PARTY-NOTICES.md).
 
 Each file names its license in an `SPDX-License-Identifier:` header.
 

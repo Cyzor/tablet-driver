@@ -277,7 +277,7 @@ MockTab はオープンソースの成果の上に成り立っています。[Op
 
 ## ライセンス
 
-MockTab は [GNU General Public License バージョン 3 以降](https://www.gnu.org/licenses/gpl-3.0.html) のもとで配布されるフリーソフトウェアです。ソースコードは [github.com/Cyzor/tablet-driver](https://github.com/Cyzor/tablet-driver) にあります。MockTab がタブレットの読み取りに使うライブラリ TabletKit は [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/) のもとで配布されています。
+MockTab は [GNU General Public License バージョン 3 以降](https://www.gnu.org/licenses/gpl-3.0.html) のもとで配布されるフリーソフトウェアです。ソースコードは [github.com/Cyzor/tablet-driver](https://github.com/Cyzor/tablet-driver) にあります。MockTab がタブレットの読み取りに使うライブラリ TabletKit は [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/) のもとで配布されています。ただし、OpenTabletDriver に由来するタブレットの一覧は [GNU Lesser General Public License バージョン 3 以降](https://www.gnu.org/licenses/lgpl-3.0.html) のもとで配布されています。
 
 タブレットの図は libwacom のコントロール配置を使っています。
 
