@@ -464,12 +464,13 @@ struct DisplayView: View {
     private var displayCanvas: some View {
         let idx = settings.displayIndex
         let toggleIDSet = settings.toggleDisplayIDSet
+        let target = targetedDisplay?.id
         return DisplayArrangementView(
             displays: displays,
             isSelected: { info in
                 if idx == modeAll { return true }
                 if idx == modeToggle || idx == modeSpan { return toggleIDSet.isEmpty || toggleIDSet.contains(info.id) }
-                return idx == info.listIndex
+                return info.id == target
             },
             onTap: { i in
                 let flags = NSApplication.shared.currentEvent?.modifierFlags ?? []
@@ -512,7 +513,7 @@ struct DisplayView: View {
         } else if idx == modeToggle || idx == modeSpan {
             names = displays.filter { ids.contains($0.id) }.map(\.name)
         } else {
-            names = displays.filter { $0.listIndex == idx }.map(\.name)
+            names = targetedDisplay.map { [$0.name] } ?? []
         }
         return names.formatted(.list(type: .and))
     }
