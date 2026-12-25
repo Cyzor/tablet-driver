@@ -389,7 +389,12 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         guard let context = contextHandle.context,
             context.injector.injectionSnapshot?.touchEnabled == true
         else {
-            TouchPipelineProbe.note { $0.framesTouchDisabled += 1 }
+            // One frame through ends a gesture touch was turned off during.
+            if let injector = contextHandle.context?.injector, injector.hasOpenTouch {
+                injector.injectTouch(contacts: contacts)
+            } else {
+                TouchPipelineProbe.note { $0.framesTouchDisabled += 1 }
+            }
             return
         }
         context.injector.injectTouch(contacts: contacts)

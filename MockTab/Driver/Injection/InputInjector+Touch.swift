@@ -13,17 +13,19 @@ import TabletKit
 // `pen`'s.
 extension InputInjector {
 
-    /// Injects a touch contact frame.
-    ///
-    /// - With touch off, it does nothing.
-    /// - With the pen confirmed busy (`touchPenConfirmedBusy`) or lifted within
-    ///   `touchArbitrationGrace`, it skips the frame and winds down the tracker,
-    ///   so a stale gesture doesn't survive the pen's arrival.
-    /// - Otherwise it projects each contact through the touch-area mapping to
-    ///   screen space, hands the set to `TouchStateTracker`, and turns its
-    ///   `Intent` into CGEvents: `mouseMoved`, scroll-wheel events with phase,
-    ///   magnify and rotate gestures (both can post in one frame), and a left
-    ///   click at the cursor for a tap.
+    /// Whether a touch gesture or three-finger drag still needs its end.
+    var hasOpenTouch: Bool { touchTracker.mode != .idle || touchDragPosition != nil }
+
+    /// Ends touch as a lift of every finger would, for a tablet that's gone.
+    /// Left open, a gesture made the next touch do nothing.
+    func releaseTouch(snapshot snap: InjectionSnapshot) {
+        windDownTouchGesture(snap: snap, now: ProcessInfo.processInfo.systemUptime)
+        releaseTouchDrag(snapshot: snap)
+        touchPenHeldIDs.removeAll()
+        touchSequenceTainted = false
+        touchPalmRejector.reset()
+    }
+
     /// Ends a live gesture through the same path as a real lift, so every open
     /// phase closes. A bare `reset()` never tells the app the gesture ended, so
     /// its own recognizer (Krita's pinch and rotate handler, say) waits for a
@@ -49,6 +51,17 @@ extension InputInjector {
         handleTouchIntent(windDown, snap: snap)
     }
 
+    /// Injects a touch contact frame.
+    ///
+    /// - With touch off, it only ends what's still open.
+    /// - With the pen confirmed busy (`touchPenConfirmedBusy`) or lifted within
+    ///   `touchArbitrationGrace`, it skips the frame and winds down the tracker,
+    ///   so a stale gesture doesn't survive the pen's arrival.
+    /// - Otherwise it projects each contact through the touch-area mapping to
+    ///   screen space, hands the set to `TouchStateTracker`, and turns its
+    ///   `Intent` into CGEvents: `mouseMoved`, scroll-wheel events with phase,
+    ///   magnify and rotate gestures (both can post in one frame), and a left
+    ///   click at the cursor for a tap.
     func injectTouch(contacts: [TouchContact]) {
         ThreadContract.expectPenThread()
         rearmWatchdog()
