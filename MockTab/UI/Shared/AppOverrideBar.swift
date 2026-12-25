@@ -96,6 +96,9 @@ struct AppOverrideBar: View {
     /// Runs after an app chip's pane reset, for settings this pane shows that
     /// belong to another device.
     var onResetAppOverride: ((String) -> Void)? = nil
+    /// Runs after apps were removed, all of them or one, for the Quick Keys or
+    /// remote used with this tablet, which keeps its own settings for each.
+    var onAppsRemoved: ((_ ids: [String], _ all: Bool) -> Void)? = nil
 
     @Environment(\.controlActiveState) private var controlActiveState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -148,6 +151,9 @@ struct AppOverrideBar: View {
     @State private var renameText = ""
     @State private var pendingDropApps: [DroppedApp] = []
     @State private var showMultiDropAlert = false
+    /// A removal that would change Device Defaults, waiting for an answer.
+    @State private var pendingRemoval: Removal? = nil
+    @State private var showRemovalAlert = false
     /// Where the add menu pops up; built on click, so a pane switch never
     /// builds an item per running app.
     @State private var addMenuAnchor = MenuAnchor.Box()
@@ -259,6 +265,33 @@ struct AppOverrideBar: View {
                 String(
                     localized: "You dropped \(apps.count) apps. Add all of them as overrides?",
                     comment: "Alert when user drag-drops multiple apps into the override bar"
+                )
+            )
+        }
+        .alert(
+            pendingRemoval.map(removalTitle) ?? "",
+            isPresented: $showRemovalAlert,
+            presenting: pendingRemoval
+        ) { removal in
+            Button(removalVerb(removal), role: .destructive) {
+                perform(removal, fromDeviceDefaults: true)
+            }
+            if settings.profileHoldsSettings(forApps: removal.ids, keyScope: removal.keyScope) {
+                Button(
+                    String(
+                        localized: "Only in This Profile",
+                        comment: "Alert button: remove or reset an app's settings in the active profile and leave Device Defaults alone"
+                    )
+                ) {
+                    perform(removal, fromDeviceDefaults: false)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(
+                String(
+                    localized: "These settings apply in every profile that doesn't have its own.",
+                    comment: "Alert message when removing or resetting an app's settings that belong to Device Defaults"
                 )
             )
         }
@@ -603,8 +636,7 @@ struct AppOverrideBar: View {
                 if isSelected {
                     Divider()
                     Button {
-                        settings.removeAppOverride(bundleID: bundleID, keyScope: domainKeys)
-                        onResetAppOverride?(bundleID)
+                        request(.pane(bundleID: bundleID, name: label))
                     } label: {
                         Label("Reset Pane to Defaults", systemImage: "arrow.counterclockwise")
                     }
@@ -613,7 +645,7 @@ struct AppOverrideBar: View {
                 Divider()
 
                 Button(role: .destructive) {
-                    settings.removeAppOverride(bundleID: bundleID)
+                    request(.app(bundleID: bundleID, name: label))
                 } label: {
                     Label("Remove", systemImage: "trash")
                 }
@@ -625,6 +657,84 @@ struct AppOverrideBar: View {
                     Label("Reset Pane to Defaults", systemImage: "arrow.counterclockwise")
                 }
             }
+        }
+    }
+
+    // MARK: - Removing apps' settings
+
+    private enum RemovalKind {
+        /// This pane's settings for one app.
+        case pane(bundleID: String, name: String)
+        /// Everything for one app.
+        case app(bundleID: String, name: String)
+        case all
+    }
+
+    private struct Removal {
+        let kind: RemovalKind
+        let ids: [String]
+        let keyScope: Set<String>?
+        /// The profile it was asked for. The menu bar can switch profiles
+        /// while the question is up.
+        let profile: UUID?
+    }
+
+    /// Carries out a removal, asking first when it reaches past the profile in
+    /// use. Otherwise the chip would stay and the command seem to do nothing.
+    private func request(_ kind: RemovalKind) {
+        let profile = settings.activeProfile?.id
+        let removal = switch kind {
+        case .pane(let id, _): Removal(kind: kind, ids: [id], keyScope: domainKeys, profile: profile)
+        case .app(let id, _): Removal(kind: kind, ids: [id], keyScope: nil, profile: profile)
+        case .all: Removal(kind: kind, ids: settings.appOverrides.map(\.bundleID), keyScope: nil, profile: profile)
+        }
+        if settings.appsInDeviceDefaults(removal.ids, keyScope: removal.keyScope).isEmpty {
+            perform(removal, fromDeviceDefaults: true)
+        } else {
+            pendingRemoval = removal
+            showRemovalAlert = true
+        }
+    }
+
+    private func perform(_ removal: Removal, fromDeviceDefaults: Bool) {
+        guard settings.activeProfile?.id == removal.profile else { return }
+        switch removal.kind {
+        case .pane(let id, _):
+            settings.removeAppOverride(bundleID: id, keyScope: removal.keyScope, fromDeviceDefaults: fromDeviceDefaults)
+            // A companion has no profiles of the tablet's, so its settings
+            // stay when only this one is reset.
+            if fromDeviceDefaults { onResetAppOverride?(id) }
+        case .app(let id, _):
+            settings.removeAppOverride(bundleID: id, fromDeviceDefaults: fromDeviceDefaults)
+            onAppsRemoved?(removal.ids, false)
+        case .all:
+            settings.removeAllAppOverrides(removal.ids, fromDeviceDefaults: fromDeviceDefaults)
+            onAppsRemoved?(removal.ids, true)
+        }
+    }
+
+    private func removalTitle(_ removal: Removal) -> String {
+        switch removal.kind {
+        case .pane(_, let name):
+            String(
+                localized: "Reset \(name) in Device Defaults?",
+                comment: "Alert title: reset one app's settings for this pane, which belong to Device Defaults rather than the active profile")
+        case .app(_, let name):
+            String(
+                localized: "Remove \(name) from Device Defaults?",
+                comment: "Alert title: remove one app's settings, which belong to Device Defaults rather than the active profile")
+        case .all:
+            String(
+                localized: "Remove All Apps from Device Defaults?",
+                comment: "Alert title: remove every app's settings, some of which belong to Device Defaults rather than the active profile")
+        }
+    }
+
+    private func removalVerb(_ removal: Removal) -> LocalizedStringKey {
+        switch removal.kind {
+        case .pane: "Reset"
+        case .app: "Remove"
+        case .all: "Remove All"
         }
     }
 
@@ -926,10 +1036,9 @@ struct AppOverrideBar: View {
                 // displayed state, so a release between render and click
                 // can't remove more than the label promised.
                 if NSEvent.modifierFlags.contains(.option) {
-                    settings.removeAllAppOverrides()
+                    request(.all)
                 } else {
-                    settings.removeAppOverride(bundleID: override.bundleID, keyScope: domainKeys)
-                    onResetAppOverride?(override.bundleID)
+                    request(.pane(bundleID: override.bundleID, name: override.appName))
                 }
             }
             .appFont(.settingsLabel)

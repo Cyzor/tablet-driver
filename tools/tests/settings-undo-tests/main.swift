@@ -139,6 +139,115 @@ MainActor.assumeIsolated {
         select(s, a); expect(s.appOverrides.contains { $0.bundleID == app }, "its own profile lists the app again")
     }
 
+    // 6b. Removing an app the tablet's own settings hold, under a profile.
+    do {
+        let s = fresh()
+        s.dragThreshold = 1
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3; s.touchSensitivity = 1.5
+        s.selectAppOverride(bundleID: nil)
+        expect(s.appsInDeviceDefaults([app]).isEmpty, "with no profile, Remove needs no question")
+        let (a, b) = twoProfiles(s)
+        select(s, a); startRecording(s)
+        expectEqual(s.appsInDeviceDefaults([app, "com.example.other"]), [app], "under a profile, the tablet's settings hold the app")
+        expect(s.appsInDeviceDefaults([app], keyScope: ["smoothingStrength"]).isEmpty, "but not this pane's")
+        expect(!s.profileHoldsSettings(forApps: [app]), "the profile has none of its own")
+        s.removeAppOverride(bundleID: app); endEvent()
+        expect(s.appOverrides.contains { $0.bundleID == app }, "removing it from the profile alone leaves the chip")
+
+        s.removeAppOverride(bundleID: app, keyScope: ["dragThreshold"], fromDeviceDefaults: true); endEvent()
+        expectEqual(stored(s, nil, app: app), nil, "a pane's reset reaches Device Defaults")
+        expectEqual(stored(s, nil, app: app, "touchSensitivity"), 1.5, "other panes' settings stay")
+        expect(s.appOverrides.contains { $0.bundleID == app }, "and so does the chip")
+        undo(s); expectEqual(stored(s, nil, app: app), 3, "undo restores it")
+
+        s.selectAppOverride(bundleID: app); s.dragThreshold = 7; startRecording(s)
+        expect(s.profileHoldsSettings(forApps: [app]), "now the profile has its own")
+        s.removeAppOverride(bundleID: app, fromDeviceDefaults: true); endEvent()
+        expect(stored(s, nil, app: app) == nil && stored(s, a, app: app) == nil, "removing it everywhere clears both")
+        expect(!s.appOverrides.contains { $0.bundleID == app } && s.activeAppOverride == nil, "the chip goes")
+        expectEqual(stored(s, nil), 1, "Global stays")
+        select(s, b); expect(!s.appOverrides.contains { $0.bundleID == app }, "the other profile no longer lists it")
+        undo(s)
+        expect(stored(s, nil, app: app) == 3 && stored(s, a, app: app) == 7, "one undo restores both")
+        redo(s)
+        expect(stored(s, nil, app: app) == nil && stored(s, a, app: app) == nil, "redo removes both again")
+    }
+
+    // 6b'. An app whose bundle ID continues another's keeps its settings.
+    do {
+        let s = fresh(), canary = app + ".canary"
+        s.addAppOverride(bundleID: canary, appName: "Canary"); s.dragThreshold = 6; s.selectAppOverride(bundleID: nil)
+        let (a, _) = twoProfiles(s)
+        select(s, a); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3; startRecording(s)
+        expect(s.appsInDeviceDefaults([app]).isEmpty, "the longer ID's settings aren't taken for the shorter one's")
+        s.removeAppOverride(bundleID: app, fromDeviceDefaults: true); endEvent()
+        expect(!s.appOverrides.contains { $0.bundleID == app }, "the app goes")
+        expectEqual(stored(s, nil, app: canary), 6, "the other app's settings stay")
+    }
+
+    // 6c. Remove All, with a companion that has an app of its own besides.
+    do {
+        let s = fresh(), keys = fresh(0x5202, clearing: false)
+        keys.addAppOverride(bundleID: "com.example.own", appName: "Own"); keys.dragThreshold = 6
+        keys.shareUndo(with: s)
+        for (id, value) in [(app, 3.0), ("com.example.draw", 4)] {
+            s.addAppOverride(bundleID: id, appName: id); s.dragThreshold = value
+            keys.followAppOverride(bundleID: id, appName: id); keys.dragThreshold = value + 10
+        }
+        s.selectAppOverride(bundleID: nil); keys.followAppOverride(bundleID: nil, appName: nil); startRecording(s, keys)
+        let ids = s.appOverrides.map(\.bundleID)
+        s.removeAllAppOverrides(ids, fromDeviceDefaults: true)
+        s.removeFromCompanion(keys, ids, all: true) { $0 == 0x0357 }; endEvent()
+        expect(s.appOverrides.isEmpty, "every chip goes")
+        expectEqual(keys.appOverrides.map(\.bundleID), ["com.example.own"], "the companion keeps only the app the tablet doesn't list")
+        expect(stored(keys, nil, app: app) == nil, "its settings for the others go")
+        undo(s)
+        expect(stored(s, nil, app: app) == 3 && stored(keys, nil, app: app) == 13, "one undo restores both devices")
+        expectEqual(keys.appOverrides.count, 3, "with the companion's apps")
+    }
+
+    // 6d. The companion's settings for an app stay while another profile, or
+    // another tablet used with it, lists the app.
+    do {
+        let s = fresh(), other = fresh(0x0358, clearing: false), keys = fresh(0x5202, clearing: false)
+        let (a, b) = twoProfiles(s)
+        let remove = {
+            s.removeAppOverride(bundleID: app, fromDeviceDefaults: true)
+            s.removeFromCompanion(keys, [app], all: false) { $0 != 0x5202 }; endEvent()
+        }
+        keys.shareUndo(with: s)
+        keys.followAppOverride(bundleID: app, appName: "Paint"); keys.dragThreshold = 9
+        for profile in [a, b] { select(s, profile); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 3 }
+        other.addAppOverride(bundleID: app, appName: "Paint"); startRecording(s, keys, other)
+        remove(); expectEqual(stored(keys, nil, app: app), 9, "they stay while the other profile lists it")
+        select(s, a); remove()
+        expect(!s.appOverrides.contains { $0.bundleID == app }, "the tablet's last chip goes")
+        expectEqual(stored(keys, nil, app: app), 9, "they stay while the other tablet lists it")
+        other.removeAppOverride(bundleID: app); s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 4
+        s.selectAppOverride(bundleID: nil); startRecording(s, keys, other)
+        remove(); expectEqual(stored(keys, nil, app: app), nil, "and go once nothing does")
+        undo(s); expect(stored(keys, nil, app: app) == 9 && stored(s, a, app: app) == 4, "one undo restores both")
+    }
+
+    // 6e. Undo and Redo of a removal keep the selection, and a companion that
+    // only followed the app isn't left with an entry for it.
+    do {
+        let s = fresh(), keys = fresh(0x5202, clearing: false), draw = "com.example.draw"
+        for id in [app, draw] { s.addAppOverride(bundleID: id, appName: id); s.dragThreshold = 3 }
+        keys.shareUndo(with: s); keys.followAppOverride(bundleID: app, appName: app); keys.dragThreshold = 9
+        keys.followAppOverride(bundleID: nil, appName: nil); startRecording(s, keys)
+        s.removeAppOverride(bundleID: app, fromDeviceDefaults: true)
+        s.removeFromCompanion(keys, [app], all: false) { $0 == 0x0357 }
+        undo(s); expectEqual(s.activeAppOverride?.bundleID, draw, "undo keeps the selected app")
+        redo(s); expectEqual(s.activeAppOverride?.bundleID, draw, "and so does redo")
+        expect(stored(s, nil, app: app) == nil && stored(keys, nil, app: app) == nil, "which removes both again")
+        keys.followAppOverride(bundleID: draw, appName: draw); startRecording(s, keys)
+        s.removeAppOverride(bundleID: draw, fromDeviceDefaults: true)
+        s.removeFromCompanion(keys, [draw], all: false) { $0 == 0x0357 }
+        undo(s); keys.followAppOverride(bundleID: draw, appName: draw); keys.followAppOverride(bundleID: nil, appName: nil)
+        expect(!keys.appOverrides.contains { $0.bundleID == draw }, "an entry added only to follow doesn't stay")
+    }
+
     // 7. What every profile shares reverts without a switch.
     do {
         let s = fresh(), (a, b) = twoProfiles(s)

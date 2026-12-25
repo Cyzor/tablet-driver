@@ -222,7 +222,7 @@ struct ButtonsView: View {
             onResetToDefaults: resetToDefaults,
             onResetAppOverride: { bundleID in
                 companionContext?.settings.removeAppOverride(
-                    bundleID: bundleID, keyScope: AppOverrideBar.buttonKeys)
+                    bundleID: bundleID, keyScope: AppOverrideBar.buttonKeys, fromDeviceDefaults: true)
                 followChipSelection()
             }
         ) {

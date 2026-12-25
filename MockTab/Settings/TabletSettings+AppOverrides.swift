@@ -132,71 +132,122 @@ extension TabletSettings {
         }
     }
 
-    /// The current arrangement's layer for `bundleID`'s override.
-    func arrangementOverridePrefix(_ bundleID: String) -> String {
-        Arrangement.overridePrefix(
-            in: activeProfile.map(profileKeyPrefix) ?? devicePrefix, app: bundleID)
+    /// The apps among `ids` whose own settings the tablet holds outside the
+    /// profile in use, limited to `keyScope` when given. Removing the
+    /// profile's settings for them leaves these in effect.
+    func appsInDeviceDefaults(_ ids: [String], keyScope: Set<String>? = nil) -> [String] {
+        guard activeProfile != nil else { return [] }
+        return ids.filter { holdsSettings(for: $0, in: devicePrefix, keyScope) }
+    }
+
+    /// Whether the profile in use has its own settings for any app in `ids`.
+    func profileHoldsSettings(forApps ids: [String], keyScope: Set<String>? = nil) -> Bool {
+        guard let profile = activeProfile else { return false }
+        return ids.contains { holdsSettings(for: $0, in: profileKeyPrefix(profile), keyScope) }
+    }
+
+    private func holdsSettings(for app: String, in layer: String, _ keyScope: Set<String>?) -> Bool {
+        let held = storedKeyNames(
+            under: Arrangement.overridePrefix(in: layer, app: app), in: overrideValues(for: app, in: layer))
+        return keyScope.map { !held.isDisjoint(with: $0) } ?? !held.isEmpty
+    }
+
+    /// Every value stored for `app` in `layer`, leaving out those of a listed
+    /// app whose bundle ID continues this one's, as Chrome Canary's does.
+    private func overrideValues(for app: String, in layer: String) -> [String: Any] {
+        let longer = appOverrides.map(\.bundleID).filter { $0.hasPrefix(app + ".") }
+            .map { Arrangement.overridePrefix(in: layer, app: $0) }
+        return storedValues(withPrefix: Arrangement.overridePrefix(in: layer, app: app))
+            .filter { value in !longer.contains { value.key.hasPrefix($0) } }
     }
 
     /// Removes the current arrangement's settings for `bundleID`, limited to
-    /// `keyScope` when given. The chip stays while the other arrangement (the
-    /// base, under a profile) still has an override for the app. One Undo.
-    func removeAppOverride(bundleID: String, keyScope: Set<String>? = nil) {
-        guard appOverrides.contains(where: { $0.bundleID == bundleID }) else { return }
-        let prefix = arrangementOverridePrefix(bundleID)
-        let stored = storedValues(withPrefix: prefix)
-        let removed = stored.filter { full in
-            keyScope.map { scope in storedKeyNames(under: prefix, in: [full.key: full.value]).isSubset(of: scope) } ?? true
-        }
-        let before = (appOverrides, baseOverrideIDs, profileOverrideIDs)
-        for key in removed.keys { ud.removeObject(forKey: key) }
-        if removed.count == stored.count {
-            if activeProfile != nil { profileOverrideIDs.remove(bundleID) } else { baseOverrideIDs.remove(bundleID) }
-        }
-        if !baseOverrideIDs.contains(bundleID) && !profileOverrideIDs.contains(bundleID) {
-            appOverrides.removeAll { $0.bundleID == bundleID }
-            if activeAppOverride?.bundleID == bundleID { activeAppOverride = nil }
-        }
-        refreshHeldKeys()
-        saveAppOverrides()
-        configureToolLayers(activeTool)
-        reloadAll()
+    /// `keyScope` when given. Under a profile the chip stays while the
+    /// tablet's own settings hold the app, unless `fromDeviceDefaults` removes
+    /// those too. One Undo.
+    func removeAppOverride(bundleID: String, keyScope: Set<String>? = nil, fromDeviceDefaults: Bool = false) {
+        removeAppOverrides(
+            [bundleID], keyScope: keyScope, fromDeviceDefaults: fromDeviceDefaults,
+            actionName: String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar"))
+    }
 
-        record(String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
-            guard let self else { return }
-            for (key, value) in removed { self.ud.set(value, forKey: key) }
-            (self.appOverrides, self.baseOverrideIDs, self.profileOverrideIDs) = before
-            self.saveAppOverrides()
-            self.reloadAll()
-            self.record(String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
-                self?.removeAppOverride(bundleID: bundleID, keyScope: keyScope)
-            }
+    /// Removes the current arrangement's settings for every app in `ids`,
+    /// under one Undo.
+    func removeAllAppOverrides(_ ids: [String], fromDeviceDefaults: Bool = false) {
+        removeAppOverrides(
+            ids, keyScope: nil, fromDeviceDefaults: fromDeviceDefaults,
+            actionName: String(localized: "Remove All App Overrides", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar"))
+    }
+
+    /// Clears `companion`'s settings for the apps in `ids` just removed here,
+    /// in the same Undo. A companion keeps one set for every profile of every
+    /// tablet it's used with, so an app any of them still lists keeps its own.
+    /// `usesCompanion` tells which tablets those are, by product ID.
+    func removeFromCompanion(_ companion: TabletSettings, _ ids: [String], all: Bool, usesCompanion: (Int) -> Bool) {
+        let listed = appsListedByTablets(matching: usesCompanion)
+        let gone = ids.filter { !listed.contains($0) }
+        companion.shareUndo(with: self)
+        // Undo and Redo go back to the app each device shows.
+        companion.followAppOverride(bundleID: activeAppOverride?.bundleID, appName: activeAppOverride?.appName)
+        if all {
+            companion.removeAllAppOverrides(gone, fromDeviceDefaults: true)
+        } else {
+            for id in gone { companion.removeAppOverride(bundleID: id, fromDeviceDefaults: true) }
         }
     }
 
-    /// Removes every app override of the current arrangement, under one Undo.
-    func removeAllAppOverrides() {
-        let ids = activeProfile != nil ? profileOverrideIDs : baseOverrideIDs
+    /// The apps in the bar of any saved tablet `matching` its product ID, in
+    /// any of its profiles.
+    private func appsListedByTablets(matching: (Int) -> Bool) -> Set<String> {
+        var apps = Set<String>()
+        for (key, value) in storedValues(withPrefix: "device-0x") where key.hasSuffix("._appOverrides") {
+            let digits = key.dropFirst("device-0x".count).prefix(while: \.isHexDigit)
+            guard let productID = Int(digits, radix: 16), matching(productID), let data = value as? Data,
+                  let list = try? JSONDecoder().decode([AppOverride].self, from: data) else { continue }
+            apps.formUnion(list.map(\.bundleID))
+        }
+        return apps
+    }
+
+    private func removeAppOverrides(
+        _ requested: [String], keyScope: Set<String>?, fromDeviceDefaults: Bool, actionName: String
+    ) {
+        let ids = requested.filter { id in appOverrides.contains { $0.bundleID == id } }
         guard !ids.isEmpty else { return }
-        let before = (appOverrides, baseOverrideIDs, profileOverrideIDs)
+        let before = (appOverrides, baseOverrideIDs, profileOverrideIDs, followedEmptyOverrideIDs)
         var removed: [String: Any] = [:]
-        for id in ids { removed.merge(storedValues(withPrefix: arrangementOverridePrefix(id))) { a, _ in a } }
-        for key in removed.keys { ud.removeObject(forKey: key) }
-        if activeProfile != nil { profileOverrideIDs = [] } else { baseOverrideIDs = [] }
+        /// True when the layer holds nothing more for the app.
+        func clear(_ app: String, in layer: String) -> Bool {
+            let prefix = Arrangement.overridePrefix(in: layer, app: app)
+            let stored = overrideValues(for: app, in: layer)
+            let matching = stored.filter { full in
+                keyScope.map { scope in storedKeyNames(under: prefix, in: [full.key: full.value]).isSubset(of: scope) } ?? true
+            }
+            for key in matching.keys { ud.removeObject(forKey: key) }
+            removed.merge(matching) { a, _ in a }
+            return matching.count == stored.count
+        }
+        for id in ids {
+            if let profile = activeProfile, clear(id, in: profileKeyPrefix(profile)) { profileOverrideIDs.remove(id) }
+            if activeProfile == nil || fromDeviceDefaults, clear(id, in: devicePrefix) { baseOverrideIDs.remove(id) }
+        }
         appOverrides.removeAll { !baseOverrideIDs.contains($0.bundleID) && !profileOverrideIDs.contains($0.bundleID) }
         if let a = activeAppOverride, !appOverrides.contains(where: { $0.bundleID == a.bundleID }) { activeAppOverride = nil }
         refreshHeldKeys()
         saveAppOverrides()
         configureToolLayers(activeTool)
         reloadAll()
-        let name = String(localized: "Remove All App Overrides", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")
-        record(name) { [weak self] in
+
+        record(actionName) { [weak self] in
             guard let self else { return }
             for (key, value) in removed { self.ud.set(value, forKey: key) }
-            (self.appOverrides, self.baseOverrideIDs, self.profileOverrideIDs) = before
+            (self.appOverrides, self.baseOverrideIDs, self.profileOverrideIDs, self.followedEmptyOverrideIDs) = before
             self.saveAppOverrides()
             self.reloadAll()
-            self.record(name) { [weak self] in self?.removeAllAppOverrides() }
+            self.record(actionName) { [weak self] in
+                self?.removeAppOverrides(
+                    ids, keyScope: keyScope, fromDeviceDefaults: fromDeviceDefaults, actionName: actionName)
+            }
         }
     }
 

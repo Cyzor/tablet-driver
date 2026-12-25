@@ -154,6 +154,18 @@ struct PaneShell<Content: View>: View {
     var onResetAppOverride: ((String) -> Void)? = nil
     @ViewBuilder let content: () -> Content
 
+    /// Removes apps from the Quick Keys or remote shown in this window too.
+    private func removeFromCompanion(_ ids: [String], all: Bool) {
+        guard let pid = instanceKey?.productID else { return }
+        // One from an earlier session has saved settings before it connects.
+        tabletManager.ensureCompanionStubs(forOwnerProductID: pid)
+        guard let companionPID = ButtonsView.companionProductID(forProductID: pid, in: tabletManager),
+              let companion = tabletManager.contexts[companionPID]?.settings else { return }
+        settings.removeFromCompanion(companion, ids, all: all) {
+            DeviceCompanions.canPair(companionPID, withTablet: $0)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let overrideKeys {
@@ -161,7 +173,8 @@ struct PaneShell<Content: View>: View {
                     settings: settings, domainKeys: overrideKeys,
                     productID: instanceKey?.productID,
                     onResetToDefaults: onResetToDefaults,
-                    onResetAppOverride: onResetAppOverride)
+                    onResetAppOverride: onResetAppOverride,
+                    onAppsRemoved: removeFromCompanion)
             } else {
                 // Keeps content from scrolling under the toolbar, so every
                 // pane's toolbar stays solid.

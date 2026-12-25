@@ -21814,6 +21814,41 @@
         }
       }
     },
+    "Only in This Profile" : {
+      "comment" : "Alert button: remove or reset an app's settings in the active profile and leave Device Defaults alone",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur in diesem Profil"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en este perfil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement dans ce profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo in questo profilo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルのみ"
+          }
+        }
+      }
+    },
     "open" : {
       "comment" : "HID Manager status",
       "localizations" : {
@@ -25461,6 +25496,41 @@
         }
       }
     },
+    "Remove %@ from Device Defaults?" : {
+      "comment" : "Alert title: remove one app's settings, which belong to Device Defaults rather than the active profile",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ aus den Gerätestandards entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar «%@» de los predeterminados del dispositivo?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer « %@ » des réglages par défaut de l’appareil ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere “%@” dai valori predefiniti del dispositivo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスのデフォルトから「%@」を削除しますか？"
+          }
+        }
+      }
+    },
     "Remove All" : {
       "comment" : "Override banner button while Option is held — removes every app's overrides for this tablet",
       "localizations" : {
@@ -25562,6 +25632,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのアプリ別設定を削除"
+          }
+        }
+      }
+    },
+    "Remove All Apps from Device Defaults?" : {
+      "comment" : "Alert title: remove every app's settings, some of which belong to Device Defaults rather than the active profile",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Apps aus den Gerätestandards entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar todas las apps de los predeterminados del dispositivo?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer toutes les apps des réglages par défaut de l’appareil ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere tutte le app dai valori predefiniti del dispositivo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスのデフォルトからすべてのアプリを削除しますか？"
           }
         }
       }
@@ -26498,6 +26603,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リセット"
+          }
+        }
+      }
+    },
+    "Reset %@ in Device Defaults?" : {
+      "comment" : "Alert title: reset one app's settings for this pane, which belong to Device Defaults rather than the active profile",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ in den Gerätestandards zurücksetzen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restablecer «%@» en los predeterminados del dispositivo?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser « %@ » dans les réglages par défaut de l’appareil ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristinare “%@” nei valori predefiniti del dispositivo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスのデフォルトの「%@」をリセットしますか？"
           }
         }
       }
@@ -32238,6 +32378,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MockTab の設定ファイルではありません。「JSONとしてエクスポート」で作成してください。"
+          }
+        }
+      }
+    },
+    "These settings apply in every profile that doesn't have its own." : {
+      "comment" : "Alert message when removing or resetting an app's settings that belong to Device Defaults",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellungen gelten in jedem Profil, das keine eigenen hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos ajustes se aplican en todos los perfiles que no tienen los suyos propios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces réglages s’appliquent à tous les profils qui n’ont pas les leurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queste impostazioni valgono per tutti i profili che non ne hanno di proprie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの設定は、独自の設定を持たないすべてのプロファイルに適用されます。"
           }
         }
       }

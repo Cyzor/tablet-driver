@@ -24,6 +24,13 @@ enum DeviceCompanions {
         return expressKeyRemoteProductID
     }
 
+    /// Whether a tablet can be used with `companionID`, connected or not.
+    nonisolated static func canPair(_ companionID: Int, withTablet productID: Int) -> Bool {
+        companionID == expressKeyRemoteProductID
+            ? (WacomDeviceRegistry.spec(for: productID)?.maxX ?? 0) > 0
+            : VendorDeviceRegistry.profile(forProductID: productID)?.companions.contains(companionID) == true
+    }
+
     static func isConnectedCompanion(productID: Int, connectedProductIDs: [Int]) -> Bool {
         connectedCompanionOwner(forProductID: productID, connectedProductIDs: connectedProductIDs) != nil
     }
