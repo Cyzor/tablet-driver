@@ -883,8 +883,8 @@ final class TabletManager: ObservableObject {
             activeContext = hidDeviceMap.values.first(where: {
                 !isDongleAwaitingPairing(productID: $0.productID)
             })
-            updateDockBadge()
         }
+        updateDockBadge()
     }
 
     /// The pen tablet an accessory's toggle should steer: the active one if
