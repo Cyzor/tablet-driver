@@ -19,7 +19,7 @@ Beende MockTab und lege es in den Papierkorb. Um auch die Einstellungen zu entfe
 
 ## Aktiver Bereich
 
-Der aktive Bereich ist der Teil der Grafiktablett-Oberfläche, der auf den Bildschirm abgebildet wird. Stifteingaben außerhalb dieses Rechtecks haben keine Wirkung.
+Der aktive Bereich ist der Teil der Grafiktablett-Oberfläche, der auf den Bildschirm abgebildet wird. Außerhalb dieses Rechtecks bleibt der Zeiger am Rand des Bildschirmbereichs.
 
 **Größe ändern** – Ziehe den Bereich oder seine Griffe; nahe der Form des Bildschirmbereichs rastet er ein (**⌘** verhindert das, **⇧** behält seine Form bei, **⌥** ändert die Größe von der Mitte aus). Für eine genaue Größe klicke auf Breite oder Höhe darunter.
 
@@ -209,7 +209,7 @@ Bei einem Intuos5 oder Intuos Pro (2013) mit dem Wacom Wireless-Kit legt die Zei
 
 ## Konflikterkennung
 
-Wenn gleichzeitig ein anderer Grafiktablett-Treiber läuft, etwa der offizielle Wacom-Treiber, versucht MockTab den Konflikt zu erkennen und eine Warnung anzuzeigen.
+Wenn gleichzeitig ein anderer Grafiktablett-Treiber läuft, etwa der offizielle Wacom-Treiber, versucht MockTab, das zu erkennen, und zeigt eine Warnung in der Zeile **Konflikte** im Info-Bereich.
 
 [profiles]
 
@@ -249,7 +249,7 @@ Der Info-Bereich zeigt, was das Grafiktablett meldet. Anzeigen stehen für Posit
 
 **Jetzt suchen** fragt bei mocktab.org nach einer neueren Version, **Automatisch suchen** fragt wöchentlich. Sonst geht nichts online.
 
-Ein Kennzeichen am Menüleisten- und Dock-Symbol zeigt ein verfügbares Update an. **Beim Beenden installieren** installiert es, wenn MockTab beendet wird, **Installieren und neu starten** sofort.
+Ein Abwärtspfeil am Menüleisten- und Dock-Symbol zeigt ein verfügbares Update an. Ein Ausrufezeichen am Dock-Symbol steht für eine schwache Batterie oder eine fehlende Berechtigung. **Beim Beenden installieren** installiert es, wenn MockTab beendet wird, **Installieren und neu starten** sofort.
 
 Mit gedrückter **⌥**-Taste wird aus **Jetzt suchen** **Nach Vorabversion suchen**, das nach einer neueren Testversion sucht. Vorabversionen können unvollständig sein. Der Menübefehl **Nach Updates suchen…** ändert sich ebenso.
 

@@ -19,7 +19,7 @@ Quit MockTab and move it to the Trash. To remove its settings as well, open each
 
 ## Active Area
 
-The active area is the portion of the tablet surface that maps to the screen. Pen input outside this rectangle has no effect.
+The active area is the portion of the tablet surface that maps to the screen. Beyond this rectangle, the cursor stays at the edge of the screen area.
 
 **Resizing** – Drag the area or its handles; it snaps to the screen area's shape when close (hold **⌘** to skip, **⇧** to keep its shape, **⌥** to resize from the center). Click the width or height below to type an exact size.
 
@@ -209,7 +209,7 @@ On an Intuos5 or Intuos Pro (2013) running on the Wacom wireless kit, the Info p
 
 ## Conflict Detection
 
-If another tablet driver (such as the official Wacom driver) runs at the same time, MockTab attempts to detect the conflict and show a warning.
+If another tablet driver (such as the official Wacom driver) runs at the same time, MockTab tries to detect it and shows a warning in the Info pane’s **Conflicts** row.
 
 [profiles]
 
@@ -249,7 +249,7 @@ The Info pane shows what the tablet reports. Gauges represent position, pressure
 
 **Check Now** asks mocktab.org for a newer version, and **Check automatically** asks weekly. Nothing else goes online.
 
-A badge on the menu bar and Dock icons means an update is available. **Install on Quit** installs it when MockTab quits, and **Install and Relaunch** installs it now.
+A down arrow on the menu bar and Dock icons means an update is available. An exclamation point on the Dock icon means a low battery or a missing permission. **Install on Quit** installs it when MockTab quits, and **Install and Relaunch** installs it now.
 
 Hold **⌥** to change **Check Now** to **Check for Pre-release**, which looks for a newer test version. Pre-releases may be incomplete. The **Check for Updates…** menu item changes the same way.
 

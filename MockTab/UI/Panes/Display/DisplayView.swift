@@ -532,7 +532,7 @@ struct DisplayView: View {
         if settings.targetDisplayIndex == modeToggle || settings.targetDisplayIndex == modeSpan {
             return String(localized: "⌘+click to add or remove a display from the selection. ⇧+click to select a range.", comment: "Help text for the display canvas while in Toggle or Span mode")
         }
-        return String(localized: "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to span all displays.", comment: "Help text for the display canvas in single-display modes")
+        return String(localized: "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to select a range.", comment: "Help text for the display canvas in single-display modes")
     }
 
     /// `canvasHelpText` with key names in place of symbols, for VoiceOver.

@@ -6534,43 +6534,43 @@
         }
       }
     },
-    "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to span all displays." : {
+    "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to select a range." : {
       "comment" : "Help text for the display canvas in single-display modes",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klick auf ein Display, um ihm das Grafiktablett zuzuordnen. ⌘+Klick fügt es zur Display-Auswahl hinzu. ⇧+Klick verteilt es auf alle Displays."
+            "value" : "Klick auf ein Display, um ihm das Grafiktablett zuzuordnen. ⌘+Klick fügt es zur Display-Auswahl hinzu. ⇧+Klick wählt einen Bereich aus."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to span all displays."
+            "value" : "Click a display to map the tablet to it. ⌘+click to add it to the toggle rotation. ⇧+click to select a range."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic en una pantalla para asignar la tableta. ⌘+clic para añadirla a la rotación de alternancia. ⇧+clic para abarcar todas las pantallas."
+            "value" : "Haz clic en una pantalla para asignar la tableta. ⌘+clic para añadirla a la rotación de alternancia. ⇧+clic selecciona un rango."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez sur un écran pour y associer la tablette. ⌘+clic pour l’ajouter à la sélection. ⇧+clic pour étendre sur tous les écrans."
+            "value" : "Cliquez sur un écran pour y associer la tablette. ⌘+clic pour l’ajouter à la sélection. ⇧+clic pour sélectionner une plage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fai clic su un monitor per associarlo alla tavoletta. ⌘+clic per aggiungerlo ai monitor tra cui alternare. ⇧+clic per estendere su tutti i monitor."
+            "value" : "Fai clic su un monitor per associarlo alla tavoletta. ⌘+clic per aggiungerlo ai monitor tra cui alternare. ⇧+clic per selezionare un intervallo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ディスプレイをクリックしてタブレットをそこにマップします。⌘+クリックで切り替え対象に追加、⇧+クリックですべてのディスプレイにまたがって割り当てます。"
+            "value" : "ディスプレイをクリックしてタブレットをそこにマップします。⌘+クリックで切り替え対象に追加、⇧+クリックで範囲を選択します。"
           }
         }
       }
@@ -28658,37 +28658,37 @@
         }
       }
     },
-    "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, which is the default, the tip registers from the sensor's own floor." : {
+    "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor." : {
       "comment" : "Tooltip on the Click Threshold slider",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Legt fest, wie viel Druck die Spitze braucht, bevor er als Kontakt zählt. Das funktioniert wie die Empfindlichkeit, aber für den Punkt, an dem der Kontakt beginnt, statt für die Druckkurve. Höher ergibt einen festeren, bewussteren Klick, niedriger die leichtestmögliche Berührung. Bei „Aus“, dem Standard, erkennt die Spitze Druck ab der Untergrenze des Sensors."
+            "value" : "Legt fest, wie viel Druck die Spitze braucht, bevor er als Kontakt zählt. Das funktioniert wie die Empfindlichkeit, aber für den Punkt, an dem der Kontakt beginnt, statt für die Druckkurve. Höher ergibt einen festeren, bewussteren Klick, niedriger die leichtestmögliche Berührung. Bei „Aus“ erkennt die Spitze Druck ab der Untergrenze des Sensors."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Define cuánta presión necesita la punta antes de contar como contacto. Funciona como la sensibilidad, pero para el punto donde empieza el contacto en lugar de la curva de respuesta. Súbelo para un clic más firme y deliberado, o bájalo para el toque más ligero posible. En Desactivado, el valor predeterminado, la punta registra desde el mínimo del propio sensor."
+            "value" : "Define cuánta presión necesita la punta antes de contar como contacto. Funciona como la sensibilidad, pero para el punto donde empieza el contacto en lugar de la curva de respuesta. Súbelo para un clic más firme y deliberado, o bájalo para el toque más ligero posible. En Desactivado, la punta registra desde el mínimo del propio sensor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Définit la pression nécessaire pour que la pointe enregistre un contact. Cela ressemble à la sensibilité, mais pour le point où le contact commence plutôt que pour la courbe de réponse. Augmentez-le pour un clic plus ferme et délibéré, ou réduisez-le pour le toucher le plus léger possible. Sur Désactivé, la valeur par défaut, la pointe réagit dès le seuil minimal du capteur."
+            "value" : "Définit la pression nécessaire pour que la pointe enregistre un contact. Cela ressemble à la sensibilité, mais pour le point où le contact commence plutôt que pour la courbe de réponse. Augmentez-le pour un clic plus ferme et délibéré, ou réduisez-le pour le toucher le plus léger possible. Sur Désactivé, la pointe réagit dès le seuil minimal du capteur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stabilisce quanta pressione serve perché la punta registri un contatto. Funziona come la sensibilità, ma per il punto in cui inizia il contatto anziché per la curva di risposta. Aumentalo per un clic più deciso e intenzionale, o riducilo per il tocco più leggero possibile. Su Disattivato, il valore predefinito, la punta risponde dalla soglia minima del sensore."
+            "value" : "Stabilisce quanta pressione serve perché la punta registri un contatto. Funziona come la sensibilità, ma per il punto in cui inizia il contatto anziché per la curva di risposta. Aumentalo per un clic più deciso e intenzionale, o riducilo per il tocco più leggero possibile. Su Disattivato, la punta risponde dalla soglia minima del sensore."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ペン先が接触と見なされるまでに必要な筆圧を設定します。感度と同じ考え方ですが、応答曲線ではなく、接触が始まる点に作用します。上げるとより確実なクリック感に、下げると最も軽いタッチで反応します。既定のオフでは、センサー自体の最低値から検出します。"
+            "value" : "ペン先が接触と見なされるまでに必要な筆圧を設定します。感度と同じ考え方ですが、応答曲線ではなく、接触が始まる点に作用します。上げるとより確実なクリック感に、下げると最も軽いタッチで反応します。オフでは、センサー自体の最低値から検出します。"
           }
         }
       }

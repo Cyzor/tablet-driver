@@ -19,7 +19,7 @@ Quittez MockTab et placez-le dans la corbeille. Pour supprimer aussi ses réglag
 
 ## Zone active
 
-La zone active est la partie de la surface de la tablette qui correspond à l’écran. Le stylet n’a aucun effet en dehors de ce rectangle.
+La zone active est la partie de la surface de la tablette qui correspond à l’écran. Au-delà de ce rectangle, le curseur reste au bord de la zone d’écran.
 
 **Redimensionner** – Faites glisser la zone ou ses poignées ; elle s’aligne sur la forme de la zone d’écran lorsqu’elle s’en approche (maintenez **⌘** pour l’éviter, **⇧** pour garder sa forme, **⌥** pour redimensionner depuis le centre). Cliquez sur la largeur ou la hauteur en dessous pour saisir une taille exacte.
 
@@ -209,7 +209,7 @@ Sur une Intuos5 ou une Intuos Pro (2013) utilisée avec le kit sans fil Wacom, l
 
 ## Détection des conflits
 
-Si un autre pilote de tablette (comme le pilote officiel de Wacom) est ouvert en même temps, MockTab tente de détecter le conflit et d’afficher un avertissement.
+Si un autre pilote de tablette (comme le pilote officiel de Wacom) est ouvert en même temps, MockTab tente de le détecter et affiche un avertissement sur la ligne **Conflits** de la sous-fenêtre Infos.
 
 [profiles]
 
@@ -249,7 +249,7 @@ La sous-fenêtre Infos montre ce que transmet la tablette. Des jauges représent
 
 **Rechercher maintenant** demande à mocktab.org s’il existe une version plus récente, et **Rechercher automatiquement** le demande chaque semaine. Rien d’autre ne passe par Internet.
 
-Une pastille sur les icônes de la barre des menus et du Dock signale qu’une mise à jour est disponible. **Installer à la fermeture** l’installe à la fermeture de MockTab, et **Installer et rouvrir** l’installe tout de suite.
+Une flèche vers le bas sur les icônes de la barre des menus et du Dock signale qu’une mise à jour est disponible. Un point d’exclamation sur l’icône du Dock signale une batterie faible ou une autorisation manquante. **Installer à la fermeture** l’installe à la fermeture de MockTab, et **Installer et rouvrir** l’installe tout de suite.
 
 Maintenez **⌥** pour changer **Rechercher maintenant** en **Rechercher une préversion**, qui cherche une version de test plus récente. Les préversions peuvent être incomplètes. La commande **Rechercher les mises à jour…** du menu change de la même façon.
 

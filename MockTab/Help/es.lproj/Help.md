@@ -19,7 +19,7 @@ Sal de MockTab y muévelo a la Papelera. Para borrar también sus ajustes, abre 
 
 ## Área activa
 
-El área activa es la parte de la superficie de la tableta que se asigna a la pantalla. La entrada del lápiz fuera de este rectángulo no tiene efecto.
+El área activa es la parte de la superficie de la tableta que se asigna a la pantalla. Fuera de este rectángulo, el cursor se queda en el borde del área de pantalla.
 
 **Redimensionar** – Arrastra el área o sus tiradores; cerca de la forma del área de pantalla se ajusta a ella (**⌘** lo evita, **⇧** conserva su forma, **⌥** redimensiona desde el centro). Haz clic en la anchura o la altura de abajo para escribir un tamaño exacto.
 
@@ -209,7 +209,7 @@ En una Intuos5 o Intuos Pro (2013) con el kit inalámbrico de Wacom, la fila **B
 
 ## Detección de conflictos
 
-Si otro controlador de tabletas, como el controlador oficial de Wacom, se ejecuta al mismo tiempo, MockTab intenta detectar el conflicto y mostrar una advertencia.
+Si otro controlador de tabletas, como el controlador oficial de Wacom, se ejecuta al mismo tiempo, MockTab intenta detectarlo y muestra una advertencia en la fila **Conflictos** del panel Información.
 
 [profiles]
 
@@ -249,7 +249,7 @@ El panel Información muestra lo que informa la tableta. Los indicadores represe
 
 **Buscar ahora** pregunta a mocktab.org si hay una versión más reciente, y **Buscar automáticamente** lo hace cada semana. Nada más se conecta a internet.
 
-Una marca en los iconos de la barra de menús y del Dock indica que hay una actualización. **Instalar al salir** la instala cuando sales de MockTab, e **Instalar y volver a abrir** la instala ahora.
+Una flecha hacia abajo en los iconos de la barra de menús y del Dock indica que hay una actualización. Un signo de exclamación en el icono del Dock indica batería baja o que falta un permiso. **Instalar al salir** la instala cuando sales de MockTab, e **Instalar y volver a abrir** la instala ahora.
 
 Mantén **⌥** para cambiar **Buscar ahora** a **Buscar versión preliminar**, que busca una versión de prueba más reciente. Las versiones preliminares pueden estar incompletas. El comando **Buscar actualizaciones…** del menú cambia igual.
 

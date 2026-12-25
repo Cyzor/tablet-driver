@@ -19,7 +19,7 @@ Esci da MockTab e spostalo nel Cestino. Per rimuovere anche le impostazioni, apr
 
 ## Area attiva
 
-L’area attiva è la parte della superficie della tavoletta mappata sullo schermo. La penna non ha effetto fuori da questo rettangolo.
+L’area attiva è la parte della superficie della tavoletta mappata sullo schermo. Oltre questo rettangolo, il cursore resta sul bordo dell’area dello schermo.
 
 **Ridimensionare** – Trascina l’area o le sue maniglie; quando è vicina si aggancia alla forma dell’area dello schermo (tieni premuto **⌘** per evitarlo, **⇧** per mantenerne la forma, **⌥** per ridimensionarla dal centro). Fai clic sulla larghezza o sull’altezza qui sotto per inserire una misura esatta.
 
@@ -209,7 +209,7 @@ Su una Intuos5 o una Intuos Pro (2013) usata con il kit wireless Wacom, la riga 
 
 ## Rilevamento dei conflitti
 
-Se un altro driver per tavolette (come il driver ufficiale Wacom) è in esecuzione nello stesso momento, MockTab prova a rilevare il conflitto e a mostrare un avviso.
+Se un altro driver per tavolette (come il driver ufficiale Wacom) è in esecuzione nello stesso momento, MockTab prova a rilevarlo e mostra un avviso nella riga **Conflitti** del pannello Info.
 
 [profiles]
 
@@ -249,7 +249,7 @@ Il pannello Info mostra cosa comunica la tavoletta. Gli indicatori rappresentano
 
 **Verifica ora** chiede a mocktab.org se c’è una versione più recente, e **Verifica automaticamente** lo chiede ogni settimana. Nient’altro va online.
 
-Un badge sulle icone nella barra dei menu e nel Dock indica che è disponibile un aggiornamento. **Installa alla chiusura** lo installa quando MockTab si chiude, e **Installa e riapri** lo installa subito.
+Una freccia verso il basso sulle icone nella barra dei menu e nel Dock indica che è disponibile un aggiornamento. Un punto esclamativo sull’icona nel Dock indica batteria scarica o un permesso mancante. **Installa alla chiusura** lo installa quando MockTab si chiude, e **Installa e riapri** lo installa subito.
 
 Tieni premuto **⌥** per trasformare **Verifica ora** in **Cerca versione preliminare**, che cerca una versione di prova più recente. Le versioni preliminari possono essere incomplete. Il comando di menu **Verifica aggiornamenti…** cambia allo stesso modo.
 

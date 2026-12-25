@@ -287,7 +287,7 @@ struct PenFeelView: View {
                 caption: "Minimum force required before the tip registers pressure or a click."
             )
             .help(
-                "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, which is the default, the tip registers from the sensor's own floor.")
+                "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor.")
         } header: {
             PaneSectionHeader("Pressure") {
                 ToolNameLabel(
