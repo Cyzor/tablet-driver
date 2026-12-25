@@ -608,6 +608,21 @@ final class TabletManager: ObservableObject {
                 .sink { [weak self] in self?.objectWillChange.send() }
                 .store(in: &context.cancellables)
         }
+
+        // Set once, before the pen thread reads it. The key is read when
+        // pressed: a restored window's stub adopts its instance later.
+        // Buttons, since a key just brought it up.
+        if context.injector.showSettingsHandler == nil {
+            context.injector.showSettingsHandler = { [weak context] in
+                Task { @MainActor in
+                    guard let key = context?.instanceKey,
+                        let window = SettingsWindowManager.shared.openWindow(forInstanceKey: key),
+                        window.hasTab(.buttons)
+                    else { return }
+                    window.showTab(.buttons)
+                }
+            }
+        }
     }
 
     /// The context a connecting interface joins, set up for connecting.
@@ -679,21 +694,6 @@ final class TabletManager: ObservableObject {
         Self.offerForCapture(device, usagePage: probe.usagePage, on: context, delivers: delivers)
         hidDeviceMap[InterfaceKey(interface: interface)] = context
         deviceRawProductID[InterfaceKey(interface: interface)] = rawProductID
-        if hadNoDriverYet {
-            // Set before the open, since the pen thread reads it from the
-            // first report on. Read the key when pressed: a restored window's
-            // stub adopts its instance later. Buttons, since a key just
-            // brought it up.
-            context.injector.showSettingsHandler = { [weak context] in
-                Task { @MainActor in
-                    guard let key = context?.instanceKey,
-                        let window = SettingsWindowManager.shared.openWindow(forInstanceKey: key),
-                        window.hasTab(.buttons)
-                    else { return }
-                    window.showTab(.buttons)
-                }
-            }
-        }
         // Aux-only accessories (Quick Keys, ExpressKey Remote) move no
         // pointer, so their display toggles steer the tablet driving the
         // cursor. Also set before the open.
