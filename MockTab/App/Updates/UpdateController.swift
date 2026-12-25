@@ -255,7 +255,7 @@ final class UpdateController: ObservableObject {
 
     /// `snapshot` is the Option check: the only way a release build is
     /// offered a snapshot. Automatic checks never ask.
-    func check(manual: Bool, snapshot: Bool = false, retrying retry: (url: String, relaunch: Bool)? = nil) {
+    func check(manual: Bool, snapshot: Bool = false, retrying retry: (offer: Offer, relaunch: Bool)? = nil) {
         guard canCheck else { return }
         switch phase {
         case .checking, .downloading, .verifying, .ready: return
@@ -273,7 +273,7 @@ final class UpdateController: ObservableObject {
                 let offer = Self.offer(from: line)
                 self.phase = .available(offer)
                 // The same download, so Try Again goes straight on.
-                if let retry, retry.url == offer.url { self.install(relaunch: retry.relaunch) }
+                if let retry, retry.offer.url == offer.url { self.install(relaunch: retry.relaunch) }
             case "unsupported":
                 self.noteChecked()
                 if manual {
@@ -288,7 +288,10 @@ final class UpdateController: ObservableObject {
                 self.noteChecked()
                 if manual { self.phase = .upToDate(snapshotAvailable: line["snapshot"] != nil) }
             case "failed":
-                if manual { self.phase = line["kind"] as? String == "feed" ? .unreadable : .unreachable }
+                if let retry, line["kind"] as? String == "network" {
+                    // Still offline: keep the offer for the next try.
+                    self.phase = .downloadFailed(retry.offer, host: "mocktab.org", relaunch: retry.relaunch)
+                } else if manual { self.phase = line["kind"] as? String == "feed" ? .unreadable : .unreachable }
             default: break
             }
         }
@@ -340,7 +343,7 @@ final class UpdateController: ObservableObject {
         guard case .downloadFailed(let offer, _, let relaunch) = phase else { return }
         // The offer may be days old, and its download goes when a newer one is
         // published, so look first.
-        check(manual: true, snapshot: offer.isSnapshot && Bundle.main.isReleaseBuild, retrying: (offer.url, relaunch))
+        check(manual: true, snapshot: offer.isSnapshot && Bundle.main.isReleaseBuild, retrying: (offer, relaunch))
     }
 
     func cancel() {
@@ -427,7 +430,7 @@ final class UpdateController: ObservableObject {
             guard !chunk.isEmpty else {
                 handle.readabilityHandler = nil
                 // Queued after the last line; a result that lands later still wins.
-                Task { @MainActor in if let self, run > self.canceledRun { self.helperEnded() } }
+                Task { @MainActor in if let self, run == self.helperRun, run > self.canceledRun { self.helperEnded() } }
                 return
             }
             for lineData in buffer.lines(appending: chunk) {
