@@ -281,6 +281,11 @@ enum DisplayRegionTestRunner {
                "unreliable UUID: index picks by list position")
         expect(DisplayMapper.specificDisplay(index: 5, uuid: "", in: [11, 22]) == main,
                "index past the list: main display")
+        // Toggle Display's first press moves on from the display in use.
+        expect(DisplayMapper.nextTogglePlace(after: 0, in: [11, 22], mappedTo: 22) == 0, "from the second to the first")
+        expect(DisplayMapper.nextTogglePlace(after: 1, in: [11, 22], mappedTo: 11) == 1, "from the first to the second")
+        expect(DisplayMapper.nextTogglePlace(after: 1, in: [11, 22, 33], mappedTo: nil) == 2, "then around in order")
+        expect(DisplayMapper.nextTogglePlace(after: 1, in: [22, 33], mappedTo: 11) == 0, "one outside starts at the first")
         // Two displays of one model, neither with a serial number.
         let twins: (CGDirectDisplayID) -> String = { $0 == 33 ? "9-9-9" : "100-7-0" }
         expect(DisplayMapper.specificDisplay(index: 2, uuid: "100-7-0", in: [11, 22, 33], identity: twins) == 22,

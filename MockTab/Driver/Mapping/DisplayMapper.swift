@@ -81,7 +81,10 @@ struct DisplayMapper {
     private var dockEdgeCheckedAt: TimeInterval = -.infinity
     private var cachedCalibration: CalibrationEntry?
     private var cachedCalibrationOrientation: Int = -1
-    private var currentToggleIndex: Int = 0
+    /// Toggle Display's place in its rotation, nil until the first press. The
+    /// screen last chosen for the tablet stands in until then, so a relaunch
+    /// doesn't send the pen to the main screen.
+    private var togglePlace: Int?
 
     /// Cached physical active-area aspect ratio (width/height in mm),
     /// invalidated when the device's productID changes. nil when the registry
@@ -567,7 +570,8 @@ struct DisplayMapper {
         if idx == TabletSettings.displayModeToggle {
             let rotation = toggleRotation(snapshot: snapshot, allIDs: ids)
             guard !rotation.isEmpty else { return (CGDisplayBounds(mainID), mainID, []) }
-            let toggleID = rotation[currentToggleIndex % rotation.count]
+            let place = togglePlace ?? Self.toggleStart(in: rotation, uuid: snapshot.targetDisplayUUID)
+            let toggleID = rotation[place % rotation.count]
             return (CGDisplayBounds(toggleID), toggleID, [])
         }
         // Any other value resolves to exactly one specific display — either an
@@ -789,8 +793,25 @@ struct DisplayMapper {
         let ids = Self.activeDisplayIDs()
         let rotation = toggleRotation(snapshot: snapshot, allIDs: ids)
         guard rotation.count > 1 else { return }
-        currentToggleIndex = (currentToggleIndex + 1) % rotation.count
+        let index = snapshot.targetDisplayIndex, uuid = snapshot.targetDisplayUUID
+        togglePlace = Self.nextTogglePlace(
+            after: togglePlace ?? Self.toggleStart(in: rotation, uuid: uuid), in: rotation,
+            mappedTo: index >= 0 ? Self.specificDisplay(index: index, uuid: uuid, in: ids) : nil)
         cachedDisplayIndex = Int.min  // force cache miss on next inject
         cachedCalibrationOrientation = -1
+    }
+
+    private static func toggleStart(in rotation: [CGDirectDisplayID], uuid: String) -> Int {
+        guard CalibrationKey.isReliable(uuid) else { return 0 }
+        return rotation.firstIndex { CalibrationKey.uuidString(for: $0) == uuid } ?? 0
+    }
+
+    /// The place a press moves to. From a single display (`mapped`), that's
+    /// the one after it, or the first when it isn't in the rotation.
+    nonisolated static func nextTogglePlace(
+        after place: Int, in rotation: [CGDirectDisplayID], mappedTo mapped: CGDirectDisplayID?
+    ) -> Int {
+        let current = mapped.map { rotation.firstIndex(of: $0) ?? rotation.count - 1 } ?? place
+        return (current + 1) % rotation.count
     }
 }
