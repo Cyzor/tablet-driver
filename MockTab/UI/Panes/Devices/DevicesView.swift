@@ -131,7 +131,9 @@ struct DevicesView: View {
             // Watch the whole connected set, not just the `connectedProductID`
             // scalar — a USB blip that changes which devices are present must
             // reload the tool list even when the scalar happens not to change.
-            if selectedTabletID == nil { syncTools() }
+            // The list can also hold another tablet's pens by now, since one
+            // that connects loads its own.
+            syncTools()
         }
         .alert(
             String(localized: "Remove \"\(pendingForgetTool?.nickname ?? "")\"?", comment: "Confirmation alert when removing a tool"),
@@ -181,6 +183,9 @@ struct DevicesView: View {
                 guard let tablet = pendingRemoveTablet else { return }
                 if let snapshot = registry.removeTablet(id: tablet.id) {
                     registerTabletRemovalUndo(snapshot)
+                    Self.reloadSettings(of: snapshot)
+                    if selectedTabletID == tablet.id { selectedTabletID = nil }
+                    syncTools()
                 }
                 pendingRemoveTablet = nil
             }
@@ -827,10 +832,20 @@ struct DevicesView: View {
         undoManager?.setActionName(Self.removeActionName(oldSnapshots.map(\.tool)))
     }
 
+    /// The driver and any open window keep a tablet's settings in memory, and
+    /// would go on using, and saving, the ones that were removed.
+    private static func reloadSettings(of snapshot: DeviceRegistry.TabletRemovalSnapshot) {
+        let prefix = DeviceRegistry.shared.settingsPrefix(for: snapshot.tablet.instanceKey)
+        for context in TabletManager.shared.deviceContexts.values where context.settings.devicePrefix == prefix {
+            context.settings.reloadFromStore()
+        }
+    }
+
     /// Self-recursive so "Remove Tablet" also redoes.
     private func registerTabletRemovalUndo(_ snapshot: DeviceRegistry.TabletRemovalSnapshot) {
         undoManager?.registerUndo(withTarget: registry) { target in
             target.restoreTablet(snapshot)
+            Self.reloadSettings(of: snapshot)
             self.registerTabletRemovalRedo(snapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))
@@ -841,6 +856,7 @@ struct DevicesView: View {
     private func registerTabletRemovalRedo(_ old: DeviceRegistry.TabletRemovalSnapshot) {
         undoManager?.registerUndo(withTarget: registry) { target in
             guard let newSnapshot = target.removeTablet(id: old.tablet.id) else { return }
+            Self.reloadSettings(of: newSnapshot)
             self.registerTabletRemovalUndo(newSnapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))

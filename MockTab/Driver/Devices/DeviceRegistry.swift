@@ -450,7 +450,7 @@ final class DeviceRegistry: ObservableObject {
     /// that callers can pass to `restoreTool(_:)` to undo.
     @discardableResult
     func forgetToolEverywhere(id: String) -> ToolRemovalSnapshot? {
-        let tool = knownTools.first(where: { $0.id == id })
+        let tool = allKnownTools.first(where: { $0.id == id })
         var blobs: [String: Data] = [:]
         for tablet in knownTablets {
             guard let data = ud.data(forKey: toolsKey(tablet.instanceKey)),
@@ -475,7 +475,7 @@ final class DeviceRegistry: ObservableObject {
             ud.set(blob, forKey: toolsKey(key))
         }
         // Refresh in-memory list if the origin device is currently loaded
-        if let key = DeviceInstanceKey(stringValue: snapshot.originDeviceID) {
+        if let key = DeviceInstanceKey(stringValue: snapshot.originDeviceID) ?? knownToolsKey {
             loadTools(for: key)
         }
         rebuildAllTools()
@@ -520,7 +520,10 @@ final class DeviceRegistry: ObservableObject {
         for k in kv.keys { ud.removeObject(forKey: k) }
 
         // Clear in-memory tool list if it was showing this device
-        knownTools.removeAll()
+        if let shown = knownToolsKey, toolsKey(shown) == toolsKey(tablet.instanceKey) {
+            knownTools.removeAll()
+            knownToolsKey = nil
+        }
         rebuildAllTools()
 
         return TabletRemovalSnapshot(

@@ -316,7 +316,9 @@ private struct LiveInputView: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                 let tool: DeviceRegistry.KnownTool? = {
                     guard let id = activeToolID else { return nil }
+                    // `knownTools` holds one tablet's pens, maybe another's.
                     return registry.knownTools.first(where: { $0.id == id })
+                        ?? registry.allKnownTools.first(where: { $0.id == id })
                 }()
 
                 penRow(label: String(localized: "Pen Name", comment: "Live Input table row label"), value: tool?.nickname ?? "—")

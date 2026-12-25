@@ -280,4 +280,13 @@ extension TabletSettings {
     func recordedScreen(of prefix: String) -> String {
         ud.string(forKey: prefix + "targetDisplayUUID") ?? ""
     }
+
+    /// Reads everything again after the stored settings changed underneath,
+    /// as when importing a configuration or removing the tablet.
+    func reloadFromStore() {
+        loadProfileList()
+        loadAppOverrides()
+        configureToolLayers(activeTool)
+        reloadAll()
+    }
 }

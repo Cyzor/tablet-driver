@@ -149,11 +149,7 @@ enum ConfigurationImport {
     static func reload(_ manager: TabletManager) {
         DeviceRegistry.shared.reloadKnownTablets()
         for context in manager.contexts.values {
-            let s = context.settings
-            s.loadProfileList()
-            s.loadAppOverrides()
-            s.configureToolLayers(s.activeTool)
-            s.reloadAll()
+            context.settings.reloadFromStore()
         }
     }
 
