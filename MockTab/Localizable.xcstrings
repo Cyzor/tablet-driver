@@ -6274,6 +6274,41 @@
         }
       }
     },
+    "Choose an app to give its own settings" : {
+      "comment" : "Message in the file picker for adding an app override",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine App, die eigene Einstellungen erhalten soll"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una app para darle sus propios ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une app à laquelle donner ses propres réglages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un’app a cui assegnare impostazioni proprie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個別の設定を使うアプリを選択してください"
+          }
+        }
+      }
+    },
     "chosen apps only" : {
       "comment" : "Permission status: limited to chosen apps",
       "localizations" : {

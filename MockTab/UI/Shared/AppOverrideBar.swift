@@ -803,9 +803,8 @@ struct AppOverrideBar: View {
 
     private func browseForApp() {
         let panel = NSOpenPanel()
-        panel.title = "Choose Application"
-        panel.message = "Select an app to add a per-app override for"
-        panel.prompt = "Add Override"
+        panel.message = String(localized: "Choose an app to give its own settings", comment: "Message in the file picker for adding an app override")
+        panel.prompt = String(localized: "Add App Override")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
