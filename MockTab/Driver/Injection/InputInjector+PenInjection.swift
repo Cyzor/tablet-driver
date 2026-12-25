@@ -96,6 +96,10 @@ extension InputInjector {
         lastPanScrollFrameTime = panNow
         if panScroll.isActive {
             FlightRecorder.shared.mark(.panHeld)
+            if !panScroll.hasBegun {
+                panScroll.adopt(reverse: tool.panScrollReverse, speed: tool.panScrollSpeed)
+                panScrollCoasts = tool.panScrollMomentum
+            }
             postPanScroll(panScroll.process(screen: screenPoint, dt: panDt))
         }
         // Computed once per report for every post below.

@@ -359,9 +359,38 @@ private func testReleaseWithoutMotionCancels() {
     expect(speed(t.releaseVelocity) == 0, "release without a .began must not coast")
 }
 
+/// A key pressed before its pen arrives starts with the last pen's settings.
+/// The pen that moves decides, until the pan scrolls; after that nothing
+/// turns it around.
+private func testMovingPenDecidesDirection() {
+    func firstScroll(adopting reverse: Bool?) -> (CGVector, PanScrollTracker) {
+        var t = PanScrollTracker()
+        _ = t.engage(reverse: false, speed: 1.0)
+        for i in 0..<60 {
+            // Just short of a start, the pen's settings come in.
+            if i == 2, let reverse { t.adopt(reverse: reverse, speed: 2.0) }
+            if case .scroll(let dx, let dy, .began) = t.process(screen: CGPoint(x: 0, y: Double(i)), dt: frameDt) {
+                return (CGVector(dx: dx, dy: dy), t)
+            }
+        }
+        return (.zero, t)
+    }
+    let (plain, _) = firstScroll(adopting: nil)
+    var (turned, t) = firstScroll(adopting: true)
+    expect(plain.dy > 0 && turned.dy < 0, "the arriving pen's direction holds: \(plain.dy), \(turned.dy)")
+    expect(turned.dy == plain.dy * 2 || abs(turned.dy) >= abs(plain.dy), "and its speed: \(turned.dy)")
+    t.adopt(reverse: false, speed: 1.0)
+    var after = 0.0
+    for i in 60..<80 {
+        if case .scroll(_, let dy, _) = t.process(screen: CGPoint(x: 0, y: Double(i)), dt: frameDt) { after += dy }
+    }
+    expect(after < 0, "a pan already scrolling keeps its direction: \(after)")
+}
+
 @main
 enum PanScrollTrackerTestRunner {
     static func main() {
+        testMovingPenDecidesDirection()
         testBeganCarriesFirstMotion()
         testReleaseWithoutMotionCancels()
         testContactJoltDoesNotSetBeganAxis()

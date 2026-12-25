@@ -38,7 +38,7 @@ struct PanScrollTracker {
     private(set) var isActive = false
 
     /// Whether this gesture's `.began` has gone out (see `engage`).
-    private var hasBegun = false
+    private(set) var hasBegun = false
 
     /// Screen position from the previous frame while active; the scroll delta
     /// is `current - last`. Nil on the first frame after engage/resume so a
@@ -180,6 +180,21 @@ struct PanScrollTracker {
         latchStretchStart = nil
         mayBeginOpen = true
         return .scroll(dx: 0, dy: 0, phase: .mayBegin)
+    }
+
+    /// Takes the direction and speed of the pen that's moving, until the pan
+    /// starts to scroll. A key on another device can go down before the pen
+    /// arrives, when the settings at hand are the last pen's.
+    mutating func adopt(reverse: Bool, speed newSpeed: Double) {
+        let newSign = reverse ? -1.0 : 1.0, newSpeed = max(0.05, newSpeed)
+        guard isActive, !hasBegun, newSign != sign || newSpeed != speed else { return }
+        // `.began` carries the travel so far, so it has to turn too.
+        let change = (newSign * newSpeed) / (sign * speed)
+        accumX *= change
+        accumY *= change
+        recentVelocities.removeAll()
+        sign = newSign
+        speed = newSpeed
     }
 
     /// End the gesture (real button release, or a confirmed proximity exit).

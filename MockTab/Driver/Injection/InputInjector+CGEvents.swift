@@ -1095,7 +1095,9 @@ extension InputInjector {
         if down {
             // Pan View's settings belong to the pen, which an accessory doesn't have.
             let tool = (driver.injectionSnapshot ?? snapshot).activeTool
-            FlightRecorder.shared.note(String(format: "Pan View engaged by 0x%04X, moving 0x%04X", deviceProductID, driver.deviceProductID))
+            FlightRecorder.shared.note(String(
+                format: "Pan View engaged by 0x%04X, moving 0x%04X, pen %@ range, %@", deviceProductID,
+                driver.deviceProductID, driver.lastProximity ? "in" : "out of", tool.panScrollReverse ? "reversed" : "natural"))
             driver.panAnchor = driver.lastDeltaOrigin
             SharedPanScrollState.shared.driver = driver
             driver.panScrollCoasts = tool.panScrollMomentum

@@ -630,8 +630,8 @@ final class InputInjector: @unchecked Sendable {
     /// gap in a slow, deliberate turn, or one turn splits into several gestures.
     static let mechanicalDialGestureIdleTimeout: TimeInterval = 0.4
 
-    /// Whether a Pan View release coasts, captured at engage from the tool's
-    /// Momentum setting. The pan itself always carries scroll phases.
+    /// Whether a Pan View release coasts, from the pen's Momentum setting as
+    /// the pan starts to scroll. The pan itself always carries scroll phases.
     var panScrollCoasts = false
     /// Where the pointer rests during a pan: where MockTab last sent it, taken
     /// at engage. The pan's scrolls and its badge use it; nil reads the
