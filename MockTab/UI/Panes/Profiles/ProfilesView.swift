@@ -829,7 +829,7 @@ private struct ConfigurationSummaryView: View {
                 nonDefault.map { .paragraph(AttributedString($0, color: .secondaryLabelColor)) }
                 + tools.map { toolSummaryRow($0, deviceSettings: ts, showsID: repeated.contains($0.nickname)) }
                 + ts.appOverrides.compactMap { o in
-                    let lines = overrideLines(o, in: ts)
+                    let lines = overrideLines(o, in: ts, pens: tools)
                     return lines.isEmpty ? nil : summaryRow(kind: appKind, name: o.appName, shownID: nil, details: lines)
                 }
             if !blocks.isEmpty {
@@ -940,14 +940,23 @@ private struct ConfigurationSummaryView: View {
     }
 
     /// What an app's override sets, read straight from its stored keys: every
-    /// key it holds counts, even one set back to a default. Like the rest of
-    /// this summary, it skips express keys, rings, and touch.
-    private func overrideLines(_ o: TabletSettings.AppOverride, in s: TabletSettings) -> [String] {
+    /// key it holds counts, even one set back to a default. A pen's own value
+    /// comes before the one for any pen. Like the rest of this summary, it
+    /// skips express keys, rings, and touch.
+    private func overrideLines(
+        _ o: TabletSettings.AppOverride, in s: TabletSettings, pens: [DeviceRegistry.KnownTool]
+    ) -> [String] {
         let ud = UserDefaults.standard
         // The active profile's override for the app comes before the tablet's.
         let prefixes = [s.activeProfile.map { Arrangement.overridePrefix(in: s.profileKeyPrefix($0), app: o.bundleID) },
                         s.appOverrideKeyPrefix(o)].compactMap { $0 }
-        func value(_ key: String) -> Any? { prefixes.lazy.compactMap { ud.object(forKey: $0 + key) }.first }
+        let penPrefixes = prefixes.flatMap { layer in
+            pens.map { Arrangement.penPrefix(in: layer, pen: DeviceRegistry.tipSiblingID(of: $0.id) ?? $0.id) } + [layer]
+        }
+        func value(_ key: String) -> Any? {
+            (SettingKey.named(key)?.group == .pen ? penPrefixes : prefixes)
+                .lazy.compactMap { ud.object(forKey: $0 + key) }.first
+        }
         func double(_ key: String) -> Double? { (value(key) as? NSNumber)?.doubleValue }
         func bool(_ key: String) -> Bool? { (value(key) as? NSNumber)?.boolValue }
         var lines: [String] = []
