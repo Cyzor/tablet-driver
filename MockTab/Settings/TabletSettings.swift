@@ -460,7 +460,11 @@ final class TabletSettings: ObservableObject {
                 let uuid = CalibrationKey.uuidString(for: id)
                 return CalibrationKey.isReliable(uuid) ? uuid : nil
             }
-            toggleDisplayIDs = uuids.sorted().joined(separator: ",")
+            // Screens that aren't connected keep their place in the list.
+            let live = Set(DisplayMapper.activeDisplayIDs().map(CalibrationKey.uuidString(for:)))
+            let absent = uuids.isEmpty ? [] : toggleDisplayIDs.split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains("-") && !live.contains($0) }
+            toggleDisplayIDs = Set(uuids + absent).sorted().joined(separator: ",")
         }
     }
 
@@ -1315,6 +1319,17 @@ extension TabletSettings {
         record(actionName, returning: returning) { [weak self] in
             apply(oldValue)
             self?.recordToggle(actionName, from: newValue, to: oldValue, returning: returning, apply: apply)
+        }
+    }
+
+    /// `recordToggle` for an edit registered after it was made, with the place
+    /// it was made in.
+    func recordToggle<T>(
+        _ actionName: String, at place: PlaceOfEdit?, from oldValue: T, to newValue: T, apply: @escaping (T) -> Void
+    ) {
+        record(actionName, at: place) { [weak self] in
+            apply(oldValue)
+            self?.recordToggle(actionName, at: place, from: newValue, to: oldValue, apply: apply)
         }
     }
 

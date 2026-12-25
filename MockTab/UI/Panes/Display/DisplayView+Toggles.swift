@@ -257,10 +257,9 @@ extension DisplayView {
                     ids.insert(displays[i].id)
                 }
                 // Simplify back to empty (= all) when every display is included
-                let oldIDs = settings.toggleDisplayIDSet
-                let newIDs = (ids == Set(displays.map(\.id))) ? [] : ids
-                settings.toggleDisplayIDSet = newIDs
-                settings.recordToggle(String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane"), from: oldIDs, to: newIDs) { settings.toggleDisplayIDSet = $0 }
+                let old = settings.toggleDisplayIDs
+                settings.toggleDisplayIDSet = ids == Set(displays.map(\.id)) ? [] : ids
+                settings.recordToggle(String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane"), from: old, to: settings.toggleDisplayIDs) { settings.toggleDisplayIDs = $0 }
                 rangeStart = -1
             }
         } else if flags.contains(.command) {
@@ -281,8 +280,8 @@ extension DisplayView {
     }
 
     func toggleIncluded(_ info: DisplayInfo) {
-        let oldIDs = settings.toggleDisplayIDSet
-        var ids = oldIDs
+        let old = settings.toggleDisplayIDs
+        var ids = settings.toggleDisplayIDSet
         if ids.isEmpty {
             // All included implicitly → make explicit so the toggle can exclude one
             ids = Set(displays.map(\.id))
@@ -297,8 +296,8 @@ extension DisplayView {
         let newIDs = (ids == Set(displays.map(\.id))) ? [] : ids
         settings.toggleDisplayIDSet = newIDs
         // Register undo (and, via recordToggle, redo) for the toggle set change
-        settings.recordToggle(String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane"), from: oldIDs, to: newIDs) {
-            settings.toggleDisplayIDSet = $0
+        settings.recordToggle(String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane"), from: old, to: settings.toggleDisplayIDs) {
+            settings.toggleDisplayIDs = $0
         }
     }
 
@@ -328,7 +327,6 @@ extension DisplayView {
     func canvasCmdClick(at index: Int) {
         guard displays.indices.contains(index) else { return }
         let info = displays[index]
-        let oldIDs = settings.toggleDisplayIDSet
         let oldDisplayIndex = settings.targetDisplayIndex
         let targetMode = (oldDisplayIndex == modeToggle || oldDisplayIndex == modeSpan) ? oldDisplayIndex : modeToggle
         var ids = seedIDsForNewSelection()
@@ -339,7 +337,7 @@ extension DisplayView {
             ids.insert(info.id)
         }
         let newIDs = (ids == Set(displays.map(\.id))) ? [] : ids
-        applyToggleDisplaySet(ids: newIDs, index: targetMode, undoIDs: oldIDs, undoIndex: oldDisplayIndex)
+        applyToggleDisplaySet(ids: newIDs, index: targetMode)
     }
 
     /// Shift+click range-select on a canvas rectangle, mirroring the
@@ -368,22 +366,27 @@ extension DisplayView {
         let targetMode = (oldDisplayIndex == modeToggle || oldDisplayIndex == modeSpan) ? oldDisplayIndex : modeToggle
         let start = min(rangeStart, index)
         let end = max(rangeStart, index)
-        let oldIDs = settings.toggleDisplayIDSet
         var ids = seedIDsForNewSelection()
         for i in start...end {
             ids.insert(displays[i].id)
         }
         let newIDs = (ids == Set(displays.map(\.id))) ? [] : ids
-        applyToggleDisplaySet(ids: newIDs, index: targetMode, undoIDs: oldIDs, undoIndex: oldDisplayIndex)
+        applyToggleDisplaySet(ids: newIDs, index: targetMode)
         rangeStart = -1
     }
 
-    /// Self-recursive so this also redoes — see `applyDisplayReset`.
-    func applyToggleDisplaySet(ids: Set<CGDirectDisplayID>, index: Int, undoIDs: Set<CGDirectDisplayID>, undoIndex: Int) {
+    /// Undo puts back the stored list, which can name screens that aren't
+    /// connected.
+    func applyToggleDisplaySet(ids: Set<CGDirectDisplayID>, index: Int) {
+        let old = (list: settings.toggleDisplayIDs, index: settings.targetDisplayIndex)
         settings.toggleDisplayIDSet = ids
         settings.targetDisplayIndex = index
-        settings.record(String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane")) {
-            self.applyToggleDisplaySet(ids: undoIDs, index: undoIndex, undoIDs: ids, undoIndex: index)
+        settings.recordToggle(
+            String(localized: "Toggle Display Set", comment: "Undo action name: display calibration/mapping control in the Displays pane"),
+            from: old, to: (list: settings.toggleDisplayIDs, index: index)
+        ) {
+            settings.toggleDisplayIDs = $0.list
+            settings.targetDisplayIndex = $0.index
         }
     }
 }

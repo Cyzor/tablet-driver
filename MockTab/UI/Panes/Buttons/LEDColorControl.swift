@@ -50,7 +50,7 @@ extension LEDSwatch {
 
     func noteChange(
         settings: TabletSettings, label: String, returning: Bool,
-        current: ControlSlot.LEDColor?, restore: @escaping (ControlSlot.LEDColor?) -> Void
+        current: ControlSlot.LEDColor?, new: ControlSlot.LEDColor?, restore: @escaping (ControlSlot.LEDColor?) -> Void
     ) {
         if !hasSnapshot {
             snapshot = current
@@ -67,7 +67,7 @@ extension LEDSwatch {
                 let snap = snapshot
                 hasSnapshot = false
                 snapshot = nil
-                settings.record(label, at: place) { restore(snap) }
+                settings.recordToggle(label, at: place, from: snap, to: new, apply: restore)
             }
         }
         pending = work
@@ -341,7 +341,7 @@ struct LEDColorControl: View, Equatable {
 
     private func setColor(_ newValue: ControlSlot.LEDColor?) {
         coalescer.noteChange(
-            settings: settings, label: undoLabel, returning: undoReturns, current: color,
+            settings: settings, label: undoLabel, returning: undoReturns, current: color, new: newValue,
             restore: { self.color = $0 })
         color = newValue
     }
