@@ -44,6 +44,7 @@ final class SettingsWindowManager: ObservableObject {
     /// `publishWindowDescriptors` only runs when `windows` itself changes, so a
     /// rename would otherwise leave the Window and dock menus stale.
     private var renameObserver: AnyCancellable?
+    private var keyWindowObserver: AnyCancellable?
     private var isTerminating = false
     private var skipWindowSave = false
     /// True while saved windows are still being rebuilt; a save then would
@@ -187,6 +188,13 @@ final class SettingsWindowManager: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] tablets in self?.publishWindowDescriptors(tablets: tablets) }
 
+        keyWindowObserver = NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
+            .sink { [weak self] note in
+                guard let self, let window = self.windows.first(where: { $0.window === note.object as? NSWindow })
+                else { return }
+                self.lastKeyWindow = window
+            }
+
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil, queue: .main
@@ -232,7 +240,10 @@ final class SettingsWindowManager: ObservableObject {
         // switch `hasTab` can't satisfy instead of silently no-oping deeper
         // in SettingsWindowController.showTab.
         let window = frontmostSettingsWindow(with: tab)
-        guard window.hasTab(tab) else { return nil }
+        guard window.hasTab(tab) else {
+            window.show()
+            return nil
+        }
         window.showTab(tab)
         return window
     }
@@ -242,7 +253,7 @@ final class SettingsWindowManager: ObservableObject {
     /// window is key, so this goes by window order. A device without the
     /// pane gets its window brought forward.
     func show(link section: HelpSection?) {
-        let front = visibleWindowsFrontToBack().first ?? ensureDefaultWindow()
+        let front = visibleWindowsFrontToBack().first ?? frontmostSettingsWindow()
         NSApp.activate(ignoringOtherApps: true)
         if let tab = section.flatMap(Self.tab(for:)), front.hasTab(tab) {
             front.showTab(tab)
@@ -727,6 +738,9 @@ final class SettingsWindowManager: ObservableObject {
             ?? tm.deviceContexts.values.first(where: { sameDevice($0.instanceKey, deviceKey) }))?.settings
     }
 
+    /// The settings window last in use, for when none is visible.
+    private weak var lastKeyWindow: SettingsWindowController?
+
     private func visibleWindowsFrontToBack() -> [SettingsWindowController] {
         NSApp.orderedWindows.compactMap { window in
             windows.first { $0.window === window && window.isVisible }
@@ -738,8 +752,14 @@ final class SettingsWindowManager: ObservableObject {
     /// while another app is active, or while Help or a sheet is in front.
     private func frontmostSettingsWindow(with tab: SettingsWindowController.Tab? = nil) -> SettingsWindowController {
         let key = windows.first { $0.window?.isKeyWindow == true }
-        let candidates = [key].compactMap { $0 } + visibleWindowsFrontToBack()
-        return candidates.first { wc in tab.map(wc.hasTab) ?? true } ?? candidates.first ?? ensureDefaultWindow()
+        let shown = [key].compactMap { $0 } + visibleWindowsFrontToBack()
+        // Then ones that are minimized, or hidden with the app.
+        let last = lastKeyWindow.flatMap { last in windows.first { $0 === last } }
+        let others = [last].compactMap { $0 } + (shown.isEmpty ? [] : windows)
+        if let match = (shown + others).first(where: { wc in tab.map(wc.hasTab) ?? true }) { return match }
+        // An accessory's window lacks most panes; the tablet's has them.
+        if let front = shown.first, front.hasTab(.tabletArea) { return front }
+        return ensureDefaultWindow()
     }
 
     private func ensureDefaultWindow() -> SettingsWindowController {

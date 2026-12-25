@@ -804,7 +804,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard let window = SettingsWindowManager.shared.showTab(.profiles) else { return }
         ConfigurationFilePanel.open { data in
             NotificationCenter.default.post(
-                name: .mockTabImportData, object: window.settings, userInfo: ["file": ConfigurationImportRequest(data)])
+                name: .mockTabImportData, object: window.importTarget, userInfo: ["data": data])
         }
     }
 

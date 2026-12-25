@@ -99,6 +99,8 @@ final class LazyHostingViewController: NSViewController {
 final class SettingsWindowController: NSWindowController {
 
     let settings: TabletSettings
+    /// Stands for this window in a request to import into it.
+    let importTarget = NSObject()
     /// Not `let`: a rename in the Devices pane has to reach every open window's
     /// title, and tab titles are built from this. See `observeDeviceLabel()`.
     private(set) var deviceLabel: String
@@ -279,6 +281,7 @@ final class SettingsWindowController: NSWindowController {
         let tm = TabletManager.shared
         let dr = DeviceRegistry.shared
         let um = docUndoManager
+        let target = importTarget
 
         if !isAuxOnly {
             addTab(
@@ -332,7 +335,8 @@ final class SettingsWindowController: NSWindowController {
             addTab(
                 label: Self.tabLabels[Tab.profiles.rawValue], symbol: "star.circle", height: 450
             ) {
-                ProfilesView(settings: s, tabletManager: tm, registry: dr, instanceKey: instanceKey)
+                ProfilesView(
+                    settings: s, tabletManager: tm, registry: dr, instanceKey: instanceKey, importTarget: target)
             }
         }
         if !isAuxOnly {

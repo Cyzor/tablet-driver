@@ -15,6 +15,8 @@ struct ProfilesView: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
     let instanceKey: DeviceInstanceKey?
+    /// This window's `SettingsWindowController.importTarget`.
+    let importTarget: NSObject
     /// Model axis of the bound unit — spec/catalog lookups key on this.
     private var productID: Int? { instanceKey?.productID }
 
@@ -103,9 +105,8 @@ struct ProfilesView: View {
             if editingProfile != nil { commitRename() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .mockTabImportData)) { note in
-            guard note.object as? TabletSettings === settings,
-                let data = (note.userInfo?["file"] as? ConfigurationImportRequest)?.take()
-            else { return }
+            // Every window's pane hears it, even one on another tab.
+            guard note.object as? NSObject === importTarget, let data = note.userInfo?["data"] as? Data else { return }
             handleImportData(data)
         }
     }
