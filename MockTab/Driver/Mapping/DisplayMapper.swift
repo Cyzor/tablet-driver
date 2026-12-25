@@ -321,8 +321,9 @@ struct DisplayMapper {
     }
 
     /// One relative move from `base`. `carried` stays on the display it
-    /// lands on, or the nearest across a gap, unpinned, so slow motion can
-    /// leave an edge. `posted` is pinned inside outer edges, after rounding
+    /// lands on, or stops at the edge of the one it's leaving where no other
+    /// continues, as a mouse does. It's unpinned, so slow motion can leave
+    /// an edge. `posted` is pinned inside outer edges, after rounding
     /// when `rounded`: a display's far edge lies past its last column, where
     /// clicks hit no window.
     static func relativeStep(
@@ -332,7 +333,7 @@ struct DisplayMapper {
         let moved = CGPoint(x: base.x + dx, y: base.y + dy)
         func post(_ p: CGPoint) -> CGPoint { rounded ? CGPoint(x: p.x.rounded(), y: p.y.rounded()) : p }
         guard let union = displays.first.map({ displays.dropFirst().reduce($0) { $0.union($1) } }),
-              let screen = display(for: moved, among: displays)
+              let screen = displays.first(where: { $0.contains(moved) }) ?? display(for: base, among: displays)
         else { return (moved, post(moved)) }
         let carried = clamp(moved, to: screen)
         let posted = pinNearEdges(post(carried), in: union, members: displays, dockEdge: dockEdge)

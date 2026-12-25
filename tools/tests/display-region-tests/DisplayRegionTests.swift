@@ -259,6 +259,16 @@ enum DisplayRegionTestRunner {
         expectClose(down.posted.y, 982 - inset, 1e-9, "gap below: posted inside that bottom")
         let across = step(1915, 500, 10, 0, span)
         expect(across.posted == CGPoint(x: 1925, y: 500), "shared edge: crossing is free")
+
+        // Past an edge where no display continues, the cursor stops, however
+        // far above or below another display is.
+        let tall = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+        let beside = CGRect(x: 2560, y: 0, width: 1512, height: 982)
+        let under = CGRect(x: 500, y: 1440, width: 1512, height: 982)
+        let open = step(2555, 1400, 8, 0, [tall, beside]).carried
+        expect(open == CGPoint(x: 2560, y: 1400), "open edge beside a shorter display: \(open)")
+        let side = step(505, 2300, -8, 0, [tall, under]).carried
+        expect(side == CGPoint(x: 500, y: 2300), "open edge below a wider display: \(side)")
         expect(step(1000, 1070, 0, 30, span).posted.y < 1080, "left display keeps its own, lower bottom")
     }
 
