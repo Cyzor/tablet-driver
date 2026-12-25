@@ -322,6 +322,7 @@ EOF
             hdiutil attach -quiet -nobrowse -readonly -mountpoint $mnt $SNAPSHOT 2>/dev/null
             SV=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $mnt/MockTab.app/Contents/Info.plist)
             hdiutil detach -quiet $mnt
+            IDENTITY=$($HERE/../release/signing-identity.sh)
             around() { # name, release?, version, stamp
                 mkdir -p $T/$1; ditto $SIGNED $T/$1/MockTab.app
                 local plist=$T/$1/MockTab.app/Contents/Info.plist
@@ -329,7 +330,7 @@ EOF
                 /usr/libexec/PlistBuddy -c "Delete :MockTabRelease" $plist 2>/dev/null
                 [[ $2 == yes ]] && /usr/libexec/PlistBuddy -c "Add :MockTabRelease bool true" $plist
                 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $3" -c "Set :MockTabBuildStamp $4" $plist
-                codesign --force --sign "Developer ID Application" --timestamp=none \
+                codesign --force --sign "$IDENTITY" --timestamp=none \
                     --preserve-metadata=identifier,entitlements,requirements,flags,runtime $T/$1/MockTab.app 2>/dev/null
             }
             over() { # name, expected, description

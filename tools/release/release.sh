@@ -2,7 +2,8 @@
 # MockTab build pipeline: archive → export → DMG → notarize → staple.
 #
 # Prerequisites (one-time):
-#   1. Developer ID Application certificate installed in login keychain.
+#   1. Developer ID Application certificate installed in login keychain. With
+#      several, signing-identity.sh picks the last to expire.
 #   2. Notary credentials stored:
 #        xcrun notarytool store-credentials MockTabNotary \
 #          --apple-id you@example.com \
@@ -59,6 +60,8 @@ if [[ -e Config/Local.xcconfig ]]; then
     exit 1
 fi
 
+IDENTITY=$(tools/release/signing-identity.sh)
+
 ARCHIVE="$BUILD_DIR/MockTab-$NAME.xcarchive"
 EXPORT_PATH="$BUILD_DIR/export-$NAME"
 DMG_PATH="$DIST_DIR/MockTab-$NAME.dmg"
@@ -73,14 +76,18 @@ command -v xcbeautify >/dev/null 2>&1 && BEAUTIFY=xcbeautify
 xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
     -archivePath "$ARCHIVE" \
     -destination "generic/platform=macOS" \
+    MOCKTAB_SIGN_IDENTITY="$IDENTITY" \
     ${RELEASE_SETTING[@]+"${RELEASE_SETTING[@]}"} \
     archive | $BEAUTIFY
 
 echo "==> Exporting signed .app"
+# Exporting signs again, so it needs the certificate named too.
+cp "$EXPORT_OPTIONS" "$BUILD_DIR/ExportOptions.plist"
+plutil -replace signingCertificate -string "$IDENTITY" "$BUILD_DIR/ExportOptions.plist"
 xcodebuild -exportArchive \
     -archivePath "$ARCHIVE" \
     -exportPath "$EXPORT_PATH" \
-    -exportOptionsPlist "$EXPORT_OPTIONS"
+    -exportOptionsPlist "$BUILD_DIR/ExportOptions.plist"
 
 APP_PATH="$EXPORT_PATH/MockTab.app"
 if [[ ! -d "$APP_PATH" ]]; then
@@ -95,6 +102,10 @@ if [[ "$SHIPPED_LANGUAGES" != "de en es fr it ja " ]]; then
     exit 1
 fi
 codesign --verify --deep --strict "$APP_PATH"
+for signed in "$APP_PATH" "$APP_PATH/Contents/Helpers/MockTabUpdater"; do
+    codesign --verify -R="certificate leaf = H\"$IDENTITY\"" "$signed" \
+        || { echo "error: $signed isn't signed with $IDENTITY" >&2; exit 1; }
+done
 
 tools/release/size-watch.sh "$APP_PATH" || echo "size-watch: check failed; continuing (it only warns)"
 tools/release/kit-link-check.py || echo "kit-link-check: continuing (it only warns)"
@@ -144,9 +155,7 @@ source tools/release/dmgbuild.sh
     "$TITLE" "$DMG_PATH"
 
 # Gatekeeper rejects an unsigned DMG even when it's notarized and stapled.
-# Sign it with the identity that signed the app.
-IDENTITY=$(codesign -dvv "$APP_PATH" 2>&1 | sed -n 's/^Authority=\(Developer ID Application: .*\)/\1/p' | head -1)
-[[ -n "$IDENTITY" ]] || { echo "error: no Developer ID identity on $APP_PATH" >&2; exit 1; }
+# Sign it with the certificate that signed the app.
 codesign --sign "$IDENTITY" --timestamp "$DMG_PATH"
 
 echo "==> Notarizing DMG"
