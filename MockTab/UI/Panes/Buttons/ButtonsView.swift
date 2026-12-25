@@ -272,6 +272,8 @@ struct ButtonsView: View {
         }
         .onChange(of: settings.activeAppOverride?.bundleID) { _ in followChipSelection() }
         .onChange(of: companionProductID) { _ in followChipSelection() }
+        // Another tablet's window may share the companion and show another app.
+        .onChange(of: controlActiveState) { if $0 == .key { followChipSelection() } }
         // Undo can move the companion to another app without the chip changing.
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange, object: settings.undoManager)) { _ in
             followChipSelection()

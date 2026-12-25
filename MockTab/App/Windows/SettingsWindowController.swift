@@ -269,7 +269,8 @@ final class SettingsWindowController: NSWindowController {
             object: window, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                TabletManager.shared.infoViewVisible = false
+                // The flag belongs to the key window, which may be another.
+                if self?.window?.isKeyWindow != false { TabletManager.shared.infoViewVisible = false }
                 self?.teardownOnClose()
             }
         })

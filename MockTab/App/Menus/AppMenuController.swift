@@ -624,7 +624,7 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func rebuildTabletMenu(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        // "New Settings Window" — opens a generic window.
+        // Another window for the tablet in front.
         let newItem = NSMenuItem(
             title: String(
                 localized: "Duplicate Window", comment: "Menu item: open a new settings window"),

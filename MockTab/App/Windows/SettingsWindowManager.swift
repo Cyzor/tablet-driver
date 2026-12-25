@@ -355,7 +355,8 @@ final class SettingsWindowManager: ObservableObject {
 
     @discardableResult
     func openNewWindow() -> SettingsWindowController {
-        let wc = makeWindow(instanceKey: activeDeviceKey(), frame: nil)
+        let front = windows.first { $0.window?.isKeyWindow == true }?.instanceKey
+        let wc = makeWindow(instanceKey: front ?? activeDeviceKey(), frame: nil)
         NSApp.activate(ignoringOtherApps: true)
         wc.show()
         saveWindowState()
@@ -691,7 +692,9 @@ final class SettingsWindowManager: ObservableObject {
         // Never hand out a claimed companion (puck whose owning tablet is
         // connected) or a dongle — their UI lives in the owner's window.
         return tm.activeContext.flatMap {
-            tm.isDongleRawProductID($0.productID) ? nil : $0.instanceKey
+            tm.isDongleRawProductID($0.productID)
+                || DeviceCompanions.isConnectedCompanion(productID: $0.productID, connectedProductIDs: connected)
+                ? nil : $0.instanceKey
         }
             ?? tm.deviceContexts.values.first(where: {
                 $0.isConnected
