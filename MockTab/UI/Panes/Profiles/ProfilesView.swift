@@ -919,7 +919,7 @@ private struct ConfigurationSummaryView: View {
         if s.activeAreaX != 0 || s.activeAreaY != 0 || s.activeAreaWidth != 1.0 || s.activeAreaHeight != 1.0 {
             lines.append(Self.item(Label.tabletArea, Self.customName))
         }
-        if s.targetDisplayIndex != 0 { lines.append(Self.item(Label.display, Self.displayName(s.targetDisplayIndex))) }
+        if s.targetDisplayIndex != 0 { lines.append(Self.item(Label.display, Self.displayName(s.targetDisplayIndex, uuid: s.targetDisplayUUID))) }
         if s.pressureCurve != .linear { lines.append(Self.item(Label.pressureCurve, Self.curveName(s.pressureCurve))) }
         if !s.proportionalMapping { lines.append(Self.item(Label.proportional, Self.onOff(false))) }
         if s.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
@@ -964,8 +964,10 @@ private struct ConfigurationSummaryView: View {
         if ["activeAreaX", "activeAreaY", "activeAreaWidth", "activeAreaHeight"].contains(where: { value($0) != nil }) {
             lines.append(Self.item(Label.tabletArea, Self.customName))
         }
-        if let index = (value("targetDisplayIndex") as? NSNumber)?.intValue {
-            lines.append(Self.item(Label.display, Self.displayName(index)))
+        if let prefix = prefixes.first(where: { ud.object(forKey: $0 + "targetDisplayIndex") != nil }) {
+            let uuid = ud.string(forKey: prefix + "targetDisplayUUID") ?? ""
+            lines.append(Self.item(
+                Label.display, Self.displayName(ud.integer(forKey: prefix + "targetDisplayIndex"), uuid: uuid)))
         }
         if let on = bool("proportionalMapping") { lines.append(Self.item(Label.proportional, Self.onOff(on))) }
         if let data = value("pressureCurve") as? Data, let curve = try? JSONDecoder().decode(BezierCurve.self, from: data) {
@@ -1035,19 +1037,18 @@ private struct ConfigurationSummaryView: View {
     }
 
     /// The Display pane's wording for a mapping target.
-    private static func displayName(_ index: Int) -> String {
+    private static func displayName(_ index: Int, uuid: String) -> String {
         switch index {
+        case 0: return String(localized: "Primary display")
         case TabletSettings.displayModeAll: return String(localized: "All — span across all displays")
         case TabletSettings.displayModeToggle: return String(localized: "Toggle between displays")
         case TabletSettings.displayModeSpan: return String(localized: "Span selected displays")
         default:
-            // A 1-based position in the active display list, as DisplayInfo stores it.
-            var count: UInt32 = 0
-            var ids = [CGDirectDisplayID](repeating: 0, count: 16)
-            if index > 0, CGGetActiveDisplayList(16, &ids, &count) == .success, index <= count,
+            if let id = DisplayMapper.specificDisplay(
+                index: index, uuid: uuid, in: DisplayMapper.activeDisplayIDs(),
+                identity: CalibrationKey.uuidString(for:)),
                 let screen = NSScreen.screens.first(where: {
-                    $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-                        == ids[index - 1]
+                    $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == id
                 })
             {
                 return screen.localizedName
