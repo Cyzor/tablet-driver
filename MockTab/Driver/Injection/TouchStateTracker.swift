@@ -9,8 +9,9 @@ import TabletKit
 /// Rejects palm-sized capacitive contacts before they reach gesture tracking.
 ///
 /// The PTH-660 and PTH-860 report contact major and minor axes for every
-/// touch slot. The units differ per device, so the filter covers only that
-/// calibrated family instead of applying a global threshold. A rejected slot
+/// touch slot, and the PTH-850 an area. The units differ per device, so the
+/// filter covers only calibrated tablets instead of applying a global
+/// threshold. A rejected slot
 /// stays rejected until it lifts: a palm shrinks through finger sizes as it
 /// peels away, and letting it back in clicked wherever the palm left.
 struct TouchPalmRejector {
@@ -21,25 +22,31 @@ struct TouchPalmRejector {
         let newlyAcceptedIDs: [Int]
     }
 
-    /// PTH-660 and PTH-860 USB and Bluetooth Classic PIDs. Injection sees the
-    /// canonical USB PID; the Bluetooth ones keep isolated tests correct.
-    private static let calibratedProductIDs: Set<Int> = [0x0357, 0x0360, 0x0358, 0x0361]
-
-    /// A palm starts at raw width/height 6/7; finger-sized fragments beside it
-    /// stay at 1–4. The descriptor's logical maxima aren't millimeters, so the
-    /// threshold comes from observed raw axes.
-    private static let rejectAxisAtOrAbove = 5
+    /// The size at which a contact is a palm, or nil for a tablet whose sizes
+    /// aren't calibrated. The descriptors' logical maxima aren't millimeters,
+    /// so these come from observed raw values.
+    private static func palmSize(productID: Int) -> Int? {
+        switch productID {
+        // PTH-660 and PTH-860, USB and Bluetooth Classic. Injection sees the
+        // canonical USB PID; the Bluetooth ones keep isolated tests correct.
+        // A palm starts at raw width/height 6/7; finger-sized fragments beside
+        // it stay at 1–4.
+        case 0x0357, 0x0360, 0x0358, 0x0361: 5
+        // PTH-850: in recordings, fingers reach 8, and palms 10–39.
+        case 0x0028: 9
+        default: nil
+        }
+    }
 
     private var rejectedIDs: Set<Int> = []
 
     static func supports(productID: Int) -> Bool {
-        calibratedProductIDs.contains(productID)
+        palmSize(productID: productID) != nil
     }
 
-    private static func isPalm(major: Int?, minor: Int?) -> Bool {
-        [major, minor].compactMap { $0 }.contains { $0 >= rejectAxisAtOrAbove }
+    private static func isPalm(major: Int?, minor: Int?, from palmSize: Int) -> Bool {
+        [major, minor].compactMap { $0 }.contains { $0 >= palmSize }
     }
-
 
     /// `keep` holds fingers already committed to a drag. Pressing harder
     /// flattens them to palm size, and rejecting one mid-drag lost the drag.
@@ -48,7 +55,7 @@ struct TouchPalmRejector {
         productID: Int,
         keep: Set<Int> = []
     ) -> Result {
-        guard Self.supports(productID: productID) else {
+        guard let palmSize = Self.palmSize(productID: productID) else {
             reset()
             return Result(
                 acceptedIDs: Set(contacts.map(\.id)),
@@ -66,7 +73,7 @@ struct TouchPalmRejector {
         for contact in contacts {
             if rejectedIDs.contains(contact.id) { continue }
 
-            guard !keep.contains(contact.id), Self.isPalm(major: contact.major, minor: contact.minor) else {
+            guard !keep.contains(contact.id), Self.isPalm(major: contact.major, minor: contact.minor, from: palmSize) else {
                 acceptedIDs.insert(contact.id)
                 continue
             }

@@ -409,6 +409,15 @@ private func testPalmRejectionOnCalibratedFamily() {
     }
 }
 
+/// The PTH-850 counts size as an area, so fingers run larger than on the
+/// Intuos Pro family.
+private func testPalmSizeOnPTH850() {
+    var rejector = TouchPalmRejector()
+    let result = rejector.filter(
+        contacts: [rawContact(id: 2, major: 8), rawContact(id: 3, major: 9)], productID: 0x0028)
+    expectEqual(result.acceptedIDs, Set([2]), "a firm finger stays, a palm goes")
+}
+
 private func testPalmFilteringIsFamilySpecific() {
     var rejector = TouchPalmRejector()
     let result = rejector.filter(
@@ -2063,6 +2072,7 @@ enum TouchStateTrackerTestRunner {
         testPanStaysSilentWithTwoFingerScrollDisabled()
         testRotateCommitsWithTwoFingerScrollDisabled()
         testPalmRejectionOnCalibratedFamily()
+        testPalmSizeOnPTH850()
         testPalmFilteringIsFamilySpecific()
         testDragFingersSurvivePalmSize()
         testRotateWideSwivelResolvesRotate()

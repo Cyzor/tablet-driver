@@ -153,14 +153,14 @@ extension InputInjector {
         TouchPipelineProbe.note { $0.noteTouchNotPenBusy() }
 
         // Palm classification runs before projection and gesture tracking. On
-        // the IntuosV2 touch family it keeps a simultaneous finger and rejects
+        // the calibrated touch families it keeps a simultaneous finger and rejects
         // only the palm-sized contact; other tablets pass through until they
         // have calibrated thresholds.
         let filtered = touchPalmRejector.filter(
             contacts: contacts.map {
                 (id: $0.id, major: $0.contactArea, minor: $0.contactMinor)
             },
-            productID: deviceProductID,
+            productID: effectiveTouchPID,
             keep: touchTracker.dragFingerIDs)
         let presentIDs = Set(contacts.map(\.id))
         touchPenHeldIDs.formIntersection(presentIDs)
@@ -171,7 +171,7 @@ extension InputInjector {
             penHandGuard.note(
                 first: (first.id, CGPoint(x: Double(first.x) * mmPerUnitX, y: Double(first.y) * mmPerUnitY)),
                 isFinger: acceptedIDs.contains(first.id),
-                knowsPalms: TouchPalmRejector.supports(productID: deviceProductID),
+                knowsPalms: TouchPalmRejector.supports(productID: effectiveTouchPID),
                 count: contacts.count, isStarting: touchTracker.mode == .idle,
                 penExit: pen.penProximityExitTime, now: now)
         }
