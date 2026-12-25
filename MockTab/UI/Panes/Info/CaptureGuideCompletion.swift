@@ -71,6 +71,20 @@ extension CaptureGuideView {
         .appControlSize(.small)
     }
 
+    /// The tablet a report is about, and its connection in the form's words,
+    /// or nil when none fits. On the wireless kit, the file's device is the
+    /// receiver; the tablet behind it is what the report is about.
+    private var reportedTablet: (name: String, connection: String?) {
+        if let recorded = resolvedInfo?.productID, TabletManager.shared.isDongleRawProductID(recorded),
+            let paired = TabletManager.shared.deviceContexts.values.first(where: \.isOnWirelessKit)
+        {
+            return (TabletManager.deviceName(forProductID: paired.productID), "USB wireless dongle")
+        }
+        let transport = resolvedInfo?.transport
+        let connection = transport?.contains("Bluetooth") == true ? "Bluetooth" : transport
+        return (resolvedInfo?.name ?? pidHex, connection.flatMap { Self.connectionOptions.contains($0) ? $0 : nil })
+    }
+
     /// Open a pre-filled GitHub issue containing the capture JSON.
     /// Falls back to a short body asking the user to drag-attach the file when
     /// the inline JSON would exceed GitHub's URL form length limit.
@@ -79,7 +93,7 @@ extension CaptureGuideView {
         // app guessed. `productID` here is the contexts key, and the old title
         // said "Wacom" regardless of who actually made the tablet.
         let vidHex = resolvedInfo.map { $0.vendorIDHex } ?? "unknown"
-        let deviceLabel = resolvedInfo?.name ?? pidHex
+        let deviceLabel = reportedTablet.name
         let title = "Device support: \(deviceLabel) (\(vidHex)/\(pidHex))"
         let baseURL = "https://github.com/cyzor/tablet-driver/issues/new"
         let json = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
@@ -118,10 +132,8 @@ extension CaptureGuideView {
         ]
         // The dropdown only accepts one of its declared options; anything else
         // makes GitHub drop the whole prefill, so leave it unset when unsure.
-        if let transport = resolvedInfo?.transport,
-            Self.connectionOptions.contains(transport)
-        {
-            items.append(URLQueryItem(name: "connection", value: transport))
+        if let connection = reportedTablet.connection {
+            items.append(URLQueryItem(name: "connection", value: connection))
         }
         comps.queryItems = items
 
@@ -180,7 +192,7 @@ extension CaptureGuideView {
     }
 
     var emailSubject: String {
-        "MockTab data: \(resolvedInfo?.name ?? pidHex) (\(pidHex))"
+        "MockTab data: \(reportedTablet.name) (\(pidHex))"
     }
 
     /// Prompt, room to answer, then the facts a reply would otherwise ask for.
@@ -189,7 +201,8 @@ extension CaptureGuideView {
             localized: "How well is MockTab working for you? Please describe your experience and what needs to improve.\n\n",
             comment: "Prompt placed in the body of the diagnostics email")
         let device = resolvedInfo.map {
-            "\($0.name) (\($0.vendorIDHex)/\(pidHex))" + ($0.transport.map { ", \($0)" } ?? "")
+            "\(reportedTablet.name) (\($0.vendorIDHex)/\(pidHex))"
+                + ((reportedTablet.connection ?? $0.transport).map { ", \($0)" } ?? "")
         } ?? pidHex
         let version = Bundle.main.shortVersion ?? "?"
         let build = Bundle.main.buildNumber ?? "?"

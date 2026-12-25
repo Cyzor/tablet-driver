@@ -542,9 +542,16 @@ final class CaptureEngine: ObservableObject {
         buffer.initialize(repeating: 0, count: Self.tapBufferSize)
         tapBuffers[ObjectIdentifier(device)] = buffer
         // A non-nil context marks a device that may be a tablet. Only those
-        // light the sheet's "can't read some of this yet" line; a mouse or the
-        // Mac's trackpad would claim a problem that isn't there.
-        let mayBeTablet = DiagnosticSession.mayBeTablet(device) ? UnsafeMutableRawPointer(bitPattern: 1) : nil
+        // light the sheet's "can't read some of this yet" line; a mouse, the
+        // Mac's trackpad, or a tablet MockTab already reads would claim a
+        // problem that isn't there.
+        let isDriven = DiagnosticSession.registryID(of: device).map { id in
+            TabletManager.shared.deviceContexts.values.contains { context in
+                (context.captureInterfaces.compactMap(\.device) + [context.hidDevice].compactMap { $0 })
+                    .contains { DiagnosticSession.registryID(of: $0) == id }
+            }
+        } ?? false
+        let mayBeTablet = !isDriven && DiagnosticSession.mayBeTablet(device) ? UnsafeMutableRawPointer(bitPattern: 1) : nil
         IOHIDDeviceRegisterInputReportCallback(
             device, buffer, Self.tapBufferSize,
             { mayBeTablet, _, sender, _, reportID, report, length in
@@ -902,9 +909,13 @@ final class CaptureEngine: ObservableObject {
         let deviceInfo = sessions[0].info
         let toolCodeHex = allToolCodes.map { String(format: "0x%04X", $0) }.sorted()
         let touchPipeline = TouchPipelineProbe.snapshot()
-        // Same probe that ticks the sheet's checklist, so the file can't
-        // contradict the checkmarks the tester watched appear.
-        let penActivitySeen = CaptureActivityProbe.snapshot().decoded.contains {
+        // Same probe that ticks the sheet's checklist, but only for this
+        // tablet: one that's merely listened to doesn't speak for it.
+        let ownProductIDs = Set(sessions.filter { session in
+            !tappedDevices.contains { $0 === session.device }
+        }.map(\.info.productID)).union([deviceInfo.productID])
+        let seenActivity = CaptureActivityProbe.snapshot(of: ownProductIDs)
+        let penActivitySeen = seenActivity.decoded.contains {
             $0 == .penTip || $0 == .eraser || $0 == .penButtons
         }
         var notes = "Observed tool codes: \(toolCodeHex.isEmpty ? "none" : toolCodeHex.joined(separator: ", "))"
@@ -978,7 +989,7 @@ final class CaptureEngine: ObservableObject {
                 })
             }(),
             senseOnlyPen: {
-                let seen = CaptureActivityProbe.snapshot()
+                let seen = seenActivity
                 guard seen.senseOnlyReports > 0 else { return nil }
                 return CaptureSenseOnlyPen(
                     reports: seen.senseOnlyReports, longestSeconds: (seen.longestSenseOnly * 10).rounded() / 10)
@@ -996,7 +1007,7 @@ final class CaptureEngine: ObservableObject {
         result.knownTablets = capturedKnownTablets
         result.coverage = Self.featureCoverage(
             vendorID: deviceInfo.vendorID, productID: deviceInfo.productID, transport: deviceInfo.transport,
-            touchDecoded: touchPipeline.contactsDecoded > 0)
+            features: seenActivity.features, touchDecoded: touchPipeline.contactsDecoded > 0)
         let found = captureFindings(for: result) + Self.excludedDeviceFindings()
         result.findings = found.isEmpty ? nil : found
         return result
@@ -1005,16 +1016,14 @@ final class CaptureEngine: ObservableObject {
     /// The recorded model's claimed features, weakest evidence first, so the
     /// least-proven ones lead.
     private static func featureCoverage(
-        vendorID: Int, productID: Int, transport: String?, touchDecoded: Bool
+        vendorID: Int, productID: Int, transport: String?, features: Set<TabletFeature>, touchDecoded: Bool
     ) -> [CaptureFeatureCoverage]? {
         guard WacomDeviceRegistry.vendorIDs.contains(vendorID) else { return nil }
         let canonical = WacomDeviceRegistry.canonicalProductID(for: productID)
         guard let spec = WacomDeviceRegistry.spec(for: canonical) else { return nil }
-        var seen = CaptureActivityProbe.snapshot().features
-        // A dial reports through the ring fields.
-        if spec.hasMechanicalDial, seen.remove(.ring) != nil {
-            seen.insert(.dial)
-        }
+        var seen = features
+        // The key in the middle of a dial reports through the ring fields.
+        if spec.hasMechanicalDial { seen.remove(.ring) }
         if touchDecoded { seen.insert(.touch) }
         if transport?.localizedCaseInsensitiveContains("bluetooth") == true {
             seen.insert(.bluetooth)

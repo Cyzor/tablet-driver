@@ -670,9 +670,14 @@ final class CaptureSessionCoordinator: ObservableObject {
 
         let registryName =
             vendorID == Self.wacomVendorID
-            ? WacomDeviceRegistry.spec(for: deviceProductID)?.name : nil
+            ? WacomDeviceRegistry.spec(for: WacomDeviceRegistry.canonicalProductID(for: deviceProductID))?.name : nil
+        // People name their Bluetooth mice and trackpads, often after
+        // themselves, and this file may go on a public issue.
+        let isPersonalName = transport?.localizedCaseInsensitiveContains("bluetooth") == true
+            && DiagnosticSession.tabletLikeness(of: dev) < 3
         let name =
             registryName
+            ?? (isPersonalName ? String(format: "Device 0x%04X/0x%04X", vendorID, deviceProductID) : nil)
             ?? TabletManager.deviceName(
                 forProductID: deviceProductID, vendorID: vendorID, productString: productString)
 

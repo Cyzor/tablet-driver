@@ -40,7 +40,9 @@ enum DiagnosticPackage {
                 at: staging, withIntermediateDirectories: true)
             try FileManager.default.copyItem(
                 at: summaryURL, to: staging.appendingPathComponent("summary.json"))
-            if let rawLogURL, FileManager.default.fileExists(atPath: rawLogURL.path) {
+            // Without access to the Desktop, there's a place for it but no file.
+            let hasRawLog = rawLogURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            if let rawLogURL, hasRawLog {
                 try FileManager.default.copyItem(
                     at: rawLogURL, to: staging.appendingPathComponent("full-log.txt"))
             }
@@ -52,7 +54,7 @@ enum DiagnosticPackage {
                 try duringText.write(
                     to: staging.appendingPathComponent("during.txt"), atomically: true, encoding: .utf8)
             }
-            try readme(hasRawLog: rawLogURL != nil, hasRecent: recentText != nil, hasDuring: duringText != nil,
+            try readme(hasRawLog: hasRawLog, hasRecent: recentText != nil, hasDuring: duringText != nil,
                        date: date)
                 .write(
                     to: staging.appendingPathComponent("README.txt"), atomically: true,

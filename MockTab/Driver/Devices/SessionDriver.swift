@@ -208,7 +208,7 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
                     isKnown: spec.format.reads(reportID: id) == true)
             }
         } else {
-            CaptureActivityProbe.note(events)
+            CaptureActivityProbe.note(events, productID: interface.productID)
             keyDisplayClock?.noteInput()
         }
         let (frames, touchStamps) = collect(events, name: name, device: device)

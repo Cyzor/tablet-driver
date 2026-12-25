@@ -359,11 +359,14 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
             if taken.wait(timeout: .now() + 1) == .timedOut { box.reports = snapshotReports() }
         }
         let reports = box.reports.filter { $0.kernelNs >= sinceNs }
+        // Full, so older reports may be gone.
+        let keptFromNs = box.reports.count == Self.capacity ? box.reports.first?.kernelNs : nil
         let (events, devices) = shared.withLock { s in
             (Array(s.events[s.eventStart...] + s.events[..<s.eventStart]).filter { $0.ns >= sinceNs }, s.devices)
         }
         let text = Self.format(reports: reports, events: events.map { ($0.ns, $0.text) },
-                               devices: devices, startNs: startNs, nowNs: Self.nowNs(), sinceNs: sinceNs)
+                               devices: devices, startNs: startNs, nowNs: Self.nowNs(), sinceNs: sinceNs,
+                               keptFromNs: keptFromNs)
         let taps = Self.eventTaps().map { "  " + $0.summary }
         return text + "\nEvent taps at export (filters hold each event until their app lets it through):\n"
             + (taps.isEmpty ? "  none readable" : taps.joined(separator: "\n")) + "\n"
@@ -466,7 +469,7 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
 
     static func format(
         reports: [Report], events: [(UInt64, String)], devices: [String], startNs: UInt64, nowNs: UInt64,
-        sinceNs: UInt64 = 0
+        sinceNs: UInt64 = 0, keptFromNs: UInt64? = nil
     ) -> String {
         func stamp(_ ns: UInt64) -> String {
             let s = Double(Int64(bitPattern: ns &- startNs)) / 1e9
@@ -490,6 +493,10 @@ final class FlightRecorder: @unchecked Sendable {  // ring: HIDThread writes; ev
         lines.append(String(format: "Recorded %.1f s%@; %d reports; %d state changes. Times: [since launch | before export], seconds.",
                             Double(nowNs &- from) / 1e9, sinceNs > startNs ? " (this collection)" : "",
                             reports.count, events.count))
+        if let keptFromNs, keptFromNs > from {
+            lines.append(String(format: "Reports are only from the last %.1f s; newer ones replaced the rest.",
+                                Double(nowNs &- keptFromNs) / 1e9))
+        }
         for (i, name) in devices.enumerated() { lines.append("Device \(i): \(name)") }
         lines.append("Report runs: device, report ID, status byte, outcome, count, span, cursor moves and other events posted, weak frames held at the last position for jumping, X/Y range (0-65535), tilt range (-1 to 1), hover range, delay to callback and to done (ms, max).")
         lines.append(String(repeating: "─", count: 78))

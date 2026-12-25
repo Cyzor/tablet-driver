@@ -13,6 +13,7 @@
 // skipped rather than failed when absent; the synthetic checks always run.
 
 import Foundation
+import TabletKit
 
 // MARK: - Fixtures
 
@@ -487,12 +488,38 @@ if let files = try? FileManager.default.contentsOfDirectory(atPath: fixtureDir.p
 
 }
 
+// MARK: - Whose activity
+
+/// Another tablet's working pen doesn't vouch for the one being recorded, and
+/// a dial counts when it turns.
+private func checkActivityByTablet() {
+    func pen(pressure: Int) -> TabletEvent {
+        .pen(TabletPoint(
+            x: 1, y: 1, maxX: 10, maxY: 10, pressure: pressure, maxPressure: 100, tiltX: 0.1, tiltY: 0,
+            penButton1: false, penButton2: false, eraser: false, inProximity: true, hoverDistance: 0))
+    }
+    CaptureActivityProbe.reset()
+    CaptureActivityProbe.note([pen(pressure: 50)], productID: 0xB)
+    CaptureActivityProbe.note([.dial(index: 0, delta: 1)], productID: 0xA)
+    let own = CaptureActivityProbe.snapshot(of: [0xA]), all = CaptureActivityProbe.snapshot()
+    expect(own.decoded == [.ringOrStrip] && own.features == [.dial], "only its own activity, the dial: \(own.features)")
+    expect(all.decoded == [.ringOrStrip, .penTip], "the checklist sees both")
+    let both = CaptureActivityProbe.snapshot(of: [0xA, 0xB])
+    expect(both.decoded == all.decoded && both.features == all.features, "a tablet with two devices counts both")
+    CaptureActivityProbe.note(
+        [.pad(PadState(buttons: [false], rings: [RingState(position: nil, buttonDown: true)]))], productID: 0xC)
+    expect(!CaptureActivityProbe.snapshot(of: [0xC]).features.contains(.dial), "a dial's middle key isn't a turn")
+    CaptureActivityProbe.reset()
+    expect(CaptureActivityProbe.snapshot(of: [0xA, 0xB]).decoded.isEmpty, "a new session starts empty")
+}
+
 // MARK: - Result
 
 @main
 enum CaptureFindingsTestRunner {
     static func main() {
         runChecks()
+        checkActivityByTablet()
         finish()
     }
 }

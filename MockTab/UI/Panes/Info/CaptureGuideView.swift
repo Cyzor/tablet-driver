@@ -179,7 +179,7 @@ struct CaptureGuideView: View {
     /// is for investigating a problem with a supported one.
     private var isRecognizedTablet: Bool {
         guard let info = resolvedInfo, info.vendorID == CaptureSessionCoordinator.wacomVendorID else { return false }
-        return WacomDeviceRegistry.spec(for: info.productID) != nil
+        return WacomDeviceRegistry.spec(for: WacomDeviceRegistry.canonicalProductID(for: info.productID)) != nil
     }
 
     private var subtitle: String {

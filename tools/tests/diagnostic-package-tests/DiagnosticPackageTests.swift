@@ -92,8 +92,17 @@ import Foundation
 
     // Missing raw log file must not abort the package
     let ghost = tmp.appendingPathComponent("nope.txt")
-    expect(DiagnosticPackage.build(summaryURL: summary, rawLogURL: ghost, productID: "0x1") != nil,
-          "a missing raw log still produces an archive")
+    let without = DiagnosticPackage.build(summaryURL: summary, rawLogURL: ghost, productID: "0x1")
+    expect(without != nil, "a missing raw log still produces an archive")
+    if let without {
+        let show = Process(), pipe = Pipe()
+        show.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        show.arguments = ["-p", without.path, "*README.txt"]
+        show.standardOutput = pipe
+        try! show.run()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        expect(text.hasPrefix("MockTab diagnostics") && !text.contains("full-log.txt"), "and its README doesn't list one")
+    }
 
     // The round-trip checks above cannot catch a missing `--noextattr`: the
     // staged copies are stripped first, so in-process there is never an
