@@ -401,8 +401,43 @@ enum DisplayRegionTestRunner {
         }
     }
 
+    /// A lifted mouse holds the pointer, and setting it down elsewhere goes on
+    /// from there without a jump.
+    static func testLiftedMouseHoldsThePointer() {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard bounds.width > 100 else { return }
+        var mapper = DisplayMapper()
+        let start = CGPoint(x: bounds.midX, y: bounds.midY)
+        func move(_ x: Int, lifted: Bool, cursor: CGPoint = start) -> CGPoint {
+            mapper.resolveRelativePoint(
+                TabletPoint(
+                    x: x, y: 5000, maxX: 10000, maxY: 10000, pressure: 0, maxPressure: 1, tiltX: 0, tiltY: 0,
+                    penButton1: false, penButton2: false, eraser: false, inProximity: true, hoverDistance: 0),
+                snapshot: .fixture(), currentCursorPosition: cursor, deviceProductID: 0, lifted: lifted)
+        }
+        for x in stride(from: 5000, through: 5300, by: 50) { _ = move(x, lifted: false) }
+        let before = move(5350, lifted: false)
+        expect(before.x > start.x, "the mouse moves the pointer: \(before)")
+        // The system's reading of the pointer trails, so a lift must not adopt it.
+        for x in stride(from: 5300, through: 3000, by: -100) {
+            let held = move(x, lifted: true, cursor: start)
+            expect(held == before, "a lifted mouse holds the pointer: \(held), not \(before)")
+        }
+        let landed = move(3000, lifted: false)
+        expect(landed == before, "landing elsewhere doesn't jump: \(landed)")
+        var after = landed
+        for x in stride(from: 3050, through: 3300, by: 50) { after = move(x, lifted: false) }
+        expect(after.x > before.x && after.x - before.x < bounds.width / 4, "and goes on from there: \(after)")
+        // Coming down from out of range moves nothing either.
+        mapper.clearRelativeAnchor()
+        for x in stride(from: 6000, through: 7000, by: 100) {
+            expect(move(x, lifted: true) == start, "a mouse on its way down leaves the pointer alone")
+        }
+    }
+
     static func main() {
         testRestingPenStaysPut()
+        testLiftedMouseHoldsThePointer()
         testShapesStayCentered()
         testParallaxOffsetMovesThePoint()
         testZeroRangeMapsNowhere()

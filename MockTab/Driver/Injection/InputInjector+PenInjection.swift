@@ -139,7 +139,8 @@ extension InputInjector {
                 adoptPointerMovedElsewhere(cursor)
                 rawPoint = displayMapper.resolveRelativePoint(
                     point, snapshot: snap, currentCursorPosition: cursor,
-                    deviceProductID: deviceProductID)
+                    deviceProductID: deviceProductID,
+                    lifted: pen.toolIsMouse && isMouseLifted(point, snap: snap))
             } else {
                 // An out-of-range report's position is unreliable and would
                 // corrupt the relative anchor into a jump. Keep the cursor put.
