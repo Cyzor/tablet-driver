@@ -719,6 +719,19 @@ final class SettingsWindowManager: ObservableObject {
                 .first(where: { !tm.isDongleRawProductID($0.productID) })?.instanceKey
     }
 
+    /// The tablet in use, else connected, else last used, else known, passing
+    /// over accessories, which `activeDeviceKey` can choose.
+    private func penTabletKey() -> DeviceInstanceKey? {
+        let tm = TabletManager.shared
+        let last = tm.lastActiveInstanceKey.flatMap { Self.row(forKey: $0) != nil ? $0 : nil }
+        let keys = [activeDeviceKey()].compactMap { $0 } + Self.connectedTabletKeys + [last].compactMap { $0 }
+            + DeviceRegistry.shared.knownTablets.map(\.instanceKey)
+        return keys.first {
+            TabletManager.staticSpec(forProductID: $0.productID)?.isAuxOnly != true
+                && !tm.isDongleRawProductID($0.productID)
+        }
+    }
+
     /// Whether the key settings window offers the given tab, or nil when no
     /// settings window is key. Menu validation only — unlike
     /// `frontmostSettingsWindow()`, this must not create a window.
@@ -757,8 +770,13 @@ final class SettingsWindowManager: ObservableObject {
         let last = lastKeyWindow.flatMap { last in windows.first { $0 === last } }
         let others = [last].compactMap { $0 } + (shown.isEmpty ? [] : windows)
         if let match = (shown + others).first(where: { wc in tab.map(wc.hasTab) ?? true }) { return match }
-        // An accessory's window lacks most panes; the tablet's has them.
         if let front = shown.first, front.hasTab(.tabletArea) { return front }
+        // An accessory's window lacks most panes; a tablet's has them.
+        if let tab, ![.buttons, .devices, .info].contains(tab), let key = penTabletKey(),
+            let window = openWindow(forInstanceKey: key)
+        {
+            return window
+        }
         return ensureDefaultWindow()
     }
 
