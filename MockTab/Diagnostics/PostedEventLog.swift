@@ -60,7 +60,9 @@ enum PostedEventLog {
                        "pointer=\(i(.tabletProximityEventPointerType))",
                        "serial=\(i(.tabletProximityEventPointerID))",
                        "pen=\(i(.tabletProximityEventVendorPointerSerialNumber))",
-                       "uid=\(i(.tabletProximityEventVendorUniqueID))"]
+                       "uid=\(i(.tabletProximityEventVendorUniqueID))",
+                       "kind=\(String(i(.tabletProximityEventVendorPointerType), radix: 16))",
+                       "can=\(String(i(.tabletProximityEventCapabilityMask), radix: 16))"]
         case .scrollWheel:
             fields += ["dy=\(i(.scrollWheelEventPointDeltaAxis1))", "dx=\(i(.scrollWheelEventPointDeltaAxis2))",
                        "lines=\(i(.scrollWheelEventDeltaAxis1)),\(i(.scrollWheelEventDeltaAxis2))",
