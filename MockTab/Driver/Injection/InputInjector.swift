@@ -500,21 +500,24 @@ final class InputInjector: @unchecked Sendable {
         }
     }
 
-    /// Replaces the tablet's lift height, for a mouse the defaults don't suit.
-    /// Read at launch.
+    /// Replaces the tablet's lift height, for a mouse the defaults don't suit;
+    /// 0 when unset. Read again once a second while a mouse moves, so a change
+    /// can be felt right away without a read on every report.
     ///
     ///     defaults write com.cyzor.mocktab mouseLiftThreshold -int 45
-    private static let mouseLiftOverride: Int? = {
-        let height = UserDefaults.standard.integer(forKey: "mouseLiftThreshold")
-        return height > 0 ? height : nil
-    }()
+    private var mouseLiftOverride = 0
+    private var mouseLiftOverrideReadAt: TimeInterval = -.infinity
 
     /// Whether the mouse is off the tablet, by its reported height. A tablet on
     /// the wireless kit is named by the paired product.
     func isMouseLifted(_ point: TabletPoint, snap: InjectionSnapshot) -> Bool {
+        if lastPenInjectCallAt - mouseLiftOverrideReadAt >= 1 {
+            mouseLiftOverrideReadAt = lastPenInjectCallAt
+            mouseLiftOverride = UserDefaults.standard.integer(forKey: "mouseLiftThreshold")
+        }
+        if mouseLiftOverride > 0 { return point.hoverDistance > mouseLiftOverride }
         let productID = snap.pairedProductID != 0 ? snap.pairedProductID : deviceProductID
-        guard let limit = Self.mouseLiftOverride ?? Self.mouseLiftHeight(productID: productID)
-        else { return false }
+        guard let limit = Self.mouseLiftHeight(productID: productID) else { return false }
         return point.hoverDistance > limit
     }
 
