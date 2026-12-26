@@ -1081,7 +1081,7 @@ final class InputInjector: @unchecked Sendable {
     var touchPenHeldIDs: Set<Int> = []
     /// The current touch sequence included a palm or a pen-held contact, or
     /// began while typing. Until every contact lifts, it may scroll, zoom, or
-    /// rotate, but its clicks and cursor moves are dropped.
+    /// rotate, but its clicks and cursor moves are ignored.
     var touchSequenceTainted = false
     /// Holds a touch soon after the pen to the same limits, until it proves
     /// to be a finger.

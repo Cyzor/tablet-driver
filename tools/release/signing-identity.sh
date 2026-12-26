@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the SHA-1 of the Developer ID Application certificate to sign with:
-# of the valid ones for our team in the keychain, the last to expire. After a
+# of the valid ones for this team in the keychain, the last to expire. After a
 # renewal two share one name, and codesign refuses a name that matches both.
 #
 # Warns when none lasts another 60 days. To renew, choose Developer ID
