@@ -344,6 +344,7 @@ extension InputInjector {
         // Wall clock carried tap latency and ratcheted on duplicate deliveries
         // (Cyzor/tablet-driver#18).
         injector.tapLastPhysicalFlagsAtNs = UInt64(event.timestamp)
+        injector.logKeyChangeAfterMismatch(at: UInt64(event.timestamp))
         return Unmanaged.passUnretained(event)
     }
 
@@ -359,21 +360,36 @@ extension InputInjector {
         // Notice level, so a stuck modifier leaves a trail in the saved log.
         modLog.notice("flagsChanged tap disabled by \(byTimeout ? "timeout" : "user input", privacy: .public); cache 0x\(String(before, radix: 16), privacy: .public) → 0x\(String(reseeded, radix: 16), privacy: .public)")
         tapLastPhysicalFlags = reseeded
-        tapLastPhysicalFlagsAtNs =
-            UInt64(Double(mach_absolute_time()) * LatencyProbe.timebaseFactor)
+        tapLastPhysicalFlagsAtNs = Self.nowNs
     }
 
-    /// Called as the pen comes into range. A cache that disagrees with the
-    /// system here is how a stuck modifier would start, so leave a trail in
-    /// the saved log. Logs only: the system's state can lag MockTab's own posts.
-    func logModifierCacheMismatch() {
+    /// The kernel clock event timestamps use.
+    private static var nowNs: UInt64 {
+        UInt64(Double(mach_absolute_time()) * LatencyProbe.timebaseFactor)
+    }
+
+    /// Called before a post that carries the cached modifiers. A cache that
+    /// disagrees with the system is how a stuck modifier would start, so leave
+    /// a trail in the saved log. Afterward the system's state holds what
+    /// MockTab posted, and the two agree. Logs only: the system's state can
+    /// lag MockTab's own posts.
+    private func logModifierCacheMismatch(at moment: StaticString) {
         let system = CGEventSource.flagsState(.hidSystemState).rawValue
         let synthetic = groundTruthSyntheticFlags.rawValue
             | SharedAuxModifierState.shared.groundTruthFlags.rawValue
-        guard !ModifierMath.physicalCacheAgrees(
+        let agrees = ModifierMath.physicalCacheAgrees(
             systemFlags: system, tapPhysicalManaged: tapLastPhysicalFlags, syntheticFlags: synthetic)
-        else { return }
-        modLog.notice("modifier cache 0x\(String(self.tapLastPhysicalFlags, radix: 16), privacy: .public) disagrees with system 0x\(String(system & ModifierMath.managedMask, radix: 16), privacy: .public) at proximity entry; held by MockTab 0x\(String(synthetic & ModifierMath.managedMask, radix: 16), privacy: .public)")
+        let now = Self.nowNs
+        guard modifierMismatchTrail.shouldLog(agrees: agrees, now: now) else { return }
+        let age = tapLastPhysicalFlagsAtNs == 0 || now < tapLastPhysicalFlagsAtNs
+            ? 0 : Double(now - tapLastPhysicalFlagsAtNs) / 1_000_000_000
+        modLog.notice("modifier cache 0x\(String(self.tapLastPhysicalFlags, radix: 16), privacy: .public) disagrees with system 0x\(String(system & ModifierMath.managedMask, radix: 16), privacy: .public) at \(moment, privacy: .public); held by MockTab 0x\(String(synthetic & ModifierMath.managedMask, radix: 16), privacy: .public); last key change \(age, format: .fixed(precision: 3), privacy: .public) s ago")
+    }
+
+    /// Tells a stuck modifier from a key change still on its way.
+    private func logKeyChangeAfterMismatch(at stamp: UInt64) {
+        guard let key = modifierMismatchTrail.keyChanged(at: stamp, now: Self.nowNs) else { return }
+        modLog.notice("next key change after the mismatch: happened \(key.changedAfterMs, format: .fixed(precision: 1), privacy: .public) ms from it, seen \(key.seenAfterMs, format: .fixed(precision: 1), privacy: .public) ms from it; cache now 0x\(String(self.tapLastPhysicalFlags, radix: 16), privacy: .public)")
     }
 
     @MainActor
@@ -481,6 +497,7 @@ extension InputInjector {
         point: TabletPoint? = nil,
         snapshot: InjectionSnapshot
     ) {
+        logModifierCacheMismatch(at: "press")
         let type: CGEventType
         switch button {
         case .right: type = .rightMouseDown
@@ -518,6 +535,7 @@ extension InputInjector {
         button: CGMouseButton, at location: CGPoint,
         point: TabletPoint? = nil, snapshot: InjectionSnapshot
     ) {
+        logModifierCacheMismatch(at: "release")
         let type: CGEventType
         switch button {
         case .right: type = .rightMouseUp
@@ -652,6 +670,7 @@ extension InputInjector {
         entering: Bool, at location: CGPoint,
         eraser: Bool
     ) {
+        logModifierCacheMismatch(at: entering ? "pen entry" : "pen exit")
         // Pan View holds the pointer still while the pen moves, so a pen
         // leaving or returning mid-pan mustn't pull the pointer to the pen.
         let location = panScroll.isActive ? currentCursorPosition() : location

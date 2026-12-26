@@ -845,6 +845,7 @@ final class InputInjector: @unchecked Sendable {
     /// When `tapLastPhysicalFlags` was written, on `currentReportTimestampNs`'s
     /// clock, so `moveSafeEventFlags` can tell a current cache from a stale one.
     var tapLastPhysicalFlagsAtNs: UInt64 = 0
+    var modifierMismatchTrail = ModifierMismatchTrail()
 
 
     /// True when no physical tablet control is held. If this holds and

@@ -244,7 +244,6 @@ extension InputInjector {
                 ToolCatalog.name(forToolCode: pen.toolCode), pen.toolCode, point.hoverDistance))
             postProximityEvent(entering: true, at: rawPoint, eraser: eraser)
             TouchPipelineProbe.note { $0.penProximityEnters += 1 }
-            logModifierCacheMismatch()
             activeToolIsEraser = eraser
             smoother.smoothingStrength = tool.smoothingStrength
             pressureSmoother.smoothingStrength = tool.pressureSmoothingStrength

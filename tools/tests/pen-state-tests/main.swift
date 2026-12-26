@@ -439,4 +439,24 @@ do {
            "a mouse's button 1 leaves silently; 2 and 3 release")
 }
 
+// MARK: - ModifierMismatchTrail
+
+do {
+    let ms: UInt64 = 1_000_000
+    var trail = ModifierMismatchTrail()
+    expect(!trail.shouldLog(agrees: true, now: 100 * ms), "agreement isn't logged")
+    expect(trail.keyChanged(at: 101 * ms, now: 101 * ms) == nil, "nor a key change with no mismatch before it")
+    expect(trail.shouldLog(agrees: false, now: 200 * ms), "a mismatch is")
+    expect(!trail.shouldLog(agrees: false, now: 201 * ms), "once while it lasts")
+    // MockTab's own post makes the two agree before any key moves.
+    expect(!trail.shouldLog(agrees: true, now: 202 * ms), "agreement ends it quietly")
+    expect(trail.keyChanged(at: 199 * ms, now: 203 * ms) == .init(changedAfterMs: -1, seenAfterMs: 3),
+           "a key that changed first was on its way: a race")
+    expect(trail.keyChanged(at: 300 * ms, now: 300 * ms) == nil, "only the first key change is timed")
+    expect(trail.shouldLog(agrees: false, now: 400 * ms), "a new mismatch is logged again")
+    expect(trail.keyChanged(at: 5400 * ms, now: 5401 * ms) == .init(changedAfterMs: 5000, seenAfterMs: 5001),
+           "a key pressed much later: the cache was stuck")
+    expect(!trail.shouldLog(agrees: false, now: 5402 * ms), "a key change alone doesn't end a mismatch")
+}
+
 finish()
