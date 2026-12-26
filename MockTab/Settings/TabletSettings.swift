@@ -448,13 +448,9 @@ final class TabletSettings: ObservableObject {
     /// the Displays pane) works with.
     var toggleDisplayIDSet: Set<CGDirectDisplayID> {
         get {
-            let tokens = toggleDisplayIDs.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            guard !tokens.isEmpty else { return [] }
-            // Legacy installs stored bare integers (no dash); drop those rather
-            // than misreading them as UUIDs — next selection re-persists correctly.
-            let uuids = Set(tokens.filter { $0.contains("-") })
-            guard !uuids.isEmpty else { return [] }
-            return Self.liveDisplayIDs(matchingUUIDs: uuids)
+            DisplayMapper.chosenDisplays(
+                stored: toggleDisplayIDs, in: DisplayMapper.activeDisplayIDs(), main: CGMainDisplayID(),
+                identity: CalibrationKey.uuidString(for:))
         }
         set {
             let uuids = newValue.compactMap { id -> String? in
@@ -467,16 +463,6 @@ final class TabletSettings: ObservableObject {
                 .map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains("-") && !live.contains($0) }
             toggleDisplayIDs = Set(uuids + absent).sorted().joined(separator: ",")
         }
-    }
-
-    /// Resolves stored stable display UUIDs back to the current session's live
-    /// `CGDirectDisplayID`s. Mirrors `TabletAreaView.resolveCurrentDisplayUUID()`'s
-    /// forward direction (live ID → UUID), just filtering the other way.
-    private static func liveDisplayIDs(matchingUUIDs uuids: Set<String>) -> Set<CGDirectDisplayID> {
-        return Set(DisplayMapper.activeDisplayIDs().filter { id in
-            let uuid = CalibrationKey.uuidString(for: id)
-            return CalibrationKey.isReliable(uuid) && uuids.contains(uuid)
-        })
     }
 
     /// Mode and recorded display together, for undo.

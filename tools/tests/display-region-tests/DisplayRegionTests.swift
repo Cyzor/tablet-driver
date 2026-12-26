@@ -303,6 +303,19 @@ enum DisplayRegionTestRunner {
         expect(DisplayMapper.nextTogglePlace(after: 1, in: [11, 22], mappedTo: 11) == 1, "from the first to the second")
         expect(DisplayMapper.nextTogglePlace(after: 1, in: [11, 22, 33], mappedTo: nil) == 2, "then around in order")
         expect(DisplayMapper.nextTogglePlace(after: 1, in: [22, 33], mappedTo: 11) == 0, "one outside starts at the first")
+        // The displays chosen for Toggle and Span.
+        let ids: [CGDirectDisplayID] = [11, 22, 33]
+        let names: (CGDirectDisplayID) -> String = { $0 == 33 ? "0-0-0" : "\($0)-1-1" }
+        func chosen(_ stored: String) -> Set<CGDirectDisplayID> {
+            DisplayMapper.chosenDisplays(stored: stored, in: ids, main: 11, identity: names)
+        }
+        expect(chosen("") == [], "nothing chosen: every display")
+        expect(chosen("22-1-1, 11-1-1") == [11, 22], "all of them connected")
+        expect(chosen("22-1-1,8-1-1") == [22], "one connected, one not")
+        expect(chosen("8-1-1,9-1-1") == [11], "none connected: the main display, not every one")
+        expect(chosen("0-0-0") == [11], "a display without an identity can't be told")
+        expect(chosen("2,3") == [], "the old format of plain numbers: every display")
+        expect(chosen("2,22-1-1") == [22], "old numbers beside a choice are skipped")
         // Two displays of one model, neither with a serial number.
         let twins: (CGDirectDisplayID) -> String = { $0 == 33 ? "9-9-9" : "100-7-0" }
         expect(DisplayMapper.specificDisplay(index: 2, uuid: "100-7-0", in: [11, 22, 33], identity: twins) == 22,

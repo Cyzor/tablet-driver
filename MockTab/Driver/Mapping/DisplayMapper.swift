@@ -781,6 +781,26 @@ struct DisplayMapper {
         return ids.first { identity($0) == uuid }
     }
 
+    /// The connected displays among those chosen for Toggle and Span, by the
+    /// UUIDs in `stored`; empty means every display. With none of them
+    /// connected, it's the main display, as for a single display that's
+    /// unplugged.
+    nonisolated static func chosenDisplays(
+        stored: String, in ids: [CGDirectDisplayID], main: CGDirectDisplayID,
+        identity: (CGDirectDisplayID) -> String
+    ) -> Set<CGDirectDisplayID> {
+        // Legacy installs stored bare integers (no dash). Skip those rather
+        // than misread them as UUIDs; the next choice saves correctly.
+        let uuids = Set(
+            stored.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains("-") })
+        guard !uuids.isEmpty else { return [] }
+        let connected = ids.filter {
+            let uuid = identity($0)
+            return CalibrationKey.isReliable(uuid) && uuids.contains(uuid)
+        }
+        return connected.isEmpty ? [main] : Set(connected)
+    }
+
     /// The external displays whose physical size matches a pen display's
     /// active area, within 10% on each axis, closest first. Matching on
     /// millimeters rather than pixels survives scaled modes and display-list
