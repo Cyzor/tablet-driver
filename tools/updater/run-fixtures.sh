@@ -198,6 +198,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(302); self.send_header("Location", to); self.end_headers()
     def log_message(self, *a): pass
 # Not HTTPServer, which looks up this Mac's name first and can take seconds.
+socketserver.TCPServer.allow_reuse_address = True  # or a second run soon after fails
 socketserver.TCPServer(("127.0.0.1", 8767), H).serve_forever()
 EOF
 (python3 -I $T/redirect.py >/dev/null 2>&1 &)
@@ -300,6 +301,7 @@ class H(http.server.BaseHTTPRequestHandler):
             while chunk := f.read(30000):
                 self.wfile.write(chunk); time.sleep(0.1)
     def log_message(self, *a): pass
+socketserver.TCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer(("127.0.0.1", 8768), H).serve_forever()
 EOF
         (python3 -I $T/slow.py $DMG >/dev/null 2>&1 &)
