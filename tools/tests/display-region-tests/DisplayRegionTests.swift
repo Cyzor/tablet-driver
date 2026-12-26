@@ -194,6 +194,23 @@ enum DisplayRegionTestRunner {
                     1073, 1e-9, "Dock hidden at the left: bottom band unchanged")
         expectClose(DisplayMapper.pinNearEdges(CGPoint(x: 6, y: 500), in: single, members: [], dockEdge: .left).x,
                     inset, 1e-9, "Dock hidden at the left: left band widens")
+        // Only where the Dock can appear: not where the area ends partway
+        // across a screen, nor at a side bordering another one.
+        let crop = CGRect(x: 0, y: 0, width: 1920, height: 600)
+        let beside = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
+        let below = CGRect(x: 0, y: 1080, width: 1920, height: 1080)
+        func pinned(_ x: CGFloat, _ y: CGFloat, _ area: CGRect, _ dock: DisplayMapper.DockEdge, _ desktop: [CGRect]) -> CGPoint {
+            DisplayMapper.pinNearEdges(CGPoint(x: x, y: y), in: area, members: [], dockEdge: dock, desktop: desktop)
+        }
+        expectClose(pinned(900, 593, crop, .bottom, [single]).y, 593, 1e-9, "area ends mid-screen: 7 pt above stays put")
+        expectClose(pinned(900, 599, crop, .bottom, [single]).y, 600 - inset, 1e-9, "area ends mid-screen: 1 pt above still pins")
+        expectClose(pinned(900, 1073, single, .bottom, [single]).y, 1080 - inset, 1e-9, "whole screen: the wider band stays")
+        expectClose(pinned(900, 1073, single, .bottom, [single, below]).y, 1080 - inset, 1e-9, "screen below: the wider band stays")
+        expectClose(pinned(1926, 500, beside, .left, [single, beside]).x, 1926, 1e-9, "shared left edge: 6 pt in stays put")
+        expectClose(pinned(1921, 500, beside, .left, [single, beside]).x, 1920 + inset, 1e-9, "shared left edge: 1 pt in still pins")
+        expectClose(pinned(1914, 500, single, .right, [single, beside]).x, 1914, 1e-9, "shared right edge: 6 pt in stays put")
+        expectClose(pinned(6, 500, single, .left, [single, beside]).x, inset, 1e-9, "outer left edge: the wider band stays")
+
         expectClose(DisplayMapper.pinNearEdges(CGPoint(x: 2600, y: 1273), in: union, members: members,
                                                dockEdge: .bottom).y,
                     1280 - inset, 1e-9, "span: the wider band follows each display's own bottom")

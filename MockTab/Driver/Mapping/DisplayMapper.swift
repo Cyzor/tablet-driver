@@ -618,7 +618,8 @@ struct DisplayMapper {
     static let edgePinInset: CGFloat = 0.1196
     /// Wider band on a hidden Dock's edge, so revealing it and sweeping
     /// along it don't depend on riding the tablet's last fraction of a
-    /// millimeter. Applies only while the Dock hides; reasoned, not measured.
+    /// millimeter. Applies only while the Dock hides, and only where it can
+    /// appear (`dockAtEdge`); reasoned, not measured.
     static let dockEdgePinThreshold: CGFloat = 10.0
     static let dockEdgeRefreshInterval: TimeInterval = 2.0
 
@@ -642,12 +643,13 @@ struct DisplayMapper {
     /// member display beyond them pin, so crossing between displays stays free.
     mutating func pinNearEdges(_ p: CGPoint, snapshot: InjectionSnapshot) -> CGPoint {
         let bounds = displayBounds(for: snapshot)
-        return Self.pinNearEdges(p, in: bounds, members: cachedMemberRects, dockEdge: refreshDockEdge())
+        return Self.pinNearEdges(p, in: bounds, members: cachedMemberRects, dockEdge: refreshDockEdge(),
+            desktop: desktopRects())
     }
 
     /// `pinNearEdges` on one screen, whatever the pen is mapped to.
     mutating func pinNearEdges(_ p: CGPoint, of screen: CGRect) -> CGPoint {
-        Self.pinNearEdges(p, in: screen, members: [], dockEdge: refreshDockEdge())
+        Self.pinNearEdges(p, in: screen, members: [], dockEdge: refreshDockEdge(), desktop: desktopRects())
     }
 
     /// `pinNearEdges` across every display rather than the pen's mapping.
@@ -675,13 +677,33 @@ struct DisplayMapper {
     }
 
     static func pinNearEdges(
-        _ p: CGPoint, in bounds: CGRect, members: [CGRect], dockEdge: DockEdge? = nil
+        _ p: CGPoint, in bounds: CGRect, members: [CGRect], dockEdge: DockEdge? = nil, desktop: [CGRect] = []
     ) -> CGPoint {
-        guard members.count > 1 else { return pin(p, in: bounds, dockEdge: dockEdge) { _ in true } }
+        guard members.count > 1 else {
+            return pin(p, in: bounds, dockEdge: dockAtEdge(dockEdge, of: bounds, near: p, desktop: desktop)) { _ in true }
+        }
         guard let screen = display(for: p, among: members) else { return p }
         return pin(clamp(p, to: screen), in: screen, dockEdge: dockEdge) { beyond in
             !members.contains { $0.contains(beyond) }
         }
+    }
+
+    /// `edge` where the hidden Dock could appear beside `p`, else nil. `r` can
+    /// end partway across a screen, and its side can border another one.
+    /// Whether it can appear between a screen and one below isn't known, so
+    /// that edge counts.
+    static func dockAtEdge(_ edge: DockEdge?, of r: CGRect, near p: CGPoint, desktop: [CGRect]) -> DockEdge? {
+        let blocked: Bool
+        switch edge {
+        case nil: return nil
+        case .left: blocked = desktop.contains { $0.contains(CGPoint(x: r.minX - 1, y: p.y)) }
+        case .right: blocked = desktop.contains { $0.contains(CGPoint(x: r.maxX + 1, y: p.y)) }
+        case .bottom:
+            blocked = desktop.contains {
+                $0.contains(CGPoint(x: p.x, y: r.maxY - 1)) && $0.contains(CGPoint(x: p.x, y: r.maxY + 1))
+            }
+        }
+        return blocked ? nil : edge
     }
 
     /// The display under `p`. In a gap of the union, the one straight above
