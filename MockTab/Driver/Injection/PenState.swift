@@ -329,6 +329,14 @@ struct PenState {
         code != toolCode || serial != toolSerial
     }
 
+    /// Whether an identity means another pen took over, so what the last one
+    /// held must let go. Over Bluetooth, an Art Pen can be known by its twist
+    /// alone, with no serial, until its identity comes and names the same pen.
+    func isAnotherPen(code: UInt16, isArtPen: (UInt16) -> Bool) -> Bool {
+        guard code != toolCode else { return false }
+        return !(toolSerial == 0 && isArtPen(toolCode) && isArtPen(code))
+    }
+
     /// Takes on a tool's identity. The eraser end goes through the injector's
     /// `activeToolIsEraser`, which mirrors it for main.
     mutating func setTool(code: UInt16, serial: UInt32, isMouse: Bool) {

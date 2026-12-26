@@ -185,6 +185,16 @@ do {
     expect(pen.toolCode == 0x0804 && pen.toolSerial == 7 && !pen.toolIsMouse, "setting takes the identity")
     expect(!pen.isNewTool(code: 0x0804, serial: 7), "the same code and serial aren't")
     expect(pen.isNewTool(code: 0x0804, serial: 8), "a new serial is: two pens of one model")
+    // An Art Pen guessed from its twist, then named by the tablet.
+    let isArtPen = { (code: UInt16) in [0x0804, 0x1804, 0x0204].contains(code) }
+    pen.setTool(code: 0x0804, serial: 0, isMouse: false)
+    expect(!pen.isAnotherPen(code: 0x1804, isArtPen: isArtPen), "its identity names the same pen")
+    expect(!pen.isAnotherPen(code: 0x0204, isArtPen: isArtPen), "an Art Pen 2's does too")
+    expect(pen.isAnotherPen(code: 0x0842, isArtPen: isArtPen), "a pen that isn't an Art Pen is another")
+    expect(pen.isNewTool(code: 0x1804, serial: 7), "apps still hear about it, for its serial")
+    pen.setTool(code: 0x1804, serial: 7, isMouse: false)
+    expect(!pen.isAnotherPen(code: 0x1804, isArtPen: isArtPen), "the same code isn't another pen")
+    expect(pen.isAnotherPen(code: 0x0204, isArtPen: isArtPen), "an Art Pen with a serial gives way to an Art Pen 2")
     pen.setTool(code: 0x0806, serial: 0, isMouse: true)
     expect(pen.toolIsMouse, "a mouse")
 }

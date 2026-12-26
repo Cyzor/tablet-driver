@@ -768,7 +768,11 @@ extension InputInjector {
     func enterTool(_ identity: ToolIdentity) {
         ThreadContract.expectPenThread()
         // Before the new tool's first point, which can press a button.
-        if identity.toolCode != pen.toolCode { releaseHeldStateForToolChange() }
+        if pen.isAnotherPen(
+            code: identity.toolCode, isArtPen: { ToolCatalog.toolType(forToolCode: $0) == .artPen })
+        {
+            releaseHeldStateForToolChange()
+        }
         // Identity can arrive after the pen entered range: the PTK-x70 sends
         // none in its first frame, and the identity left over is the previous
         // pen's. Leave as the old tool, then re-enter as the new one.
