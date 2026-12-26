@@ -856,7 +856,10 @@ struct DevicesView: View {
     /// `registerToolRemovalRedo` above for why this can't run inline.
     private func registerTabletRemovalRedo(_ old: DeviceRegistry.TabletRemovalSnapshot) {
         undoManager?.registerUndo(withTarget: registry) { target in
-            guard let newSnapshot = target.removeTablet(id: old.tablet.id) else { return }
+            // As in the menu, a connected tablet can't be removed.
+            guard !tabletManager.connectedProductIDs.contains(old.tablet.productID),
+                let newSnapshot = target.removeTablet(id: old.tablet.id)
+            else { return NSSound.beep() }
             Self.reloadSettings(of: newSnapshot)
             if self.selectedTabletID == newSnapshot.tablet.id { self.selectedTabletID = nil }
             self.syncTools()
