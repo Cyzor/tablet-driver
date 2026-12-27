@@ -250,10 +250,11 @@ extension SettingKey {
 // MARK: - App-wide
 
 extension SettingKey {
-    // Hidden advanced keys; reloadAll still reads these two through the layers.
+    // Hidden advanced keys; reloadAll still reads the touch two through the layers.
     static let touchOnsetDelayMs = SettingKey("touchOnsetDelayMs", .appWide, .double, default: .double(40), clamp: 0...500)
     static let touchTapStabilizationPt =
         SettingKey("touchTapStabilizationPt", .appWide, .double, default: .double(1.5), clamp: 0...4)
+    static let mouseWheelSpeed = SettingKey("mouseWheelSpeed", .appWide, .double, default: .double(2), clamp: 0.1...10)
 }
 
 // MARK: - The whole catalog
@@ -294,6 +295,7 @@ extension SettingKey {
         .touchOnsetDelayMs, .touchTapStabilizationPt,
         SettingKey("dropPhysicalModifiersFromMoveEvents", .appWide, .bool),
         SettingKey("mouseLiftThreshold", .appWide, .int),
+        .mouseWheelSpeed,
         SettingKey("eraserFlatTilt", .appWide, .double),
         SettingKey("senseBandFollowFrames", .appWide, .int),
         SettingKey("enabledTabletBrands", .appWide, .array),

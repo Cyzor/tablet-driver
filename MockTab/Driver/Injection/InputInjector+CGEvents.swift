@@ -1248,7 +1248,8 @@ extension InputInjector {
         }
     }
 
-    func postScrollWheelEvent(delta: Int, at location: CGPoint) {
+    /// `speed` leaves modifier-held steps alone, since apps zoom by the step.
+    func postScrollWheelEvent(delta: Int, at location: CGPoint, speed: Double = 1) {
         // Continuous pixel events, like `postDialScroll`: Mac Mouse Fix and MOS
         // re-accelerate non-continuous wheel events from non-Wacom senders. With a
         // modifier held, apps read stepped zoom, so keep `.line` detents there.
@@ -1256,7 +1257,7 @@ extension InputInjector {
         if currentEventFlags.intersection(zoomModifiers).isEmpty {
             // Same 3 lines per detent, at the ~10 px/line scale
             // `applyTrackpadDeltaFields` uses. No phases, as in `postDialScroll`.
-            let dy = Double(delta * 3 * 10)
+            let dy = (Double(delta * 3 * 10) * speed).rounded()
             guard
                 let e = CGEvent(
                     scrollWheelEvent2Source: sessionSource, units: .pixel,

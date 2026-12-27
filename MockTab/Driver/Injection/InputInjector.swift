@@ -521,6 +521,16 @@ final class InputInjector: @unchecked Sendable {
         return point.hoverDistance > limit
     }
 
+    /// Multiplier on a mouse wheel's scrolling, for a hidden setting. Read at
+    /// each step, so a change can be felt right away.
+    ///
+    ///     defaults write com.cyzor.mocktab mouseWheelSpeed -float 3
+    static var mouseWheelSpeed: Double {
+        let key = SettingKey.mouseWheelSpeed
+        let speed = UserDefaults.standard.double(forKey: key.name)
+        return speed > 0 ? key.clamped(speed) : key.defaultDouble
+    }
+
     /// Mean hover-position delta over the rolling window (points per sample).
     /// Spikes above ~3 pt/sample while hovering suggest RF interference.
     var jitterLevel: CGFloat { smoother.jitterLevel }
