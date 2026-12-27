@@ -294,6 +294,7 @@ extension SettingKey {
     private static let appWide: [SettingKey] = [
         .touchOnsetDelayMs, .touchTapStabilizationPt,
         SettingKey("dropPhysicalModifiersFromMoveEvents", .appWide, .bool),
+        SettingKey("mouseLiftThreshold", .appWide, .int),
         .mouseWheelSpeed,
         SettingKey("eraserFlatTilt", .appWide, .double),
         SettingKey("senseBandFollowFrames", .appWide, .int),

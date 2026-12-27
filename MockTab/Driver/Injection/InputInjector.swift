@@ -484,6 +484,13 @@ final class InputInjector: @unchecked Sendable {
         return Self.defaultPenDeadBand(productID: productID)
     }
 
+    /// The `hoverDistance` above which a mouse counts as lifted off the tablet.
+    /// It rests at about 31 on a PTK-640.
+    static let mouseLiftThreshold: Int = {
+        let height = UserDefaults.standard.integer(forKey: "mouseLiftThreshold")
+        return height > 0 ? height : 40
+    }()
+
     /// Multiplier on a mouse wheel's scrolling, for a hidden setting. Read at
     /// each step, so a change can be felt right away.
     ///
