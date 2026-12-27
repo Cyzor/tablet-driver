@@ -135,17 +135,13 @@ extension InputInjector {
         let rawPoint: CGPoint
         let isMouse = pen.toolIsMouse
         if isMouse ? snap.activeTool.mouseRelativeMovement : snap.relativeCursorMovement {
-            if isMouse, point.inProximity, point.hoverDistance > Self.mouseLiftThreshold {
-                // Lifted to reposition: hold the pointer, and start over from
-                // it when the mouse lands.
-                displayMapper.clearRelativeAnchor()
-                rawPoint = currentCursorPosition()
-            } else if point.inProximity {
+            if point.inProximity {
                 let cursor = currentCursorPosition()
                 adoptPointerMovedElsewhere(cursor)
                 rawPoint = displayMapper.resolveRelativePoint(
                     point, snapshot: snap, currentCursorPosition: cursor,
                     deviceProductID: deviceProductID,
+                    lifted: isMouse && isMouseLifted(point, snap: snap),
                     mouseSpeed: isMouse ? snap.activeTool.mouseSpeed : nil)
             } else {
                 // An out-of-range report's position is unreliable and would

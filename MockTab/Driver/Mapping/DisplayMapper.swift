@@ -264,13 +264,14 @@ struct DisplayMapper {
     /// quick sweeps and holds a resting pen still. Sub-point remainders are
     /// carried across reports. The cursor roams every display and stops a
     /// fraction of a point inside the desktop's outer edges, as in absolute
-    /// mode.
+    /// mode. A `lifted` mouse holds the cursor and re-anchors on each report, so
+    /// setting it down elsewhere doesn't jump.
     ///
     /// With `mouseSpeed`, the tool is a mouse: its travel in millimeters alone
     /// moves the cursor, times that speed, whatever the crop or display.
     mutating func resolveRelativePoint(
         _ point: TabletPoint, snapshot: InjectionSnapshot, currentCursorPosition: CGPoint,
-        deviceProductID: Int, mouseSpeed: Double? = nil
+        deviceProductID: Int, lifted: Bool = false, mouseSpeed: Double? = nil
     ) -> CGPoint {
         let orientation = snapshot.tabletOrientation
         let (ox, oy, effMaxX, effMaxY) = Self.orient(
@@ -293,6 +294,10 @@ struct DisplayMapper {
         lastRelativeNorm = pen
         let dt = now - lastRelativeTime
         lastRelativeTime = now
+        if lifted, let lastRelativePosted {
+            relativeBallistics.reset()
+            return lastRelativePosted
+        }
 
         let dox: Double = ox - Double(prev.x)
         let doy: Double = oy - Double(prev.y)
