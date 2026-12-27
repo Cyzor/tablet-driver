@@ -484,43 +484,6 @@ final class InputInjector: @unchecked Sendable {
         return Self.defaultPenDeadBand(productID: productID)
     }
 
-    /// The `hoverDistance` above which a mouse counts as lifted off the tablet,
-    /// or nil for no limit. A mouse resting above its limit couldn't move the
-    /// pointer, so only tablets close to a measured one have a limit.
-    static func mouseLiftHeight(productID: Int) -> Int? {
-        switch productID {
-        // About 10 above where a mouse rests.
-        // Intuos4: 31 on a PTK-640.
-        case 0x00B8...0x00BD: return 40
-        // Intuos5 and Intuos Pro (2013): 23 to 25 on a PTH-850.
-        case 0x0026...0x002A, 0x0314, 0x0315, 0x0317: return 34
-        // Intuos Pro (2017): 5 to 10 on a PTH-860.
-        case 0x0357, 0x0358, 0x0360, 0x0361, 0x0392, 0x03DC: return 20
-        default: return nil
-        }
-    }
-
-    /// Replaces the tablet's lift height, for a mouse the defaults don't suit;
-    /// 0 when unset. Read again once a second while a mouse moves, so a change
-    /// can be felt right away without a read on every report.
-    ///
-    ///     defaults write com.cyzor.mocktab mouseLiftThreshold -int 45
-    private var mouseLiftOverride = 0
-    private var mouseLiftOverrideReadAt: TimeInterval = -.infinity
-
-    /// Whether the mouse is off the tablet, by its reported height. A tablet on
-    /// the wireless kit is named by the paired product.
-    func isMouseLifted(_ point: TabletPoint, snap: InjectionSnapshot) -> Bool {
-        if lastPenInjectCallAt - mouseLiftOverrideReadAt >= 1 {
-            mouseLiftOverrideReadAt = lastPenInjectCallAt
-            mouseLiftOverride = UserDefaults.standard.integer(forKey: "mouseLiftThreshold")
-        }
-        if mouseLiftOverride > 0 { return point.hoverDistance > mouseLiftOverride }
-        let productID = snap.pairedProductID != 0 ? snap.pairedProductID : deviceProductID
-        guard let limit = Self.mouseLiftHeight(productID: productID) else { return false }
-        return point.hoverDistance > limit
-    }
-
     /// Multiplier on a mouse wheel's scrolling, for a hidden setting. Read at
     /// each step, so a change can be felt right away.
     ///

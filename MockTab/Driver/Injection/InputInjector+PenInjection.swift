@@ -141,7 +141,6 @@ extension InputInjector {
                 rawPoint = displayMapper.resolveRelativePoint(
                     point, snapshot: snap, currentCursorPosition: cursor,
                     deviceProductID: deviceProductID,
-                    lifted: isMouse && isMouseLifted(point, snap: snap),
                     mouseSpeed: isMouse ? snap.activeTool.mouseSpeed : nil)
             } else {
                 // An out-of-range report's position is unreliable and would
