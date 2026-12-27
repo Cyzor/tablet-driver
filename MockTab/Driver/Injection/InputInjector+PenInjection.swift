@@ -600,7 +600,9 @@ extension InputInjector {
 
         // ── Scroll wheel (mouse tool only, always immediate) ───────────────────
         if point.mouseWheelDelta != 0 {
-            postScrollWheelEvent(delta: point.mouseWheelDelta, at: screenPoint)
+            // macOS turns only real mice's wheels to its scroll direction.
+            let steps = Self.naturalScrollingEnabled ? -point.mouseWheelDelta : point.mouseWheelDelta
+            postScrollWheelEvent(delta: steps, at: screenPoint)
         }
     }
 
