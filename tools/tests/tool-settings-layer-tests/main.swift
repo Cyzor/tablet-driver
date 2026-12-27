@@ -161,6 +161,25 @@ MainActor.assumeIsolated {
     mouse.storedBindings = actions
     expect(mouse.penButton1Binding == .middleClick, "undoing a reset restores the stored action")
 
+    // A mouse starts relative even where the pens are set to absolute, and
+    // each mouse keeps its own mode and speed.
+    do {
+        ud.set(false, forKey: device + "relativeCursorMovement")
+        let puck = ToolSettings(
+            prefix: device + "tool-0xF.", fallbackPrefix: device, isMouse: true, toolID: "0xF")
+        arrange(puck)
+        expect(puck.mouseRelativeMovement && puck.mouseSpeed == 1, "a mouse starts relative, at normal speed")
+        puck.mouseRelativeMovement = false
+        puck.mouseSpeed = 2
+        arrange(puck)
+        expect(!puck.mouseRelativeMovement && puck.mouseSpeed == 2, "a mouse's choices persist")
+        arrange(mouse)
+        expect(mouse.mouseRelativeMovement && mouse.mouseSpeed == 1, "another mouse keeps its own")
+        ud.set(99.0, forKey: device + "tool-0xF.mouseSpeed")
+        arrange(puck)
+        expect(puck.mouseSpeed == 4, "speed stays in range")
+    }
+
     // Pressure below the click threshold is no contact; the rest stretches to
     // the full range.
     do {

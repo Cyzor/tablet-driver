@@ -55,6 +55,7 @@ struct InjectionSnapshot {
     var calibrationEntries: [CalibrationEntry]
     var parallaxOffsetX: Double
     var parallaxOffsetY: Double
+    var pairedProductID = 0
 
     func calibration(for orientation: TabletOrientation,
                      displayUUID: String) -> CalibrationEntry? {

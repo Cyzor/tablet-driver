@@ -242,6 +242,8 @@ final class CaptureSessionCoordinator: ObservableObject {
             requireContact: s.requireContact.kindNames,
             doubleClickTravel: s.doubleClickTravel,
             relativeCursorMovement: s.relativeCursorMovement,
+            mouseRelativeMovement: pen.isMouse ? pen.mouseRelativeMovement : nil,
+            mouseSpeed: pen.isMouse ? pen.mouseSpeed : nil,
             invertRotation: s.invertRotation,
             appOverrides: Self.appOverridesSnapshot(s.appOverrides))
     }

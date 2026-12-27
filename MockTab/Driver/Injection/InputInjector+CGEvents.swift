@@ -945,7 +945,7 @@ extension InputInjector {
             }
             displayMapper.clearRelativeAnchor()
             if let s = settings {
-                Task { @MainActor in s.changeWithoutUndo { s.relativeCursorMovement.toggle() } }
+                Task { @MainActor in s.toggleRelativeMode() }
             }
         case .scrollDrag:
             fireScrollDrag(down: down, snapshot: snapshot)

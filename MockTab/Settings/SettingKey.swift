@@ -205,6 +205,9 @@ extension SettingKey {
     static let panScrollSpeed = SettingKey("panScrollSpeed", .pen, .double, default: .double(1), clamp: 0...100)
     static let panScrollMomentum = SettingKey("panScrollMomentum", .pen, .bool, default: .bool(false))
     static let panScrollReverse = SettingKey("panScrollReverse", .pen, .bool, default: .bool(false))
+    /// A mouse's own movement mode, apart from the pens' `relativeCursorMovement`.
+    static let mouseRelativeMovement = SettingKey("mouseRelativeMovement", .pen, .bool, default: .bool(true))
+    static let mouseSpeed = SettingKey("mouseSpeed", .pen, .double, default: .double(1), clamp: 0.25...4)
 }
 
 // MARK: - Double-Click Distance
@@ -284,6 +287,7 @@ extension SettingKey {
         .tipBinding, .eraserBinding, .penButton1Binding, .penButton2Binding, .penButton3Binding,
         .penButton4Binding, .penButton5Binding,
         .panScrollSpeed, .panScrollMomentum, .panScrollReverse,
+        .mouseRelativeMovement, .mouseSpeed,
     ]
 
     private static let appWide: [SettingKey] = [

@@ -15396,6 +15396,75 @@
         }
       }
     },
+    "How fast the cursor follows the mouse." : {
+      "comment" : "Caption under the mouse's Cursor Speed slider in the Pen Feel pane",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie schnell der Zeiger der Maus folgt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La rapidez con la que el cursor sigue al ratón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vitesse à laquelle le curseur suit la souris."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La velocità con cui il cursore segue il mouse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウスに対するカーソルの速さ。"
+          }
+        }
+      }
+    },
+    "How fast the cursor follows your finger." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie schnell der Zeiger dem Finger folgt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La rapidez con la que el cursor sigue al dedo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vitesse à laquelle le curseur suit le doigt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La velocità con cui il cursore segue il dito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指に対するカーソルの速さ。"
+          }
+        }
+      }
+    },
     "How long the Quick Keys waits before sleeping. Press any key to wake it." : {
       "localizations" : {
         "de" : {
@@ -20149,40 +20218,6 @@
         }
       }
     },
-    "Multiplier for cursor motion from finger drag." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Multiplikator für die Zeigerbewegung beim Ziehen mit dem Finger."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Multiplicador del movimiento del cursor al arrastrar con el dedo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Multiplicateur du mouvement du curseur au doigt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moltiplicatore del movimento del cursore con il dito."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指によるドラッグ時のカーソル移動の倍率。"
-          }
-        }
-      }
-    },
     "Native macOS driver for a few legacy drawing tablets" : {
       "comment" : "App tagline in about view",
       "localizations" : {
@@ -24855,6 +24890,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quick Keys スリープタイマー"
+          }
+        }
+      }
+    },
+    "Quick movements carry the cursor farther than slow ones at any speed. Needs Relative Cursor Movement." : {
+      "comment" : "Tooltip on the mouse's Cursor Speed slider in the Pen Feel pane",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnelle Bewegungen führen den Zeiger bei jeder Einstellung weiter als langsame. Erfordert „Relative Cursorbewegung“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los movimientos rápidos llevan el cursor más lejos que los lentos, sea cual sea la velocidad. Requiere Movimiento relativo del cursor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les gestes rapides déplacent le curseur plus loin que les gestes lents, quelle que soit la vitesse. Nécessite Mouvement relatif du curseur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I movimenti rapidi portano il cursore più lontano di quelli lenti, a qualsiasi velocità. Richiede Movimento relativo del cursore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どの速度でも、速く動かすとゆっくり動かすより遠くまでカーソルが進みます。「相対カーソル移動」が必要です。"
           }
         }
       }
@@ -33698,6 +33768,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "割り当てを反転"
+          }
+        }
+      }
+    },
+    "Turn it off to trace with a lens cursor: each point on the tablet then maps to a fixed point on screen. Pens keep their own setting." : {
+      "comment" : "Tooltip on Relative Cursor Movement in the Pen Feel pane while a tablet mouse is in use",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Nachzeichnen mit einer Fadenkreuzlupe ausschalten: Jeder Punkt auf dem Grafiktablett entspricht dann einem festen Punkt auf dem Bildschirm. Stifte behalten ihre eigene Einstellung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactívalo para calcar con un cursor de lente: cada punto de la tableta se asigna entonces a un punto fijo en la pantalla. Los lápices conservan su propio ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivez cette option pour décalquer avec un curseur à loupe : chaque point de la tablette correspond alors à un point fixe de l’écran. Les stylets gardent leur propre réglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivalo per ricalcare con un cursore a lente: ogni punto della tavoletta corrisponde allora a un punto fisso dello schermo. Le penne mantengono la propria impostazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レンズカーソルでトレースするときはオフにします。タブレット上の各ポイントが画面上の固定ポイントに対応します。ペンの設定は別です。"
           }
         }
       }

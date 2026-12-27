@@ -103,10 +103,26 @@ struct PenFeelView: View {
                 DescribedToggle(
                     "Relative Cursor Movement",
                     isOn: relativeCursorMovementBinding,
-                    currentIcon: settings.relativeCursorMovement ? "cursorarrow.motionlines" : "pencil.tip",
-                    current: settings.relativeCursorMovement
-                        ? " Relative, like a mouse." : " Absolute, like a stylus.",
-                    help: "In absolute mode, each point on the tablet maps to a fixed point on screen. In relative mode, the cursor moves by the distance you move the pen, like a mouse.")
+                    currentIcon: isRelative ? "cursorarrow.motionlines" : "pencil.tip",
+                    current: isRelative ? " Relative, like a mouse." : " Absolute, like a stylus.",
+                    help: tool.isMouse
+                        ? "Turn it off to trace with a lens cursor: each point on the tablet then maps to a fixed point on screen. Pens keep their own setting."
+                        : "In absolute mode, each point on the tablet maps to a fixed point on screen. In relative mode, the cursor moves by the distance you move the pen, like a mouse.")
+
+                if tool.isMouse {
+                    SettingSliderRow(
+                        "Cursor Speed",
+                        value: mouseSpeedBinding,
+                        in: 0.25...4.0,
+                        step: 0.25,
+                        valueText: tool.mouseSpeed.formatted(.number.precision(.fractionLength(2))) + "×",
+                        spokenValue: tool.mouseSpeed.formatted(.number.precision(.fractionLength(0...2))),
+                        caption: "How fast the cursor follows the mouse."
+                    )
+                    .disabled(!isRelative)
+                    .opacity(isRelative ? 1 : 0.5)
+                    .help("Quick movements carry the cursor farther than slow ones at any speed. Needs Relative Cursor Movement.")
+                }
             }
 
             Section("Pan View") {
@@ -305,7 +321,8 @@ struct PenFeelView: View {
     /// single Cmd-Z undo the whole reset instead of two.
     private typealias ToolResetState = (
         curve: BezierCurve, smoothing: Double, pressureSmoothing: Double, pressureThreshold: Double,
-        panSpeed: Double, panMomentum: Bool, panReverse: Bool
+        panSpeed: Double, panMomentum: Bool, panReverse: Bool,
+        mouseRelative: Bool, mouseSpeed: Double
     )
     private typealias SettingsResetState = (
         doubleClick: Double, invertRotation: Bool, relativeCursor: Bool,
@@ -315,16 +332,19 @@ struct PenFeelView: View {
     private func resetToDefaults() {
         let toolOld: ToolResetState = (
             tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
-            tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse
+            tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse,
+            tool.mouseRelativeMovement, tool.mouseSpeed
         )
         let settingsOld: SettingsResetState = (
             settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
             settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact
         )
         let threshold = ToolSettings.deviceDefaultPressureThreshold(prefix: settings.devicePrefix)
-        let toolDefaults: ToolResetState = (.linear, 0, 0, threshold, 1.0, false, false)
+        let toolDefaults: ToolResetState = (.linear, 0, 0, threshold, 1.0, false, false, true, 1.0)
         let settingsDefaults: SettingsResetState = (
-            SettingKey.doubleClickTravel.defaultDouble, false, false, 0.0, TouchdownGuard.defaultRadius, []
+            SettingKey.doubleClickTravel.defaultDouble, false,
+            tool.isMouse ? settings.relativeCursorMovement : false,  // the pens' setting; not shown for a mouse
+            0.0, TouchdownGuard.defaultRadius, []
         )
 
         settings.undoManager?.beginUndoGrouping()
@@ -336,7 +356,11 @@ struct PenFeelView: View {
     /// Self-recursive so "Reset to Defaults" also redoes the tool-owned half.
     private func applyToolReset(_ new: ToolResetState, undoTo old: ToolResetState, on tool: ToolSettings) {
         (tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
-         tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse) = new
+         tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse, _, _) = new
+        // Not shown for a pen, and a mouse may share these with it.
+        if tool.isMouse {
+            (tool.mouseRelativeMovement, tool.mouseSpeed) = (new.mouseRelative, new.mouseSpeed)
+        }
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
             self.applyToolReset(old, undoTo: new, on: tool)
         }
@@ -419,8 +443,28 @@ struct PenFeelView: View {
             set: { settings.invertRotation = $0 })
     }
 
+    /// The movement mode of the tool this pane shows.
+    private var isRelative: Bool {
+        tool.isMouse ? tool.mouseRelativeMovement : settings.relativeCursorMovement
+    }
+
+    private var mouseSpeedBinding: Binding<Double> {
+        let tool = self.tool  // undo targets this mouse
+        return settings.recordingBinding(
+            String(localized: "Cursor Speed"), toolOwned: true,
+            get: { tool.mouseSpeed },
+            set: { tool.mouseSpeed = $0 })
+    }
+
     private var relativeCursorMovementBinding: Binding<Bool> {
-        settings.recordingBinding(
+        let tool = self.tool  // undo targets this mouse
+        if tool.isMouse {
+            return settings.recordingBinding(
+                String(localized: "Relative Cursor Movement"), toolOwned: true,
+                get: { tool.mouseRelativeMovement },
+                set: { tool.mouseRelativeMovement = $0 })
+        }
+        return settings.recordingBinding(
             String(localized: "Relative Cursor Movement"),
             get: { settings.relativeCursorMovement },
             set: { settings.relativeCursorMovement = $0 })

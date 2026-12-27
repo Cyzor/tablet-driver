@@ -147,7 +147,7 @@ struct TouchView: View {
                     step: 0.25,
                     valueText: settings.touchSensitivity.formatted(.number.precision(.fractionLength(2))) + "×",
                     spokenValue: settings.touchSensitivity.formatted(.number.precision(.fractionLength(0...2))),
-                    caption: "Multiplier for cursor motion from finger drag."
+                    caption: "How fast the cursor follows your finger."
                 )
                 .disabled(!settings.touchEnabled)
                 .opacity(settings.touchEnabled ? 1 : 0.5)

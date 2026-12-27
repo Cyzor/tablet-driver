@@ -101,10 +101,50 @@ struct RelativeBallisticsTests {
         #expect(firstMove > 0 && firstMove < 1)
     }
 
+    /// Pointer travel (points) for a mouse moved `mm` in `seconds`, easing in
+    /// and out.
+    private func mouseTravel(mm: Double, seconds: Double) -> Double {
+        var b = RelativeBallistics()
+        var last = 0.0, total = 0.0
+        for i in 1...Int(seconds * rate) {
+            let t = Double(i) / rate / seconds
+            let x = mm * t * t * (3 - 2 * t)
+            total += b.cursorDelta(
+                dxMM: x - last, dyMM: 0, dxPoints: x - last, dyPoints: 0, dt: 1 / rate, curve: .mouse).dx
+            last = x
+        }
+        return total
+    }
+
+    @Test("A mouse crosses a wide display without leaving the hand's reach")
+    func mouseSweep() {
+        // 80 mm in 0.3 s, against a 2304 pt display.
+        let sweep = mouseTravel(mm: 80, seconds: 0.3)
+        #expect((2304...3400).contains(sweep))
+        // 5 mm in half a second stays close.
+        let nudge = mouseTravel(mm: 5, seconds: 0.5)
+        #expect((45...65).contains(nudge))
+    }
+
+    @Test("A resting mouse holds the pointer still")
+    func stillMouse() {
+        var b = RelativeBallistics()
+        var last = 0.0, moved = 0.0
+        for _ in 0..<Int(5 * rate) {
+            let x = gaussian(0.015)
+            moved += abs(b.cursorDelta(
+                dxMM: x - last, dyMM: 0, dxPoints: x - last, dyPoints: 0, dt: 1 / rate, curve: .mouse).dx)
+            last = x
+        }
+        #expect(moved == 0)
+    }
+
     @Test("Gain curve endpoints")
     func gainEndpoints() {
-        #expect(RelativeBallistics.acceleration(forSpeed: 0) == 1)
-        #expect(RelativeBallistics.acceleration(forSpeed: 1000) == RelativeBallistics.accelFast)
+        for curve in [RelativeBallistics.Curve.pen, .mouse] {
+            #expect(curve.acceleration(forSpeed: 0) == 1)
+            #expect(curve.acceleration(forSpeed: 1000) == curve.accelFast)
+        }
     }
 
     @Test("A squashed mapping's proportions carry through")

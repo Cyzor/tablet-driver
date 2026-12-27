@@ -116,6 +116,8 @@ struct InjectionSnapshot: Sendable, Equatable {
         var panScrollSpeed: Double
         var panScrollMomentum: Bool
         var panScrollReverse: Bool
+        var mouseRelativeMovement: Bool
+        var mouseSpeed: Double
         var tipBinding: ButtonBinding
         var eraserBinding: ButtonBinding
         var penButton1Binding: ButtonBinding
@@ -228,6 +230,8 @@ extension ToolSettings {
             panScrollSpeed: panScrollSpeed,
             panScrollMomentum: panScrollMomentum,
             panScrollReverse: panScrollReverse,
+            mouseRelativeMovement: mouseRelativeMovement,
+            mouseSpeed: mouseSpeed,
             tipBinding: tipBinding,
             eraserBinding: eraserBinding,
             penButton1Binding: penButton1Binding,

@@ -465,7 +465,40 @@ enum DisplayRegionTestRunner {
         }
     }
 
+    /// A mouse moves the pointer by its own travel, so the tablet's crop and
+    /// the way it maps to the display don't change its speed.
+    static func testMouseSpeedIgnoresTheMapping() {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard bounds.width > 100 else { return }
+        func travel(_ snapshot: InjectionSnapshot, speed: Double?, pid: Int = 0) -> CGFloat {
+            var mapper = DisplayMapper()
+            let start = CGPoint(x: bounds.minX + 10, y: bounds.midY)
+            var p = start
+            for x in stride(from: 1000, through: 1400, by: 20) {
+                p = mapper.resolveRelativePoint(
+                    TabletPoint(
+                        x: x, y: 5000, maxX: 10000, maxY: 10000, pressure: 0, maxPressure: 1, tiltX: 0, tiltY: 0,
+                        penButton1: false, penButton2: false, eraser: false, inProximity: true, hoverDistance: 0),
+                    snapshot: snapshot, currentCursorPosition: start, deviceProductID: pid, mouseSpeed: speed)
+                usleep(5000)
+            }
+            return p.x - start.x
+        }
+        let half = InjectionSnapshot.fixture(activeAreaWidth: 0.5, activeAreaHeight: 0.5)
+        let full = travel(.fixture(), speed: 1), cropped = travel(half, speed: 1)
+        expect(full > 50 && abs(cropped / full - 1) < 0.25, "a crop leaves a mouse's speed alone: \(full), \(cropped)")
+        expect(travel(half, speed: nil) > travel(.fixture(), speed: nil) * 1.5, "and speeds a pen up")
+        let slow = travel(.fixture(), speed: 0.5)
+        expect(abs(slow / full - 0.5) < 0.15, "half speed goes half as far: \(slow), \(full)")
+        // On the wireless kit, the paired tablet's size counts: a PTH-850 is
+        // wider than the stand-in size.
+        var paired = InjectionSnapshot.fixture()
+        paired.pairedProductID = 0x0028
+        expect(travel(paired, speed: 1) > full * 1.2, "a wireless tablet uses its own size")
+    }
+
     static func main() {
+        testMouseSpeedIgnoresTheMapping()
         testRestingPenStaysPut()
         testLiftedMouseHoldsThePointer()
         testShapesStayCentered()

@@ -934,7 +934,7 @@ final class TabletManager: ObservableObject {
         HIDThread.shared.perform {
             injector.displayMapper.clearRelativeAnchor()
         }
-        target.settings.changeWithoutUndo { target.settings.relativeCursorMovement.toggle() }
+        target.settings.toggleRelativeMode()
     }
 
     private func refreshConnectedIDs(mostRecent: Int?) {

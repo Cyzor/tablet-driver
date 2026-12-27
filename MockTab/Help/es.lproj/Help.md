@@ -67,7 +67,9 @@ Lo cerca que deben caer dos toques para contar como doble clic.
 
 **Invertir dirección de rotación** – Cambia si girar el cuerpo del lápiz produce un giro en el sentido de las agujas del reloj o en el contrario.
 
-**Movimiento relativo del cursor** – Mueve el cursor como un ratón en lugar de asignar la tableta a la pantalla.
+**Movimiento relativo del cursor** – Mueve el cursor como un ratón en lugar de asignar la tableta a la pantalla. Un ratón de tableta tiene su propio ajuste, activado de forma predeterminada.
+
+**Velocidad del cursor** – La rapidez con la que el cursor sigue a un ratón de tableta. Aparece cuando usas uno.
 
 ## Desplazar vista
 

@@ -116,6 +116,17 @@ final class ToolSettings: ObservableObject {
         didSet { persist("panScrollReverse", panScrollReverse) }
     }
 
+    /// Whether a mouse moves the cursor by its own travel. Off, it maps to the
+    /// screen as a pen does, which suits tracing with a lens cursor. Pens use
+    /// `TabletSettings.relativeCursorMovement` instead.
+    @Published var mouseRelativeMovement: Bool = true {
+        didSet { persist("mouseRelativeMovement", mouseRelativeMovement) }
+    }
+
+    /// Multiplier on a mouse's cursor speed in relative mode.
+    @Published var mouseSpeed: Double = 1.0 {
+        didSet { persist("mouseSpeed", mouseSpeed) }
+    }
 
     @Published private var tipRaw: String = "" {
         didSet {
@@ -308,6 +319,8 @@ final class ToolSettings: ObservableObject {
         panScrollSpeed = loadDouble(.panScrollSpeed)
         panScrollMomentum = loadBool(.panScrollMomentum)
         panScrollReverse = loadBool(.panScrollReverse)
+        mouseRelativeMovement = loadBool(.mouseRelativeMovement)
+        mouseSpeed = loadDouble(.mouseSpeed)
         tipRaw = loadString(.tipBinding)
         eraserRaw = loadString(.eraserBinding)
         pen1Raw = loadString(.penButton1Binding)

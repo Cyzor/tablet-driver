@@ -133,14 +133,16 @@ extension InputInjector {
     /// relative anchor) when the active area is degenerate.
     private func resolveRawPoint(_ point: TabletPoint, snap: InjectionSnapshot) -> CGPoint? {
         let rawPoint: CGPoint
-        if snap.relativeCursorMovement {
+        let isMouse = pen.toolIsMouse
+        if isMouse ? snap.activeTool.mouseRelativeMovement : snap.relativeCursorMovement {
             if point.inProximity {
                 let cursor = currentCursorPosition()
                 adoptPointerMovedElsewhere(cursor)
                 rawPoint = displayMapper.resolveRelativePoint(
                     point, snapshot: snap, currentCursorPosition: cursor,
                     deviceProductID: deviceProductID,
-                    lifted: pen.toolIsMouse && isMouseLifted(point, snap: snap))
+                    lifted: isMouse && isMouseLifted(point, snap: snap),
+                    mouseSpeed: isMouse ? snap.activeTool.mouseSpeed : nil)
             } else {
                 // An out-of-range report's position is unreliable and would
                 // corrupt the relative anchor into a jump. Keep the cursor put.

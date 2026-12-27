@@ -67,7 +67,9 @@ Quanto vicini devono cadere due tocchi per contare come doppio clic.
 
 **Inverti direzione di rotazione** – Scegli se ruotare il corpo della penna produce un movimento orario o antiorario.
 
-**Movimento relativo del cursore** – Muove il cursore come un mouse invece di mappare la tavoletta sullo schermo.
+**Movimento relativo del cursore** – Muove il cursore come un mouse invece di mappare la tavoletta sullo schermo. Un mouse per tavoletta ha la propria impostazione, attiva per impostazione predefinita.
+
+**Velocità del cursore** – La velocità con cui il cursore segue un mouse per tavoletta. Appare quando ne usi uno.
 
 ## Sposta vista
 

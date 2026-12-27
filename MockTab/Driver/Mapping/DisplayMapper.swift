@@ -266,9 +266,12 @@ struct DisplayMapper {
     /// fraction of a point inside the desktop's outer edges, as in absolute
     /// mode. A `lifted` mouse holds the cursor and re-anchors on each report, so
     /// setting it down elsewhere doesn't jump.
+    ///
+    /// With `mouseSpeed`, the tool is a mouse: its travel in millimeters alone
+    /// moves the cursor, times that speed, whatever the crop or display.
     mutating func resolveRelativePoint(
         _ point: TabletPoint, snapshot: InjectionSnapshot, currentCursorPosition: CGPoint,
-        deviceProductID: Int, lifted: Bool = false
+        deviceProductID: Int, lifted: Bool = false, mouseSpeed: Double? = nil
     ) -> CGPoint {
         let orientation = snapshot.tabletOrientation
         let (ox, oy, effMaxX, effMaxY) = Self.orient(
@@ -308,7 +311,10 @@ struct DisplayMapper {
         let pointsY: Double = doy * Double(bounds.height) / area.h
 
         // Physical travel for speed and rest detection.
-        let surfaceMM = relativeSurfaceMM(deviceProductID: deviceProductID)
+        // A wireless receiver has no size of its own; the paired tablet does.
+        let surfaceProductID = mouseSpeed != nil && snapshot.pairedProductID != 0
+            ? snapshot.pairedProductID : deviceProductID
+        let surfaceMM = relativeSurfaceMM(deviceProductID: surfaceProductID)
         let widthMM: Double = orientation.swapsAxes ? surfaceMM.h : surfaceMM.w
         let heightMM: Double = orientation.swapsAxes ? surfaceMM.w : surfaceMM.h
         let dxMM = dox / effMaxX * widthMM
@@ -319,7 +325,10 @@ struct DisplayMapper {
             return ownedRelativePosition ?? currentCursorPosition
         }
         let (dx, dy) = relativeBallistics.cursorDelta(
-            dxMM: dxMM, dyMM: dyMM, dxPoints: pointsX, dyPoints: pointsY, dt: dt)
+            dxMM: dxMM, dyMM: dyMM,
+            dxPoints: mouseSpeed.map { dxMM * $0 } ?? pointsX,
+            dyPoints: mouseSpeed.map { dyMM * $0 } ?? pointsY,
+            dt: dt, curve: mouseSpeed == nil ? .pen : .mouse)
         if dx == 0, dy == 0, let lastRelativePosted { return lastRelativePosted }
 
         // Accumulate on the owned float — never on a value read back from the

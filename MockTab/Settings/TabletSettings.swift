@@ -543,6 +543,19 @@ final class TabletSettings: ObservableObject {
     @Published var relativeCursorMovement: Bool = false {
         didSet { persist("relativeCursorMovement", relativeCursorMovement) }
     }
+
+    /// The Toggle Relative Mode action, for the tool in use: a mouse has its
+    /// own mode, and pens share the tablet's.
+    func toggleRelativeMode() {
+        changeWithoutUndo {
+            if activeTool.isMouse {
+                activeTool.mouseRelativeMovement.toggle()
+            } else {
+                relativeCursorMovement.toggle()
+            }
+        }
+    }
+
     /// Milliseconds to hold the mouseUp open after tip-lift when the pen is
     /// still moving quickly. 0 = off.
     @Published var tipUpAssistDelay: Double = 0.0 {

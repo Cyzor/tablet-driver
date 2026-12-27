@@ -65,6 +65,7 @@ struct AppOverrideBar: View {
         "invertRotation", "relativeCursorMovement", "tipUpAssistDelay", "dragThreshold",
         "requireContact",
         "panScrollSpeed", "panScrollMomentum", "panScrollReverse",
+        "mouseRelativeMovement", "mouseSpeed",
     ]
 
     static let buttonKeys: Set<String> = [

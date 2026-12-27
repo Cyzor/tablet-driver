@@ -67,7 +67,9 @@ Distance maximale entre deux touchers pour compter comme un double-clic.
 
 **Inverser le sens de rotation** – Choisissez si la rotation du corps du stylet produit un mouvement horaire ou antihoraire.
 
-**Mouvement relatif du curseur** – Déplace le curseur comme une souris au lieu de faire correspondre la tablette à l’écran.
+**Mouvement relatif du curseur** – Déplace le curseur comme une souris au lieu de faire correspondre la tablette à l’écran. Une souris de tablette a son propre réglage, activé par défaut.
+
+**Vitesse du curseur** – La vitesse à laquelle le curseur suit une souris de tablette. Apparaît dès que vous en utilisez une.
 
 ## Déplacer la vue
 

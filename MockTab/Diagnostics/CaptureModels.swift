@@ -809,6 +809,9 @@ struct CaptureAppSettings: Codable {
     var requireContact: [String]?
     var doubleClickTravel: Double?
     var relativeCursorMovement: Bool?
+    /// The mouse's own movement mode and speed; nil unless one was in use.
+    var mouseRelativeMovement: Bool?
+    var mouseSpeed: Double?
     var invertRotation: Bool?
     /// The pen dead band just after capture start, as the pen thread holds it:
     /// width from the current settings, width last applied to a report (0

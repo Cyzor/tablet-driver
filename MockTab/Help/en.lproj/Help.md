@@ -67,7 +67,9 @@ How close two taps must land to count as a double-click.
 
 **Invert Rotation Direction** – Change barrel rotation to produce clockwise or counter-clockwise motion.
 
-**Relative Cursor Movement** – Moves the cursor like a mouse instead of mapping the tablet to the screen.
+**Relative Cursor Movement** – Moves the cursor like a mouse instead of mapping the tablet to the screen. A tablet mouse has its own setting, on by default.
+
+**Cursor Speed** – How fast the cursor follows a tablet mouse. Appears once you use one.
 
 ## Pan View
 

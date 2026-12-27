@@ -997,6 +997,10 @@ private struct ConfigurationSummaryView: View {
         if let on = bool("panScrollMomentum") { lines.append(Self.item(Label.momentum, Self.onOff(on))) }
         if let on = bool("invertRotation") { lines.append(Self.item(Label.invertRotation, Self.onOff(on))) }
         if let on = bool("relativeCursorMovement") { lines.append(Self.item(Label.relative, Self.onOff(on))) }
+        if let on = bool("mouseRelativeMovement") {
+            lines.append(Self.item("\(Label.relative) (\(Label.mouse))", Self.onOff(on)))
+        }
+        if let v = double("mouseSpeed") { lines.append(Self.item(Label.cursorSpeed, Self.speed(v))) }
         if let v = double("doubleClickTravel") { lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(v))) }
         if let v = double("tipUpAssistDelay") { lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(v))) }
         if let v = double("dragThreshold") { lines.append(Self.item(Label.dragThreshold, PenFeelView.dragThresholdLabel(v))) }
@@ -1038,6 +1042,8 @@ private struct ConfigurationSummaryView: View {
         static var momentum: String { String(localized: "Momentum Scrolling") }
         static var invertRotation: String { String(localized: "Invert Rotation Direction", comment: "Toggle label in Pen Feel tab") }
         static var relative: String { String(localized: "Relative Cursor Movement", comment: "Toggle label in Pen Feel tab") }
+        static var mouse: String { String(localized: "Mouse", comment: "Tool type: mouse") }
+        static var cursorSpeed: String { String(localized: "Cursor Speed") }
         static var doubleClick: String { String(localized: "Double-Click Distance", comment: "Section header in Pen Feel tab") }
         static var tipUpAssist: String { String(localized: "Tip-up Assist") }
         static var dragThreshold: String { String(localized: "Drag Threshold") }
@@ -1103,6 +1109,10 @@ private struct ConfigurationSummaryView: View {
         }
         if t.pressureSmoothingStrength > 0 {
             lines.append(Self.item(Label.pressureSmoothing, PenFeelView.pressureSmoothingLabel(t.pressureSmoothingStrength)))
+        }
+        if isMouse {
+            if !t.mouseRelativeMovement { lines.append(Self.item(Label.relative, Self.onOff(false))) }
+            if abs(t.mouseSpeed - 1) >= 0.005 { lines.append(Self.item(Label.cursorSpeed, Self.speed(t.mouseSpeed))) }
         }
         var pan: [String] = []
         if abs(t.panScrollSpeed - 1) >= 0.005 {

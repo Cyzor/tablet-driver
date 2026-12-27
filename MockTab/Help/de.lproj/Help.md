@@ -67,7 +67,9 @@ Wie nah zwei Tipper beieinander landen müssen, um als Doppelklick zu zählen.
 
 **Drehrichtung umkehren** – Legt fest, ob das Drehen des Schafts eine Bewegung im oder gegen den Uhrzeigersinn ergibt.
 
-**Relative Cursorbewegung** – Bewegt den Cursor wie eine Maus, statt das Grafiktablett auf den Bildschirm abzubilden.
+**Relative Cursorbewegung** – Bewegt den Cursor wie eine Maus, statt das Grafiktablett auf den Bildschirm abzubilden. Eine Tablett-Maus hat eine eigene Einstellung, die standardmäßig eingeschaltet ist.
+
+**Zeigergeschwindigkeit** – Wie schnell der Zeiger einer Tablett-Maus folgt. Erscheint, sobald du eine verwendest.
 
 ## Ansicht schwenken
 
