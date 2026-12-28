@@ -71,7 +71,7 @@ final class SessionDriver: TabletDevice, @unchecked Sendable {
             spec: transport.spec, isBluetooth: transport.isBluetooth,
             isWireless: transport.isWireless, isGuess: transport.guessedAs != nil, callbacks: callbacks,
             keyDisplayClock: KeyDisplayIdleClock(
-                spec: transport.spec, isBluetooth: transport.isBluetooth, labels: transport.controls.labels))
+                spec: transport.spec, labels: transport.controls.labels))
     }
 
     /// The session opened it already.
@@ -209,7 +209,12 @@ final class TransportEventHandler: TabletInputSink, @unchecked Sendable {
             }
         } else {
             CaptureActivityProbe.note(events, productID: interface.productID)
-            keyDisplayClock?.noteInput()
+            // A wireless Intuos4 sends its battery level with every report.
+            let hasInput = events.contains { event in
+                if case .device(let device) = event { return device.kind != .battery }
+                return true
+            }
+            if hasInput { keyDisplayClock?.noteInput() }
         }
         let (frames, touchStamps) = collect(events, name: name, device: device)
         if let device {
@@ -419,8 +424,8 @@ final class KeyDisplayIdleClock: @unchecked Sendable {
     private var timer: CFRunLoopTimer?
     private static let interval: Double = 300
 
-    init?(spec: TabletSpec, isBluetooth: Bool, labels: (any LabelControl)?) {
-        guard spec.hasKeyOLEDs, !isBluetooth, let labels else { return nil }
+    init?(spec: TabletSpec, labels: (any LabelControl)?) {
+        guard spec.hasKeyOLEDs, let labels else { return nil }
         self.labels = labels
         name = spec.name
         // The PTK-540WL's displays run a little brighter.

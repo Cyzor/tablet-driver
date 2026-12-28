@@ -48,7 +48,7 @@ struct TabletControlMapTests {
     func families() {
         let expected: [Int: TabletControlMap.Family] = [
             0x00B8: .intuos4, 0x00B9: .intuos4, 0x00BC: .intuos4,
-            0x00BD: .intuos4,  // Bluetooth row, no key-display flag of its own
+            0x00BD: .intuos4,  // Bluetooth row
             0x0026: .intuos5, 0x0028: .intuos5, 0x0315: .intuos5, 0x0317: .intuos5,
             0x0357: .intuosPro2, 0x0358: .intuosPro2, 0x0361: .intuosPro2, 0x0392: .intuosPro2,
             0x03F5: .intuosPro3, 0x03F9: .intuosPro3,

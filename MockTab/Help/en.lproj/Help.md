@@ -119,7 +119,7 @@ Rings, dials, and touch strips each have their own modes. Click a mode, or its w
 
 ## Key Displays
 
-An Intuos4 with key displays shows each key's action beside it over USB, and the displays dim when idle.
+An Intuos4 with key displays shows each key's action beside it, and the displays dim when idle.
 
 ## Lighting
 

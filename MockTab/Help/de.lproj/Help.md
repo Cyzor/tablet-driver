@@ -119,7 +119,7 @@ Touch Rings, Einstellräder und Berührungsleisten haben jeweils eigene Modi. Kl
 
 ## Tastendisplays
 
-Ein Intuos4 mit Tastendisplays zeigt per USB neben jeder Taste ihre Aktion an, und die Displays dimmen sich bei Inaktivität.
+Ein Intuos4 mit Tastendisplays zeigt neben jeder Taste ihre Aktion an, und die Displays dimmen sich bei Inaktivität.
 
 ## Beleuchtung
 

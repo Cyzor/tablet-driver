@@ -119,7 +119,7 @@ Los anillos, diales y franjas táctiles tienen cada uno sus propios modos. Haz c
 
 ## Pantallas de teclas
 
-Una Intuos4 con pantallas de teclas muestra por USB la acción de cada tecla a su lado, y las pantallas se atenúan cuando no hay actividad.
+Una Intuos4 con pantallas de teclas muestra la acción de cada tecla a su lado, y las pantallas se atenúan cuando no hay actividad.
 
 ## Iluminación
 

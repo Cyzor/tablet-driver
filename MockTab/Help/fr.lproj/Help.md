@@ -119,7 +119,7 @@ Les anneaux, les molettes et les bandes tactiles ont chacun leurs propres modes.
 
 ## Écrans des touches
 
-Une Intuos4 dotée d’écrans de touches affiche l’action de chaque touche à côté d’elle en USB, et ces écrans s’atténuent au repos.
+Une Intuos4 dotée d’écrans de touches affiche l’action de chaque touche à côté d’elle, et ces écrans s’atténuent au repos.
 
 ## Éclairage
 

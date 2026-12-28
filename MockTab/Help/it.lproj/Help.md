@@ -119,7 +119,7 @@ Anelli, ghiere e strisce touch hanno ciascuno le proprie modalità. Fai clic su 
 
 ## Display dei tasti
 
-Una Intuos4 con display dei tasti mostra via USB l’azione di ogni tasto accanto al tasto stesso, e i display si attenuano quando è inattiva.
+Una Intuos4 con display dei tasti mostra l’azione di ogni tasto accanto al tasto stesso, e i display si attenuano quando è inattiva.
 
 ## Illuminazione
 
