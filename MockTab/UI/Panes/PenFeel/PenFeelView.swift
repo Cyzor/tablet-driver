@@ -29,12 +29,14 @@ struct PenFeelView: View {
         return ToolCatalog.tools(forFamily: family).contains { $0.capabilities(forFamily: family).hasRotation }
     }
 
-    /// Whether this tablet has seen such a pen. Invert Rotation is
-    /// tablet-wide, so any one enables it.
-    private var tabletHasTurningPen: Bool {
+    /// Whether the pen shown is one of those. Before the tablet has seen
+    /// it, any that turns will do.
+    private var penTurns: Bool {
         guard let instanceKey, let family else { return true }
-        return registry.tools(for: instanceKey).contains { tool in
-            tool.toolCode.map { ToolCatalog.capabilities(forToolCode: $0, family: family).hasRotation } == true
+        let tools = registry.tools(for: instanceKey)
+        let shown = tools.filter { $0.id == tool.toolID }
+        return (shown.isEmpty ? tools : shown).contains { known in
+            known.toolCode.map { ToolCatalog.capabilities(forToolCode: $0, family: family).hasRotation } == true
         }
     }
 
@@ -73,6 +75,36 @@ struct PenFeelView: View {
                     "Steadies the cursor, clicks, and taps.")
             }
 
+            Section("Click Behavior") {
+                requireContactRow
+                    .help(
+                        "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
+
+                SettingSliderRow(
+                    "Tip-up Assist",
+                    value: tipUpAssistBinding,
+                    in: 0...200,
+                    step: 10,
+                    valueText: Self.tipUpAssistLabel(tool.tipUpAssistDelay),
+                    caption:
+                        "Prevents accidental stroke movement when lifting pen."
+                )
+                .help(
+                    "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
+
+                SettingSliderRow(
+                    "Drag Threshold",
+                    value: dragThresholdBinding,
+                    in: 0...15,
+                    step: 1,
+                    valueText: Self.dragThresholdLabel(tool.dragThreshold),
+                    caption:
+                        "Movement before a tap becomes a drag."
+                )
+                .help(
+                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
+            }
+
             Section("Double-Click Distance") {
                 SettingSliderRow(
                     "Distance",
@@ -92,12 +124,12 @@ struct PenFeelView: View {
                     DescribedToggle(
                         "Invert Rotation Direction",
                         isOn: invertRotationBinding,
-                        currentIcon: settings.invertRotation ? "arrow.counterclockwise" : "arrow.clockwise",
-                        current: settings.invertRotation ? " Counter-clockwise." : " Clockwise.",
-                        help: tabletHasTurningPen
+                        currentIcon: tool.invertRotation ? "arrow.counterclockwise" : "arrow.clockwise",
+                        current: tool.invertRotation ? " Counter-clockwise." : " Clockwise.",
+                        help: penTurns
                             ? "Swaps clockwise and counter-clockwise for barrel rotation. Set it per app with the override bar above."
                             : "Works with pens that rotate, such as the Art Pen. Available once one is used on this tablet.")
-                    .disabled(!tabletHasTurningPen)
+                    .disabled(!penTurns)
                 }
 
                 DescribedToggle(
@@ -152,36 +184,6 @@ struct PenFeelView: View {
                     isOn: panScrollMomentumBinding,
                     description: "Inertia scrolling. Compatibility varies by app.",
                     help: "Pan View keeps coasting after you let go. Turn it on only for apps where it works, with the override bar above.")
-            }
-
-            Section("Click Behavior") {
-                requireContactRow
-                    .help(
-                        "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
-
-                SettingSliderRow(
-                    "Tip-up Assist",
-                    value: tipUpAssistBinding,
-                    in: 0...200,
-                    step: 10,
-                    valueText: Self.tipUpAssistLabel(settings.tipUpAssistDelay),
-                    caption:
-                        "Prevents accidental stroke movement when lifting pen."
-                )
-                .help(
-                    "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
-
-                SettingSliderRow(
-                    "Drag Threshold",
-                    value: dragThresholdBinding,
-                    in: 0...15,
-                    step: 1,
-                    valueText: Self.dragThresholdLabel(settings.dragThreshold),
-                    caption:
-                        "Movement before a tap becomes a drag."
-                )
-                .help(
-                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
             }
         }
     }
@@ -305,73 +307,59 @@ struct PenFeelView: View {
             .help(
                 "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor.")
         } header: {
-            PaneSectionHeader("Pressure") {
+            // The pen's name heads the whole pane, so it sits above the first title.
+            VStack(alignment: .leading, spacing: 14) {
                 ToolNameLabel(
                     tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
                     shownToolID: settings.activeTool.toolID)
+                Text("Pressure").appFont(.headline)
             }
         }
     }
 
     // MARK: - Reset to Defaults
 
-    /// Restores every field this pane owns (`AppOverrideBar.pressureKeys`) to
-    /// its shipped default. Two `record` calls — one tool-owned, one
-    /// device-owned — share `settings.undoManager`, so grouping them makes a
-    /// single Cmd-Z undo the whole reset instead of two.
-    private typealias ToolResetState = (
+    /// Every field this pane owns (`AppOverrideBar.pressureKeys`).
+    private typealias ResetState = (
         curve: BezierCurve, smoothing: Double, pressureSmoothing: Double, pressureThreshold: Double,
         panSpeed: Double, panMomentum: Bool, panReverse: Bool,
-        mouseRelative: Bool, mouseSpeed: Double
-    )
-    private typealias SettingsResetState = (
-        doubleClick: Double, invertRotation: Bool, relativeCursor: Bool,
-        tipUpAssist: Double, dragThreshold: Double, requireContact: RequireContactActions
+        doubleClick: Double, invertRotation: Bool,
+        tipUpAssist: Double, dragThreshold: Double, requireContact: RequireContactActions,
+        relative: Bool, mouseSpeed: Double
     )
 
     private func resetToDefaults() {
-        let toolOld: ToolResetState = (
+        let old: ResetState = (
             tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
             tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse,
-            tool.mouseRelativeMovement, tool.mouseSpeed
-        )
-        let settingsOld: SettingsResetState = (
-            settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
-            settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact
+            tool.doubleClickTravel, tool.invertRotation,
+            tool.tipUpAssistDelay, tool.dragThreshold, tool.requireContact,
+            isRelative, tool.mouseSpeed
         )
         let threshold = ToolSettings.deviceDefaultPressureThreshold(prefix: settings.devicePrefix)
-        let toolDefaults: ToolResetState = (.linear, 0, 0, threshold, 1.0, false, false, true, 1.0)
-        let settingsDefaults: SettingsResetState = (
-            SettingKey.doubleClickTravel.defaultDouble, false,
-            tool.isMouse ? settings.relativeCursorMovement : false,  // the pens' setting; not shown for a mouse
-            0.0, TouchdownGuard.defaultRadius, []
-        )
-
-        settings.undoManager?.beginUndoGrouping()
-        applyToolReset(toolDefaults, undoTo: toolOld, on: tool)
-        applySettingsReset(settingsDefaults, undoTo: settingsOld)
-        settings.undoManager?.endUndoGrouping()
+        let defaults: ResetState = (
+            .linear, 0, 0, threshold, 1.0, false, false,
+            SettingKey.doubleClickTravel.defaultDouble, false, 0, TouchdownGuard.defaultRadius, [],
+            tool.isMouse, 1.0)
+        applyReset(defaults, undoTo: old, on: tool)
     }
 
-    /// Self-recursive so "Reset to Defaults" also redoes the tool-owned half.
-    private func applyToolReset(_ new: ToolResetState, undoTo old: ToolResetState, on tool: ToolSettings) {
+    /// Self-recursive so "Reset to Defaults" can also be redone.
+    private func applyReset(_ new: ResetState, undoTo old: ResetState, on tool: ToolSettings) {
         (tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
-         tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse, _, _) = new
-        // Not shown for a pen, and a mouse may share these with it.
+         tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse,
+         tool.doubleClickTravel, tool.invertRotation,
+         tool.tipUpAssistDelay, tool.dragThreshold, tool.requireContact, _, _) = new
+        // A mouse and a pen without serials share one layer, so each resets
+        // only the movement it shows.
         if tool.isMouse {
-            (tool.mouseRelativeMovement, tool.mouseSpeed) = (new.mouseRelative, new.mouseSpeed)
+            (tool.mouseRelativeMovement, tool.mouseSpeed) = (new.relative, new.mouseSpeed)
+        } else {
+            tool.relativeCursorMovement = new.relative
         }
+        settings.objectWillChange.send()  // the pane watches the tablet's settings, not the pen's
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
-            self.applyToolReset(old, undoTo: new, on: tool)
-        }
-    }
-
-    /// Self-recursive so "Reset to Defaults" also redoes the settings-owned half.
-    private func applySettingsReset(_ new: SettingsResetState, undoTo old: SettingsResetState) {
-        (settings.doubleClickTravel, settings.invertRotation, settings.relativeCursorMovement,
-         settings.tipUpAssistDelay, settings.dragThreshold, settings.requireContact) = new
-        settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
-            self.applySettingsReset(old, undoTo: new)
+            self.applyReset(old, undoTo: new, on: tool)
         }
     }
 
@@ -427,25 +415,27 @@ struct PenFeelView: View {
 
     /// Double-Click Distance by stop, 0 (Off) through 4 (Max).
     private var doubleClickBinding: Binding<Double> {
-        settings.recordingBinding(
-            String(localized: "Double-Click Distance"),
-            get: { Double(SettingKey.doubleClickStop(nearest: settings.doubleClickTravel)) },
+        let tool = self.tool  // undo targets this pen
+        return settings.recordingBinding(
+            String(localized: "Double-Click Distance"), toolOwned: true,
+            get: { Double(SettingKey.doubleClickStop(nearest: tool.doubleClickTravel)) },
             set: {
                 let stops = SettingKey.doubleClickTravelStops
-                settings.doubleClickTravel = stops[min(max(Int($0.rounded()), 0), stops.count - 1)]
+                tool.doubleClickTravel = stops[min(max(Int($0.rounded()), 0), stops.count - 1)]
             })
     }
 
     private var invertRotationBinding: Binding<Bool> {
-        settings.recordingBinding(
-            String(localized: "Invert Rotation", comment: "Undo action name: pen barrel-rotation direction in the Pen Feel pane"),
-            get: { settings.invertRotation },
-            set: { settings.invertRotation = $0 })
+        let tool = self.tool  // undo targets this pen
+        return settings.recordingBinding(
+            String(localized: "Invert Rotation", comment: "Undo action name: pen barrel-rotation direction in the Pen Feel pane"), toolOwned: true,
+            get: { tool.invertRotation },
+            set: { tool.invertRotation = $0 })
     }
 
     /// The movement mode of the tool this pane shows.
     private var isRelative: Bool {
-        tool.isMouse ? tool.mouseRelativeMovement : settings.relativeCursorMovement
+        tool.isMouse ? tool.mouseRelativeMovement : tool.relativeCursorMovement
     }
 
     private var mouseSpeedBinding: Binding<Double> {
@@ -457,7 +447,7 @@ struct PenFeelView: View {
     }
 
     private var relativeCursorMovementBinding: Binding<Bool> {
-        let tool = self.tool  // undo targets this mouse
+        let tool = self.tool  // undo targets this tool
         if tool.isMouse {
             return settings.recordingBinding(
                 String(localized: "Relative Cursor Movement"), toolOwned: true,
@@ -465,32 +455,35 @@ struct PenFeelView: View {
                 set: { tool.mouseRelativeMovement = $0 })
         }
         return settings.recordingBinding(
-            String(localized: "Relative Cursor Movement"),
-            get: { settings.relativeCursorMovement },
-            set: { settings.relativeCursorMovement = $0 })
+            String(localized: "Relative Cursor Movement"), toolOwned: true,
+            get: { tool.relativeCursorMovement },
+            set: { tool.relativeCursorMovement = $0 })
     }
 
     private var tipUpAssistBinding: Binding<Double> {
-        settings.recordingBinding(
-            String(localized: "Tip-up Assist"),
-            get: { settings.tipUpAssistDelay },
-            set: { settings.tipUpAssistDelay = $0 })
+        let tool = self.tool  // undo targets this pen
+        return settings.recordingBinding(
+            String(localized: "Tip-up Assist"), toolOwned: true,
+            get: { tool.tipUpAssistDelay },
+            set: { tool.tipUpAssistDelay = $0 })
     }
 
     private func requireContactBinding(_ action: RequireContactActions) -> Binding<Bool> {
-        settings.recordingBinding(
-            String(localized: "Require Contact", comment: "Setting label and undo action name: which side-button actions engage only while the pen touches the surface, in the Pen Feel pane"),
-            get: { settings.requireContact.contains(action) },
+        let tool = self.tool  // undo targets this pen
+        return settings.recordingBinding(
+            String(localized: "Require Contact", comment: "Setting label and undo action name: which side-button actions engage only while the pen touches the surface, in the Pen Feel pane"), toolOwned: true,
+            get: { tool.requireContact.contains(action) },
             set: { on in
-                if on { settings.requireContact.insert(action) } else { settings.requireContact.remove(action) }
+                if on { tool.requireContact.insert(action) } else { tool.requireContact.remove(action) }
             })
     }
 
     private var dragThresholdBinding: Binding<Double> {
-        settings.recordingBinding(
-            String(localized: "Drag Threshold"),
-            get: { settings.dragThreshold },
-            set: { settings.dragThreshold = $0 })
+        let tool = self.tool  // undo targets this pen
+        return settings.recordingBinding(
+            String(localized: "Drag Threshold"), toolOwned: true,
+            get: { tool.dragThreshold },
+            set: { tool.dragThreshold = $0 })
     }
 
     // MARK: - Smoothing label
@@ -510,7 +503,7 @@ struct PenFeelView: View {
         }
     }
 
-    private var doubleClickLabel: String { Self.doubleClickLabel(settings.doubleClickTravel) }
+    private var doubleClickLabel: String { Self.doubleClickLabel(tool.doubleClickTravel) }
 
     /// The label of the stop nearest `travel`, in points of pen travel.
     static func doubleClickLabel(_ travel: Double) -> String {

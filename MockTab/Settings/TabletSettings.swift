@@ -161,6 +161,28 @@ final class TabletSettings: ObservableObject {
         if lastToolCode != toolCode { ud.set(Int(toolCode), forKey: lastToolCodeKey) }
     }
 
+    /// Gives a pen this tablet hasn't seen the last pen's `oncePerTablet`
+    /// settings, in every profile and app, so a setting made for the hand
+    /// needn't be found again. A pen that holds any keeps its own. `known` is
+    /// the tablet's tools without the new one.
+    func startLikeLastPen(_ id: String, known: [(id: String, isMouse: Bool)]) {
+        let last = ud.string(forKey: lastToolIDKey)
+        let pens = known.filter { !$0.isMouse }.map(\.id)
+        // The last tool, unless it's a mouse; then the pen added last.
+        guard let donor = pens.contains(where: { $0 == last }) ? last : pens.last, donor != id else { return }
+        let names = Set(SettingKey.oncePerTablet.map(\.name))
+        let own = "tool-\(id).", from = "tool-\(donor)."
+        var copies: [String: Any] = [:]
+        for (key, value) in storedValues(withPrefix: devicePrefix) {
+            guard let dot = key.lastIndex(of: "."), names.contains(String(key[key.index(after: dot)...])) else { continue }
+            let layer = key[...dot]
+            if layer.hasSuffix("." + own) { return }
+            if layer.hasSuffix("." + from) { copies[layer.dropLast(from.count) + own + key[key.index(after: dot)...]] = value }
+        }
+        for (key, value) in copies { ud.set(value, forKey: key) }
+        toolCache[id]?.reload()
+    }
+
     /// The last tool's settings, or the tablet-wide set before any tool is seen.
     private func lastUsedTool() -> ToolSettings {
         guard let id = ud.string(forKey: lastToolIDKey), !id.isEmpty else {
@@ -525,14 +547,6 @@ final class TabletSettings: ObservableObject {
     @Published var pressureSmoothingStrength: Double = 0.0 {
         didSet { persist("pressureSmoothingStrength", pressureSmoothingStrength) }
     }
-    /// Double-Click Distance in points of pen travel, 1/72 inch on the
-    /// tablet. See `DoubleClickJudge`.
-    @Published var doubleClickTravel: Double = SettingKey.doubleClickTravel.defaultDouble {
-        didSet { persist("doubleClickTravel", doubleClickTravel) }
-    }
-    @Published var invertRotation: Bool = false {
-        didSet { persist("invertRotation", invertRotation) }
-    }
     /// Tablet counts the pen may move without moving the cursor — see
     /// `PositionDeadBand`. No UI: −1 (the default) uses the tablet's own
     /// width from `InputInjector.defaultPenDeadBand`, 0 turns it off.
@@ -540,36 +554,16 @@ final class TabletSettings: ObservableObject {
     @Published var penDeadBand: Int = -1 {
         didSet { persist("penDeadBand", penDeadBand) }
     }
-    @Published var relativeCursorMovement: Bool = false {
-        didSet { persist("relativeCursorMovement", relativeCursorMovement) }
-    }
-
-    /// The Toggle Relative Mode action, for the tool in use: a mouse has its
-    /// own mode, and pens share the tablet's.
+    /// The Toggle Relative Mode action, for the tool in use.
     func toggleRelativeMode() {
+        objectWillChange.send()  // Pen Feel watches these settings, not the pen's
         changeWithoutUndo {
             if activeTool.isMouse {
                 activeTool.mouseRelativeMovement.toggle()
             } else {
-                relativeCursorMovement.toggle()
+                activeTool.relativeCursorMovement.toggle()
             }
         }
-    }
-
-    /// Milliseconds to hold the mouseUp open after tip-lift when the pen is
-    /// still moving quickly. 0 = off.
-    @Published var tipUpAssistDelay: Double = 0.0 {
-        didSet { persist("tipUpAssistDelay", tipUpAssistDelay) }
-    }
-    /// Points the pen may wobble after tip-down before a tap becomes a drag,
-    /// held for 150 ms at most — see `TouchdownGuard`. 0 = off.
-    @Published var dragThreshold: Double = TouchdownGuard.defaultRadius {
-        didSet { persist("dragThreshold", dragThreshold) }
-    }
-    /// Side-button actions that wait for tip contact. Empty: all act while
-    /// hovering.
-    @Published var requireContact: RequireContactActions = [] {
-        didSet { persist("requireContact", requireContact.rawValue) }
     }
 
     // MARK: - Capacitive finger touch

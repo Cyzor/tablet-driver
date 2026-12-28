@@ -40,7 +40,7 @@ extension InputInjector {
         }
         let tool = snap.activeTool
         var point = point
-        if snap.invertRotation && point.rotation != 0.0 {
+        if snap.activeTool.invertRotation && point.rotation != 0.0 {
             point.rotation = (360.0 - point.rotation).truncatingRemainder(dividingBy: 360.0)
         }
         if point.inProximity {
@@ -134,7 +134,7 @@ extension InputInjector {
     private func resolveRawPoint(_ point: TabletPoint, snap: InjectionSnapshot) -> CGPoint? {
         let rawPoint: CGPoint
         let isMouse = pen.toolIsMouse
-        if isMouse ? snap.activeTool.mouseRelativeMovement : snap.relativeCursorMovement {
+        if isMouse ? snap.activeTool.mouseRelativeMovement : snap.activeTool.relativeCursorMovement {
             if point.inProximity {
                 let cursor = currentCursorPosition()
                 adoptPointerMovedElsewhere(cursor)
@@ -458,12 +458,12 @@ extension InputInjector {
     /// Starts holding a contact's drags while Drag Threshold is on. Mice click
     /// with a button, so the guard leaves them alone.
     private func armTouchdownGuard(snap: InjectionSnapshot) {
-        guard !pen.toolIsMouse, snap.dragThreshold > 0 else { return }
+        guard !pen.toolIsMouse, snap.activeTool.dragThreshold > 0 else { return }
         touchdownHeld = true
         touchdownTime = ProcessInfo.processInfo.systemUptime
         touchdownMaxTravel = 0
         touchdownRadius = TouchdownGuard.radius(
-            setting: snap.dragThreshold,
+            setting: snap.activeTool.dragThreshold,
             screenPointsPerMM: displayMapper.screenPointsPerMM(deviceProductID: deviceProductID))
     }
 
@@ -1022,14 +1022,14 @@ extension InputInjector {
         }
         let btn = activeButton
 
-        if snap.tipUpAssistDelay > 0
+        if snap.activeTool.tipUpAssistDelay > 0
             && smoother.recentVelocity > Self.tipUpAssistVelocityThreshold {
             // Defer the release so fast strokes aren't cut short. HIDThread
             // timer: on time under main-thread load, and no race on cancel.
             let capturedSnap = snap
             let timer = CFRunLoopTimerCreateWithHandler(
                 kCFAllocatorDefault,
-                CFAbsoluteTimeGetCurrent() + snap.tipUpAssistDelay / 1000.0,
+                CFAbsoluteTimeGetCurrent() + snap.activeTool.tipUpAssistDelay / 1000.0,
                 0,  // interval — one-shot
                 0, 0
             ) { [weak self] _ in self?.flushPendingMouseUp() }
@@ -1159,7 +1159,7 @@ extension InputInjector {
         }
         switch pen.route(
             slot, down: down, isEraserBinding: binding.kind == .eraser,
-            requiresContact: down && snap.requireContact.includes(binding.kind))
+            requiresContact: down && snap.activeTool.requireContact.includes(binding.kind))
         {
         case .eraserSwitch:
             syncBarrelEraser(at: location)

@@ -44,6 +44,15 @@ let ownID = Bundle.main.bundleIdentifier ?? ""
     func forget() { snapshots = []; announced = 0 }
 }
 
+/// The pen in use's Drag Threshold. With no pen seen, that's the tablet's own.
+extension TabletSettings {
+    var dragThreshold: Double {
+        get { activeTool.dragThreshold }
+        set { activeTool.dragThreshold = newValue }
+    }
+}
+extension InjectionSnapshot { var dragThreshold: Double { activeTool.dragThreshold } }
+
 @MainActor func fresh() -> TabletSettings {
     ud.removePersistentDomain(forName: domain)
     let s = TabletSettings(productID: 0x0358)
@@ -66,7 +75,7 @@ MainActor.assumeIsolated {
     do {
         let s = fresh()
         s.saveAsProfile(name: "A"); let a = s.activeProfile!
-        s.dragThreshold = 9; s.activeTool.smoothingStrength = 0.5; s.touchRingActiveSlotIndex = 2
+        s.touchSensitivity = 2; s.activeTool.smoothingStrength = 0.5; s.touchRingActiveSlotIndex = 2
         s.activate(nil)
         let w = Watcher(s); settle(); w.forget()
         let before = s.makeInjectionSnapshot()
@@ -74,7 +83,7 @@ MainActor.assumeIsolated {
         expect(w.announced > 50, "a switch announces every setting — got \(w.announced)")
         expectEqual(w.snapshots.count, 1, "but rebuilds once")
         expect(w.snapshots.first == s.makeInjectionSnapshot() && w.snapshots.first != before, "with everything in place")
-        expectEqual(w.snapshots.first?.dragThreshold, 9, "the tablet's settings")
+        expectEqual(w.snapshots.first?.touchSensitivity, 2, "the tablet's settings")
         expectEqual(w.snapshots.first?.activeTool.smoothingStrength, 0.5, "the pen's")
         w.forget(); s.activate(nil); settle()
         expect(w.snapshots == [before], "and going back is one rebuild too")
@@ -133,8 +142,8 @@ MainActor.assumeIsolated {
         expect(w.snapshots.last == s.makeInjectionSnapshot(), "made for the new pen")
         second.smoothingStrength = 0.6; settle()
         expectEqual(w.snapshots.last?.activeTool.smoothingStrength, 0.6, "the new pen's changes arrive")
-        s.dragThreshold = 8; settle()
-        expectEqual(w.snapshots.last?.dragThreshold, 8, "and the tablet's")
+        s.touchSensitivity = 3; settle()
+        expectEqual(w.snapshots.last?.touchSensitivity, 3, "and the tablet's")
         w.forget(); first.smoothingStrength = 0.1; settle()
         expectEqual(w.snapshots.count, 0, "the first pen's no longer count")
     }

@@ -6,7 +6,8 @@ import Foundation
 import SwiftUI
 import TabletKit
 
-/// Per-tool pressure curve, smoothing, and pen-button bindings.
+/// Everything about how one pen or mouse behaves: pressure, steadiness,
+/// clicks, movement, and its buttons.
 ///
 /// Each physical pen body gets its own instance, keyed by serial number.
 /// Reads follow the arrangement's chain: the profile's app override, the
@@ -118,7 +119,7 @@ final class ToolSettings: ObservableObject {
 
     /// Whether a mouse moves the cursor by its own travel. Off, it maps to the
     /// screen as a pen does, which suits tracing with a lens cursor. Pens use
-    /// `TabletSettings.relativeCursorMovement` instead.
+    /// `relativeCursorMovement` instead.
     @Published var mouseRelativeMovement: Bool = true {
         didSet { persist("mouseRelativeMovement", mouseRelativeMovement) }
     }
@@ -126,6 +127,34 @@ final class ToolSettings: ObservableObject {
     /// Multiplier on a mouse's cursor speed in relative mode.
     @Published var mouseSpeed: Double = 1.0 {
         didSet { persist("mouseSpeed", mouseSpeed) }
+    }
+
+    /// Double-Click Distance in points of pen travel, 1/72 inch on the
+    /// tablet. See `DoubleClickJudge`.
+    @Published var doubleClickTravel: Double = SettingKey.doubleClickTravel.defaultDouble {
+        didSet { persist("doubleClickTravel", doubleClickTravel) }
+    }
+    @Published var invertRotation: Bool = false {
+        didSet { persist("invertRotation", invertRotation) }
+    }
+    @Published var relativeCursorMovement: Bool = false {
+        didSet { persist("relativeCursorMovement", relativeCursorMovement) }
+    }
+
+    /// Milliseconds to hold the mouseUp open after tip-lift when the pen is
+    /// still moving quickly. 0 = off.
+    @Published var tipUpAssistDelay: Double = 0.0 {
+        didSet { persist("tipUpAssistDelay", tipUpAssistDelay) }
+    }
+    /// Points the pen may wobble after tip-down before a tap becomes a drag,
+    /// held for 150 ms at most — see `TouchdownGuard`. 0 = off.
+    @Published var dragThreshold: Double = SettingKey.dragThreshold.defaultDouble {
+        didSet { persist("dragThreshold", dragThreshold) }
+    }
+    /// Side-button actions that wait for tip contact. Empty: all act while
+    /// hovering.
+    @Published var requireContact: RequireContactActions = [] {
+        didSet { persist("requireContact", requireContact.rawValue) }
     }
 
     @Published private var tipRaw: String = "" {
@@ -321,6 +350,12 @@ final class ToolSettings: ObservableObject {
         panScrollReverse = loadBool(.panScrollReverse)
         mouseRelativeMovement = loadBool(.mouseRelativeMovement)
         mouseSpeed = loadDouble(.mouseSpeed)
+        doubleClickTravel = loadDouble(.doubleClickTravel)
+        invertRotation = loadBool(.invertRotation)
+        relativeCursorMovement = loadBool(.relativeCursorMovement)
+        tipUpAssistDelay = loadDouble(.tipUpAssistDelay)
+        dragThreshold = loadDouble(.dragThreshold)
+        requireContact = RequireContactActions(rawValue: loadInt(.requireContact))
         tipRaw = loadString(.tipBinding)
         eraserRaw = loadString(.eraserBinding)
         pen1Raw = loadString(.penButton1Binding)
@@ -403,6 +438,12 @@ final class ToolSettings: ObservableObject {
         guard let layer = readPrefixes(key).first(where: { ud.object(forKey: $0 + key) != nil })
         else { return d }
         return ud.bool(forKey: layer + key)
+    }
+
+    private func loadInt(_ key: SettingKey) -> Int {
+        guard let layer = readPrefixes(key.name).first(where: { ud.object(forKey: $0 + key.name) != nil })
+        else { return key.defaultInt }
+        return key.clamped(ud.integer(forKey: layer + key.name))
     }
 
     private func loadString(_ key: String, default d: String) -> String {

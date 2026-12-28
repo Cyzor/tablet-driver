@@ -40,14 +40,8 @@ struct InjectionSnapshot: Sendable, Equatable {
 
     // MARK: - Behavior
 
-    var invertRotation: Bool
     /// `TabletSettings.penDeadBand`: counts, or −1 for the tablet's default.
     var penDeadBand: Int
-    var relativeCursorMovement: Bool
-    var tipUpAssistDelay: Double
-    var dragThreshold: Double
-    var requireContact: RequireContactActions
-    var doubleClickTravel: Double
     /// System double-click time window (NSEvent.doubleClickInterval), captured
     /// on main so resolveClick never calls AppKit from HIDThread.
     var doubleClickInterval: Double
@@ -118,6 +112,12 @@ struct InjectionSnapshot: Sendable, Equatable {
         var panScrollReverse: Bool
         var mouseRelativeMovement: Bool
         var mouseSpeed: Double
+        var doubleClickTravel: Double
+        var invertRotation: Bool
+        var relativeCursorMovement: Bool
+        var tipUpAssistDelay: Double
+        var dragThreshold: Double
+        var requireContact: RequireContactActions
         var tipBinding: ButtonBinding
         var eraserBinding: ButtonBinding
         var penButton1Binding: ButtonBinding
@@ -180,13 +180,7 @@ extension TabletSettings {
             calibrationEntries: calibrationEntries,
             parallaxOffsetX: parallaxOffsetX,
             parallaxOffsetY: parallaxOffsetY,
-            invertRotation: invertRotation,
             penDeadBand: penDeadBand,
-            relativeCursorMovement: relativeCursorMovement,
-            tipUpAssistDelay: tipUpAssistDelay,
-            dragThreshold: dragThreshold,
-            requireContact: requireContact,
-            doubleClickTravel: doubleClickTravel,
             doubleClickInterval: NSEvent.doubleClickInterval,
             activeTool: activeTool.injectionSnapshot(),
             expressKeyBindings: expressKeyBindings,
@@ -232,6 +226,12 @@ extension ToolSettings {
             panScrollReverse: panScrollReverse,
             mouseRelativeMovement: mouseRelativeMovement,
             mouseSpeed: mouseSpeed,
+            doubleClickTravel: doubleClickTravel,
+            invertRotation: invertRotation,
+            relativeCursorMovement: relativeCursorMovement,
+            tipUpAssistDelay: tipUpAssistDelay,
+            dragThreshold: dragThreshold,
+            requireContact: requireContact,
             tipBinding: tipBinding,
             eraserBinding: eraserBinding,
             penButton1Binding: penButton1Binding,

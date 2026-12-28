@@ -17,6 +17,14 @@ let domain = ProcessInfo.processInfo.processName
 let app = "com.example.paint"
 let ownID = Bundle.main.bundleIdentifier ?? ""
 
+/// The pen in use's Drag Threshold. With no pen seen, that's the tablet's own.
+extension TabletSettings {
+    var dragThreshold: Double {
+        get { activeTool.dragThreshold }
+        set { activeTool.dragThreshold = newValue }
+    }
+}
+
 @MainActor func fresh(_ productID: Int = 0x0357, clearing: Bool = true) -> TabletSettings {
     if clearing { ud.removePersistentDomain(forName: domain) }
     let s = TabletSettings(productID: productID)
@@ -595,6 +603,60 @@ MainActor.assumeIsolated {
         expect(s.heldKeysRevision != before, "but the rows are told to refresh")
         expectEqual(s.appNamesByProfile(), [a.id: []], "and name no app")
     }
+
+    // 13b. Each pen keeps its own clicks and movement, and undo reaches the
+    // pen an edit was made with.
+    do {
+        let s = fresh(), layer = s.devicePrefix
+        ud.set(9.0, forKey: layer + "dragThreshold"); ud.set(true, forKey: layer + "relativeCursorMovement")
+        let first = s.toolSettings(forID: "0x1"), second = s.toolSettings(forID: "0x2")
+        expect(first.dragThreshold == 9 && second.relativeCursorMovement, "pens start from the tablet's values")
+        s.activeTool = first; startRecording(s)
+        first.dragThreshold = 3
+        s.recordToggle("Drag Threshold", from: 9, to: 3) { first.dragThreshold = $0 }
+        endEvent()
+        s.activeTool = second
+        expect(first.dragThreshold == 3 && second.dragThreshold == 9, "an edit stays with its pen")
+        expect(ud.double(forKey: layer + "dragThreshold") == 9 && stored(s, nil, pen: "0x1") == 3, "and out of the tablet's layer")
+        undo(s); expect(first.dragThreshold == 9 && stored(s, nil, pen: "0x1") == nil, "undo finds the pen, and leaves no copy")
+        redo(s); expect(first.dragThreshold == 3 && second.dragThreshold == 9, "so does redo")
+        s.toggleRelativeMode()
+        expect(!second.relativeCursorMovement && first.relativeCursorMovement, "the relative mode button is for the pen in use")
+    }
+
+    // 13c. A new pen starts with the last one's settings for the hand, in
+    // every profile and app.
+    do {
+        let s = fresh(), layer = s.devicePrefix
+        typealias Known = [(id: String, isMouse: Bool)]
+        let one: Known = [("0x1", false)], both: Known = [("0x1", false), ("0x2", false)]
+        ud.set(9.0, forKey: layer + "dragThreshold")
+        s.activeTool = s.toolSettings(forID: "0x1"); s.noteLastTool(id: "0x1", toolCode: 0x0802)
+        s.dragThreshold = 3; s.activeTool.smoothingStrength = 0.4; s.activeTool.requireContact = .rightClick
+        s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 6; s.selectAppOverride(bundleID: nil)
+        s.saveAsProfile(name: "A"); let a = s.activeProfile!
+        s.dragThreshold = 2; s.addAppOverride(bundleID: app, appName: "Paint"); s.dragThreshold = 1; s.selectAppOverride(bundleID: nil); select(s, nil)
+
+        s.startLikeLastPen("0x2", known: one)
+        let new = s.toolSettings(forID: "0x2")
+        expect(new.dragThreshold == 3 && new.requireContact == .rightClick, "the tablet's own settings")
+        expectEqual(new.smoothingStrength, 0, "but not what belongs to the pen itself")
+        expect(stored(s, nil, app: app, pen: "0x2") == 6 && stored(s, a, pen: "0x2") == 2 && stored(s, a, app: app, pen: "0x2") == 1,
+               "and every profile's and app's")
+        expect(stored(s, nil, pen: "0x2", "doubleClickTravel") == nil, "what the last pen never set stays the tablet's")
+        s.activeTool.dragThreshold = 4
+        expect(new.dragThreshold == 3, "after that, each keeps its own")
+
+        s.startLikeLastPen("0x2", known: one)
+        expectEqual(stored(s, nil, pen: "0x2"), 3, "a pen with settings of its own keeps them")
+        s.noteLastTool(id: "0xF", toolCode: 0x0806)
+        s.startLikeLastPen("0x3", known: both + [("0xF", true)])
+        expectEqual(stored(s, nil, pen: "0x3"), 3, "after a mouse, the pen added last")
+        s.startLikeLastPen("0x4", known: [("0xF", true)])
+        expect(stored(s, nil, pen: "0x4") == nil && s.toolSettings(forID: "0x4").dragThreshold == 9,
+               "with no pen before it, the tablet's")
+    }
+
     // 14. A pen display's first mapping belongs to the tablet.
     do {
         let s = fresh(), (a, _) = twoProfiles(s); select(s, a)

@@ -437,7 +437,11 @@ do {
     d["device-0xFA.smoothingStrength"] = 0.2
     d["device-0xFA.tipUpAssistDelay"] = 30
     d[kidPrefix + "pressureThreshold"] = 2.0
+    d["device-0xFA.tool-0xB523D239.dragThreshold"] = 11
+    d["device-0xFA.tool-0xB523D239.tipUpAssistDelay"] = 50
     importAll(file, into: &d)
+    expect(d["device-0xFA.tool-0xB523D239.dragThreshold"] == nil, "older file: a value it kept for every pen reaches a pen with its own")
+    expect(same(d["device-0xFA.tool-0xB523D239.tipUpAssistDelay"], 50), "older file: a pen's setting it doesn't hold stays")
     expect(same(d["device-0xFA.dragThreshold"], 4), "older file: its tablet setting arrives")
     expect(same(d["device-0xFA.smoothingStrength"], 0.2), "older file: a value the active profile leaked stays the tablet's")
     expect(same(d["device-0xFA.tipUpAssistDelay"], 30), "older file: a setting it doesn't hold stays")

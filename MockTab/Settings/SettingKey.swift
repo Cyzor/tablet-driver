@@ -154,19 +154,6 @@ extension SettingKey {
     static let touchRingActiveSlotIndex2 = SettingKey("touchRingActiveSlotIndex2", .tablet, .int, default: .int(0))
     static let reverseRingDirection = SettingKey("reverseRingDirection", .tablet, .bool, default: .bool(false))
 
-    /// Double-Click Distance, in points of pen travel (1/72 inch on the
-    /// tablet), so it means the same nib movement on any mapping or display.
-    static let doubleClickTravel = SettingKey("doubleClickTravel", .tablet, .double, default: .double(4), clamp: 0...36)
-    /// Double-Click Distance in screen points, as earlier builds saved it.
-    /// Migration and import carry it into `doubleClickTravel`.
-    static let doubleClickDistance = SettingKey("doubleClickDistance", .tablet, .double, retired: true)
-    /// Matches `TouchdownGuard.defaultRadius`; a harness checks the two agree.
-    static let dragThreshold = SettingKey("dragThreshold", .tablet, .double, default: .double(5))
-    static let tipUpAssistDelay = SettingKey("tipUpAssistDelay", .tablet, .double, default: .double(0))
-    /// A `RequireContactActions` raw value.
-    static let requireContact = SettingKey("requireContact", .tablet, .int, default: .int(0))
-    static let relativeCursorMovement = SettingKey("relativeCursorMovement", .tablet, .bool, default: .bool(false))
-    static let invertRotation = SettingKey("invertRotation", .tablet, .bool, default: .bool(false))
     /// Touch Reverse Direction, under its original name.
     static let naturalScrolling = SettingKey("naturalScrolling", .tablet, .bool, default: .bool(false))
 
@@ -202,6 +189,19 @@ extension SettingKey {
     static let penButton3Binding = SettingKey("penButton3Binding", .pen, .string, default: .string(""))
     static let penButton4Binding = SettingKey("penButton4Binding", .pen, .string, default: .string(""))
     static let penButton5Binding = SettingKey("penButton5Binding", .pen, .string, default: .string(""))
+    /// Double-Click Distance, in points of pen travel (1/72 inch on the
+    /// tablet), so it means the same nib movement on any mapping or display.
+    static let doubleClickTravel = SettingKey("doubleClickTravel", .pen, .double, default: .double(4), clamp: 0...36)
+    /// Double-Click Distance in screen points, as earlier builds saved it.
+    /// Migration and import carry it into `doubleClickTravel`.
+    static let doubleClickDistance = SettingKey("doubleClickDistance", .tablet, .double, retired: true)
+    /// Matches `TouchdownGuard.defaultRadius`; a harness checks the two agree.
+    static let dragThreshold = SettingKey("dragThreshold", .pen, .double, default: .double(5))
+    static let tipUpAssistDelay = SettingKey("tipUpAssistDelay", .pen, .double, default: .double(0))
+    /// A `RequireContactActions` raw value.
+    static let requireContact = SettingKey("requireContact", .pen, .int, default: .int(0))
+    static let relativeCursorMovement = SettingKey("relativeCursorMovement", .pen, .bool, default: .bool(false))
+    static let invertRotation = SettingKey("invertRotation", .pen, .bool, default: .bool(false))
     static let panScrollSpeed = SettingKey("panScrollSpeed", .pen, .double, default: .double(1), clamp: 0...100)
     static let panScrollMomentum = SettingKey("panScrollMomentum", .pen, .bool, default: .bool(false))
     static let panScrollReverse = SettingKey("panScrollReverse", .pen, .bool, default: .bool(false))
@@ -276,8 +276,7 @@ extension SettingKey {
         .expressKeyBindings, .bezelButtonBindings, .touchRingButtonBinding, .touchRingButtonBinding2,
         .touchRingSlotsJSON, .rotariesJSON, .touchRingActiveSlotIndex, .touchRingActiveSlotIndex2,
         .reverseRingDirection,
-        .doubleClickTravel, .dragThreshold, .tipUpAssistDelay, .requireContact,
-        .relativeCursorMovement, .invertRotation, .naturalScrolling,
+        .naturalScrolling,
         .touchEnabled, .touchSensitivity, .tapToClick, .twoFingerScroll, .twoFingerScrollMomentum,
         .twoFingerRightClick, .threeFingerDrag, .pinchZoomEnabled, .rotateEnabled,
         .touchAreaX, .touchAreaY, .touchAreaWidth, .touchAreaHeight,
@@ -289,6 +288,14 @@ extension SettingKey {
         .penButton4Binding, .penButton5Binding,
         .panScrollSpeed, .panScrollMomentum, .panScrollReverse,
         .mouseRelativeMovement, .mouseSpeed,
+    ] + oncePerTablet
+
+    /// Pen settings that all of a tablet's pens shared in builds up to
+    /// snapshot 20261227T1955Z. They're about the hand more than the pen, so
+    /// a new pen starts with the last pen's.
+    static let oncePerTablet: [SettingKey] = [
+        .doubleClickTravel, .dragThreshold, .tipUpAssistDelay, .requireContact,
+        .relativeCursorMovement, .invertRotation,
     ]
 
     private static let appWide: [SettingKey] = [

@@ -1172,7 +1172,7 @@ final class InputInjector: @unchecked Sendable {
             penMM: pen.flatMap { displayMapper.penMillimeters($0, deviceProductID: deviceProductID) },
             time: ProcessInfo.processInfo.systemUptime)
         let count = doubleClickJudge.count(
-            click, travel: snapshot.doubleClickTravel, interval: snapshot.doubleClickInterval,
+            click, travel: snapshot.activeTool.doubleClickTravel, interval: snapshot.doubleClickInterval,
             screenPointsPerMM: displayMapper.screenPointsPerMM(deviceProductID: deviceProductID))
         // Report the real pen position. Snapping the second click to the first
         // teleported the cursor and triggered drags; apps match double-clicks by

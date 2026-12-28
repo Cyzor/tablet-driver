@@ -925,20 +925,6 @@ private struct ConfigurationSummaryView: View {
         if s.targetDisplayIndex != 0 { lines.append(Self.item(Label.display, Self.displayName(s.targetDisplayIndex, uuid: s.targetDisplayUUID))) }
         if s.pressureCurve != .linear { lines.append(Self.item(Label.pressureCurve, Self.curveName(s.pressureCurve))) }
         if !s.proportionalMapping { lines.append(Self.item(Label.proportional, Self.onOff(false))) }
-        if s.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
-        if s.relativeCursorMovement { lines.append(Self.item(Label.relative, Self.onOff(true))) }
-        if s.doubleClickTravel != SettingKey.doubleClickTravel.defaultDouble {
-            lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(s.doubleClickTravel)))
-        }
-        if s.tipUpAssistDelay != 0 {
-            lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(s.tipUpAssistDelay)))
-        }
-        if s.dragThreshold != TouchdownGuard.defaultRadius {
-            lines.append(Self.item(Label.dragThreshold, PenFeelView.dragThresholdLabel(s.dragThreshold)))
-        }
-        if !s.requireContact.isEmpty {
-            lines.append(Self.item(Label.requireContact, Self.requireContactName(s.requireContact)))
-        }
         return lines
     }
 
@@ -1122,6 +1108,20 @@ private struct ConfigurationSummaryView: View {
         if t.panScrollMomentum { pan.append(Label.momentum) }
         if !pan.isEmpty {
             lines.append(Self.item(Label.panView, pan.joined(separator: Self.separator)))
+        }
+        if t.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
+        if !isMouse, t.relativeCursorMovement { lines.append(Self.item(Label.relative, Self.onOff(true))) }
+        if t.doubleClickTravel != SettingKey.doubleClickTravel.defaultDouble {
+            lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(t.doubleClickTravel)))
+        }
+        if t.tipUpAssistDelay != 0 {
+            lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(t.tipUpAssistDelay)))
+        }
+        if t.dragThreshold != TouchdownGuard.defaultRadius {
+            lines.append(Self.item(Label.dragThreshold, PenFeelView.dragThresholdLabel(t.dragThreshold)))
+        }
+        if !t.requireContact.isEmpty {
+            lines.append(Self.item(Label.requireContact, Self.requireContactName(t.requireContact)))
         }
         return lines
     }

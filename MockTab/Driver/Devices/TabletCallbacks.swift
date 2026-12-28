@@ -277,7 +277,14 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         if context.activeToolCode != identity.toolCode { context.activeToolCode = identity.toolCode }
         if context.lastKnownToolCode != identity.toolCode { context.lastKnownToolCode = identity.toolCode }
         let toolID = DeviceRegistry.shared.recordTool(
-            identity: identity, forDevice: context.instanceKey)
+            identity: identity, forDevice: context.instanceKey
+        ) { id, known in
+            // An eraser end shares its pen's settings, here as below.
+            @MainActor func settingsID(_ id: String) -> String { DeviceRegistry.tipSiblingID(of: id) ?? id }
+            guard !identity.isMouse, !known.contains(where: { settingsID($0.id) == settingsID(id) }) else { return }
+            context.settings.startLikeLastPen(
+                settingsID(id), known: known.map { (settingsID($0.id), $0.isMouse) })
+        }
         // An eraser end uses its pen's settings, so flipping the pen over
         // doesn't swap the settings panes to a second copy of the pen.
         let settingsID = DeviceRegistry.tipSiblingID(of: toolID) ?? toolID

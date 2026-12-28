@@ -266,8 +266,12 @@ final class DeviceRegistry: ObservableObject {
     /// Called when a new tool enters proximity on an IntuosV2 device (serial known).
     /// Also called for IntuosV1 devices with serial = 0 (generic stylus/eraser).
     /// Returns the actual tool ID assigned (may have counter suffix for multi-pen IntuosV1 devices).
+    /// `whenNew` runs for a tool the tablet hasn't seen, with the ones it had before.
     @discardableResult
-    func recordTool(identity: ToolIdentity, forDevice key: DeviceInstanceKey) -> String {
+    func recordTool(
+        identity: ToolIdentity, forDevice key: DeviceInstanceKey,
+        whenNew: (_ id: String, _ known: [KnownTool]) -> Void = { _, _ in }
+    ) -> String {
         let deviceID = key.productID  // model identity: pen names, specs
         var toolID = Self.toolID(for: identity)
         // For IntuosV1 (serial=0): prefer toolCode-based name if available, fall back to productID-based.
@@ -289,6 +293,7 @@ final class DeviceRegistry: ObservableObject {
         // This tablet's own list; `knownTools` holds whichever tablet the UI
         // loaded last.
         var list = tools(for: key)
+        let known = list
         let family = WacomDeviceRegistry.spec(for: deviceID)?.family
         let isSupported = ToolCatalog.capabilities(forToolCode: identity.toolCode, family: family).isSupported
 
@@ -359,6 +364,7 @@ final class DeviceRegistry: ObservableObject {
                 serial: identity.serial,
                 toolCode: identity.toolCode,
                 isSupported: isSupported))
+        whenNew(toolID, known)
         commitTools(list, for: key)
         return toolID
     }

@@ -33,6 +33,14 @@ enum SettingsMigration {
     /// them, so after one runs they no longer say what the user saw.
     static let layoutOnlySettings: Set<String> = [SettingKey.doubleClickTravel.name]
 
+    /// Where a setting belonged in the builds migration reads after. They
+    /// kept `oncePerTablet` on the tablet, and pens still start from there.
+    static func group(of setting: SettingKey) -> SettingGroup {
+        SettingKey.oncePerTablet.contains(setting) ? .tablet : setting.group
+    }
+
+    static func isPerPen(_ setting: SettingKey) -> Bool { group(of: setting) == .pen }
+
     /// The earliest build stamp of code that knows layouts. Snapshot
     /// 20261201T0129Z was the last build published without them, and they
     /// arrived 12-02. A doubtful build counts as knowing them, since
@@ -279,7 +287,7 @@ private struct LegacyTablet {
         default:
             break
         }
-        if SettingKey.named(key)?.group == .pen {
+        if SettingKey.named(key).map(SettingsMigration.isPerPen) == true {
             let pen = PenContext(
                 own: c.pen.map(penPrefix) ?? prefix, base: c.pen == nil ? nil : prefix,
                 override: c.app.map(overridePrefix), profile: ctx.profile)
@@ -311,7 +319,7 @@ private struct LegacyTablet {
         default:
             break
         }
-        if SettingKey.named(key)?.group == .pen {
+        if SettingKey.named(key).map(SettingsMigration.isPerPen) == true {
             let layers = rules.penLayers(for: key, in: arr, pen: c.pen)
             if key == SettingKey.pressureCurve.name { return rules.data(for: key, in: layers) }
             return layers.lazy.compactMap { values.object(forKey: $0 + key) }.first
@@ -335,7 +343,7 @@ private struct LegacyTablet {
                 report.count("retired values removed")
                 continue
             }
-            if let reason = unreadReason(rest: rest, name: name, group: setting.group) {
+            if let reason = unreadReason(rest: rest, name: name, group: SettingsMigration.group(of: setting)) {
                 out[key] = nil
                 report.count(reason)
             }
@@ -363,7 +371,7 @@ private struct LegacyTablet {
         }
         for setting in keys {
             let key = setting.name
-            let all = contexts(pens: setting.group == .pen)
+            let all = contexts(pens: SettingsMigration.isPerPen(setting))
             func misses(_ values: StoredValues) -> Set<Context> {
                 Set(all.filter { c in
                     let old = oldValue(key, c)
@@ -375,7 +383,7 @@ private struct LegacyTablet {
                 guard let old = oldValue(key, c) else { continue }
                 let pinKey = key == SettingKey.targetDisplayUUID.name ? SettingKey.targetDisplayIndex.name : nil
                 var placed = false
-                for (layer, kind) in candidates(c, isPen: setting.group == .pen) {
+                for (layer, kind) in candidates(c, isPen: SettingsMigration.isPerPen(setting)) {
                     let saved = out[layer + key], savedPair = pinKey.map { out[layer + $0] }
                     out[layer + key] = old
                     if let pinKey { out[layer + pinKey] = oldValue(pinKey, c) }
@@ -409,7 +417,7 @@ private struct LegacyTablet {
         // 4. Verify.
         let values = StoredValues(values: out)
         for setting in keys {
-            for c in contexts(pens: setting.group == .pen) {
+            for c in contexts(pens: SettingsMigration.isPerPen(setting)) {
                 let old = oldValue(setting.name, c)
                 guard old != nil, !same(newValue(setting.name, c, in: values), old) else { continue }
                 report.unresolved.append("\(prefix)\(setting.name) profile \(c.profile ?? "-") app \(c.app ?? "-") pen \(c.pen ?? "-")")

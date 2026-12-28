@@ -712,6 +712,12 @@ enum ConfigurationArchive {
                         v = mergedCalibration(file: v, local: domain[cp + name])
                     }
                     if let v { w.sets[cp + name] = v; w.removes.remove(cp + name) } else { w.removes.insert(cp + name) }
+                    // The older format kept these for all of a tablet's pens,
+                    // so its value goes ahead of any a pen holds here.
+                    if file.partial, SettingKey.oncePerTablet.contains(where: { $0.name == name }) {
+                        for (key, pen, held) in storedKeys(of: c, tablet: p, domain: domain)
+                        where pen != nil && held == name { w.removes.insert(key) }
+                    }
                 }
                 if c == Container(), w.removes.contains(cp + SettingKey.calibrationJSON.name) {
                     w.removes.remove(cp + SettingKey.calibrationJSON.name)

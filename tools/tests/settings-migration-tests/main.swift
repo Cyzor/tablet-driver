@@ -91,7 +91,10 @@ func oldRead(_ key: String, _ t: Tablet, _ d: [String: Any], profile: Int?, app:
         return a == b ? a.flatMap { d[$0 + key] } : nil
     default: break
     }
-    if SettingKey.named(key)?.group == .pen {
+    // Those builds kept these for all of a tablet's pens.
+    let onTablet = ["doubleClickTravel", "dragThreshold", "tipUpAssistDelay", "requireContact",
+                    "relativeCursorMovement", "invertRotation"]
+    if SettingKey.named(key)?.group == .pen, !onTablet.contains(key) {
         let layers = Oracle.readPrefixes(key, prefix: pen.map(t.tp) ?? t.prefix, fallbackPrefix: pen == nil ? nil : t.prefix,
                                          overridePrefix: o?.prefix, profilePrefix: p?.prefix, profileKeys: p?.keys ?? [])
         if key == "pressureCurve" { return Oracle.penCurveData(ud.defaults, layers: layers) }

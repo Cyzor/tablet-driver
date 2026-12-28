@@ -237,14 +237,14 @@ final class CaptureSessionCoordinator: ObservableObject {
             pressureCurve: Self.curveText(pen.pressureCurve),
             smoothingStrength: pen.smoothingStrength,
             pressureSmoothingStrength: pen.pressureSmoothingStrength,
-            dragThreshold: s.dragThreshold,
-            tipUpAssistDelay: s.tipUpAssistDelay,
-            requireContact: s.requireContact.kindNames,
-            doubleClickTravel: s.doubleClickTravel,
-            relativeCursorMovement: s.relativeCursorMovement,
+            dragThreshold: pen.dragThreshold,
+            tipUpAssistDelay: pen.tipUpAssistDelay,
+            requireContact: pen.requireContact.kindNames,
+            doubleClickTravel: pen.doubleClickTravel,
+            relativeCursorMovement: pen.relativeCursorMovement,
             mouseRelativeMovement: pen.isMouse ? pen.mouseRelativeMovement : nil,
             mouseSpeed: pen.isMouse ? pen.mouseSpeed : nil,
-            invertRotation: s.invertRotation,
+            invertRotation: pen.invertRotation,
             appOverrides: Self.appOverridesSnapshot(s.appOverrides))
     }
 
