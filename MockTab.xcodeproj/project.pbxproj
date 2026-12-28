@@ -60,6 +60,7 @@
 				Driver/Injection/AuxButtonState.swift,
 				Driver/Injection/MomentumTail.swift,
 				Driver/Mapping/RelativeBallistics.swift,
+				Figures/RemoteFigure.swift,
 				Figures/TabletControlMap.swift,
 				Figures/TabletFigure.swift,
 				Figures/TabletLayoutIdentity.swift,

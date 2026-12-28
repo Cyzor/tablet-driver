@@ -13305,6 +13305,9 @@
         }
       }
     },
+    "ExpressKey Remote" : {
+      "shouldTranslate" : false
+    },
     "Extra Large" : {
       "comment" : "Text Size submenu: largest",
       "localizations" : {

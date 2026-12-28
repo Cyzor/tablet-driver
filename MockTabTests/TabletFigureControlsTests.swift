@@ -280,4 +280,62 @@ struct TabletFigureControlsTests {
             #expect(first + spec.bezelButtonCount <= ControlTarget.bezelSlotCount, "\(spec.name)")
         }
     }
+
+    @Test("A remote's controls sit on its body, apart, and each answers its own click", arguments: [RemoteFigure.quickKeys, .expressKeyRemote])
+    func remoteControls(figure: RemoteFigure) {
+        let targets: [ControlTarget] = figure == .quickKeys
+            ? (0...RemoteFigure.quickKeysModeSlot).map(ControlTarget.expressKey) + [.dial(0), .ringCenter(0)]
+            : (0...16).map(RemoteFigure.remoteTarget) + [.ring(0), .ringCenter(0)]
+        for scale in [1.0, 2.0] {
+            for width in [516.0, 296, 297] {
+                let frame = CGRect(x: 2, y: 2, width: width, height: 192)
+                let d = figure.drawing(in: frame, scale: scale)
+                #expect(Set(d.parts.compactMap(\.target)) == Set(targets) && d.parts.compactMap(\.target).count == targets.count)
+                #expect(frame.contains(d.body))
+                for part in d.parts { #expect(d.body.contains(part.path.boundingBoxOfPath)) }
+                // Every spot on the body answers for one part at most, and every part is reachable.
+                var reached: Set<ControlTarget> = []
+                for x in stride(from: d.body.minX + 0.13, to: d.body.maxX, by: 1) {
+                    for y in stride(from: d.body.minY + 0.13, to: d.body.maxY, by: 1) {
+                        let point = CGPoint(x: x, y: y)
+                        let owners = d.parts.filter { $0.path.contains(point, using: .evenOdd) }
+                        // A spot on the edge two neighbors share may count as both's.
+                        #expect(owners.count <= 1 || owners.allSatisfy {
+                            $0.path.copy(strokingWithWidth: d.line / 4, lineCap: .butt, lineJoin: .round, miterLimit: 10).contains(point)
+                        })
+                        if let target = d.target(at: point) { reached.insert(target) }
+                    }
+                }
+                #expect(reached == Set(targets))
+            }
+        }
+    }
+
+    /// Where a part's middle falls, as fractions of the body.
+    private func place(_ target: ControlTarget, in d: RemoteFigure.Drawing) -> CGPoint {
+        let r = d.parts.first { $0.target == target }?.path.boundingBoxOfPath ?? .zero
+        return CGPoint(x: (r.midX - d.body.minX) / d.body.width, y: (r.midY - d.body.minY) / d.body.height)
+    }
+
+    @Test("Remote keys are numbered as the hardware numbers them")
+    func remoteKeyOrder() {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 192)
+        let quick = RemoteFigure.quickKeys.drawing(in: frame, scale: 2)
+        // With the dial at the top, keys 1 to 4 climb the left side and 5 to 8 the right.
+        for (keys, left) in [(0..<4, true), (4..<8, false)] {
+            let places = keys.map { place(.expressKey($0), in: quick) }
+            #expect(places.allSatisfy { ($0.x < 0.5) == left })
+            #expect(zip(places, places.dropFirst()).allSatisfy { $0.y > $1.y })
+        }
+        let remote = RemoteFigure.expressKeyRemote.drawing(in: frame, scale: 2)
+        // As `ButtonsView` lists them: left, inner, and right, top to bottom.
+        for column in [[5, 8, 11, 15], [6, 9, 12, 14], [7, 10, 13, 16]] {
+            let places = column.map { place(RemoteFigure.remoteTarget(slot: $0), in: remote) }
+            #expect(zip(places, places.dropFirst()).allSatisfy { $0.y < $1.y })
+        }
+        #expect(place(.expressKey(5), in: remote).x < 0.4)
+        #expect(place(.expressKey(7), in: remote).x > 0.6)
+        #expect(place(.expressKey(1), in: remote).x < 0.5 && place(.expressKey(2), in: remote).x > 0.5)
+        #expect(place(.expressKey(0), in: remote).x < 0.3 && place(.expressKey(3), in: remote).x > 0.7)
+    }
 }

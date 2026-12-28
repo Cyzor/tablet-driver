@@ -111,11 +111,19 @@ extension ButtonsView {
     @ViewBuilder
     func remoteKeySections(lb: LiveButtonState) -> some View {
         Section {
-            ForEach(Self.remoteRingKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
+            TabletDiagramView(figure: .remote(.expressKeyRemote), lit: diagramLit(lb), enabled: diagramEnabled,
+                              onTap: { diagramTap($0) }, rowID: rowID)
+                .frame(maxWidth: .infinity)
+                .frame(height: 196)
+                .listRowInsets(EdgeInsets(top: 14, leading: 8, bottom: 14, trailing: 8))
+                .listRowBackground(Color.clear)
         } header: {
-            PaneSectionHeader("Ring Keys") {
+            PaneSectionHeader("ExpressKey Remote") {
                 DeviceNameLabel(tabletManager: tabletManager, registry: registry, instanceKey: instanceKey)
             }
+        }
+        Section("Ring Keys") {
+            ForEach(Self.remoteRingKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
         Section("Outer Keys") {
@@ -316,6 +324,7 @@ extension ButtonsView {
             // state, not a capability change).
             QuickKeysSectionView(
                 settings: companionSettings, spec: companionSpec, liveButtons: companionLiveButtons,
+                dialTurning: companionDialTurning,
                 isDeviceConnected: companionIsConnected,
                 // Keyed to the companion, not this window's tablet — the
                 // section configures the puck, so its header must name the
@@ -463,7 +472,7 @@ extension ButtonsView {
             offersRingModes: offersRingModes, offersModeJumps: offersModeJumps,
             recordRequestToken: bezelRecordTokens[button]
         )
-        .id(ControlTarget.bezel(button))
+        .id(rowID(.bezel(button)))
     }
 
     // MARK: - Express key row helper
@@ -494,8 +503,16 @@ extension ButtonsView {
             offersRingModes: offersRingModes, offersModeJumps: offersModeJumps,
             recordRequestToken: keyRecordTokens[key]
         )
-        .id(ControlTarget.expressKey(key))
+        .id(rowID(.expressKey(key)))
     }
+
+    /// A control's row, for scrolling to it. A remote's rows share the pane
+    /// with its tablet's, so they take IDs of their own.
+    func rowID(_ target: ControlTarget) -> AnyHashable {
+        isRemote ? AnyHashable(RemoteRowID(target: target)) : AnyHashable(target)
+    }
+
+    private struct RemoteRowID: Hashable { let target: ControlTarget }
 
     /// The escape hatch: what a half turn would do to the assignments, done
     /// without turning the tablet, on the settings the pane shows.
@@ -635,7 +652,7 @@ extension ButtonsView {
     func tabletSection(lb: LiveButtonState) -> some View {
         if let figure = tabletDiagramFigure {
             Section {
-                TabletDiagramView(figure: figure, lit: diagramLit(lb), enabled: diagramEnabled, onTap: { diagramTap($0) },
+                TabletDiagramView(figure: .tablet(figure), lit: diagramLit(lb), enabled: diagramEnabled, onTap: { diagramTap($0) },
                                   onTurnAround: { turnAssignmentsAround() })
                     .frame(maxWidth: .infinity)
                     .frame(height: TabletBezelFrame<EmptyView>.height(settings.tabletOrientation))
@@ -730,6 +747,8 @@ extension ButtonsView {
         if hasTouchRing && hasDualRings && hasMechanicalDial && !hasSplitPadLayout {
             bits |= 1 << UInt64(ControlTarget.ringCenter(1).bit)
         }
+        // The remote's 17th key; see `remoteKeyRow`.
+        if isRemote { bits |= 1 << UInt64(ControlTarget.bezel(0).bit) }
         for i in 0..<bezelButtonCount { bits |= 1 << UInt64(ControlTarget.bezel(firstBezelButtonSlot + i).bit) }
         if hasStripToggles {
             for i in 0..<2 { bits |= 1 << UInt64(ControlTarget.bezel(i).bit) }

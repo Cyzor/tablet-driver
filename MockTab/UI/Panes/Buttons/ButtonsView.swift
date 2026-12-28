@@ -190,6 +190,12 @@ struct ButtonsView: View {
         return companionContext?.liveButtons ?? LiveButtonState()
     }
 
+    /// Whether the companion's dial is turning, zeroed like `companionLiveButtons`.
+    var companionDialTurning: Bool {
+        guard controlActiveState == .key, !isLiveResizing else { return false }
+        return companionContext?.dialsTurning.first == true
+    }
+
     /// Number of express-key rows to display in the single-sided section.
     /// Driven by the active device spec so PTK-670/870 (8 keys — the dials
     /// themselves have no press action at all; their mode-cycle toggle is
@@ -236,6 +242,7 @@ struct ButtonsView: View {
             if spec?.format == .xencelabs && spec?.maxX == 0 {
                 QuickKeysSectionView(
                     settings: settings, spec: spec, liveButtons: liveButtons,
+                    dialTurning: dialsTurning[0],
                     isDeviceConnected: isSelfConnected,
                     nameLabel: DeviceNameLabel(
                         tabletManager: tabletManager, registry: registry, instanceKey: instanceKey))
@@ -432,7 +439,7 @@ struct ButtonsView: View {
             Spacer(minLength: 0)
         }
         // A diagram click on the ring, dial, or strip scrolls here.
-        .id(scrollTarget ?? shown)
+        .id(rowID(scrollTarget ?? shown))
 
         // Show only as many slots as the spec declares (default 4); model always stores 4.
         let ringSlotCount = spec?.ringSlotCount ?? 4

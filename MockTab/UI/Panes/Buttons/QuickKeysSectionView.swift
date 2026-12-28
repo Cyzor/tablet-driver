@@ -26,6 +26,8 @@ struct QuickKeysSectionView: View {
     @ObservedObject var settings: TabletSettings
     let spec: TabletSpec?
     let liveButtons: LiveButtonState
+    /// Lights the drawing's dial; turning it presses nothing.
+    var dialTurning = false
     /// Whether the puck is reachable right now. Only the Hardware section
     /// reads this: the binding rows above it are software and stay editable
     /// while detached, but rotation/brightness/sleep write to puck firmware
@@ -40,9 +42,15 @@ struct QuickKeysSectionView: View {
     /// label: they configure one physical device.
     var nameLabel: DeviceNameLabel?
 
-    /// Bumped when the dial diagram's center is clicked, starting recording
-    /// in the Dial row's binding field — direct manipulation on the diagram.
+    /// Bumped when the Dial button is clicked in either drawing, starting
+    /// recording in its row's binding field.
     @State private var dialRecordToken = 0
+    /// The same for each key, then the Mode button.
+    @State private var keyRecordTokens = Array(repeating: 0, count: RemoteFigure.quickKeysModeSlot + 1)
+    @Environment(\.liveInputMuffled) private var muffled
+
+    /// A row's ID. The tablet's own keys, in the same pane, use the bare target.
+    private struct RowID: Hashable { let target: ControlTarget }
 
     /// Direction for slotBinding(at:direction:).
     private enum SlotDirection { case cw, ccw }
@@ -61,6 +69,8 @@ struct QuickKeysSectionView: View {
         // The puck's dial keeps modes and has its own mode button, so its
         // keys offer Cycle; none pick a mode, so none offer Jump.
         return Section {
+            // The drawing shows eight keys and a Mode button.
+            if keyCount == RemoteFigure.quickKeysModeSlot { diagram }
             ForEach(0..<max(keyCount, 0), id: \.self) { i in
                 buttonRow(
                     Self.keyLabel(slot: i, keyCount: keyCount),
@@ -74,7 +84,9 @@ struct QuickKeysSectionView: View {
                             settings.expressKeyBindings = updated
                         }
                     ),
-                    offersRingModes: true)
+                    offersRingModes: true,
+                    recordRequestToken: recordToken(i))
+                .id(RowID(target: .expressKey(i)))
             }
             // The bottom mode button rides the same indexed express-key
             // array as the last slot (pad buttons[8] — see
@@ -91,7 +103,9 @@ struct QuickKeysSectionView: View {
                         settings.expressKeyBindings = updated
                     }
                 ),
-                offersRingModes: true)
+                offersRingModes: true,
+                recordRequestToken: recordToken(keyCount))
+            .id(RowID(target: .expressKey(keyCount)))
             // Dial center click — reuses the touch-ring center-button
             // slot, mirroring how XencelabsDecoder reports it via
             // the first ring's center button rather than an indexed key.
@@ -105,6 +119,7 @@ struct QuickKeysSectionView: View {
                 ),
                 offersRingModes: true,
                 recordRequestToken: dialRecordToken)
+            .id(RowID(target: .ringCenter(0)))
             // Dial rotation (CW/CCW detents) — same ControlSlot model used
             // by a real touch ring. Summary list + per-mode editor, with
             // the clickable dial diagram beneath.
@@ -128,6 +143,7 @@ struct QuickKeysSectionView: View {
                     get: { settings.touchRingButtonBinding },
                     set: { settings.touchRingButtonBinding = $0 })
             )
+            .id(RowID(target: .dial(0)))
             // Same control and caption shape as the tablet's own ring section.
             // Writes the companion's own settings, so the puck's dial direction
             // is independent of any ring on the tablet it's folded into.
@@ -144,6 +160,51 @@ struct QuickKeysSectionView: View {
             PaneSectionHeader("Quick Keys") { nameLabel }
         }
         .alignsButtonLabels()
+    }
+
+    // MARK: - Diagram
+
+    private var diagram: some View {
+        TabletDiagramView(
+            figure: .remote(.quickKeys), lit: diagramLit, enabled: .max,
+            onTap: tapDiagram, rowID: { RowID(target: $0) })
+            .frame(maxWidth: .infinity)
+            .frame(height: 196)
+            .listRowInsets(EdgeInsets(top: 14, leading: 8, bottom: 14, trailing: 8))
+            .listRowBackground(Color.clear)
+    }
+
+    /// The controls in use, as `ControlTarget` bits. Another device's input lights nothing.
+    private var diagramLit: UInt64 {
+        guard !muffled else { return 0 }
+        var bits: UInt64 = 0
+        func set(_ target: ControlTarget, _ on: Bool) { if on { bits |= 1 << UInt64(target.bit) } }
+        for (i, down) in liveButtons.expressKeys.prefix(RemoteFigure.quickKeysModeSlot + 1).enumerated() {
+            set(.expressKey(i), down)
+        }
+        set(.ringCenter(0), liveButtons.touchRingButtonDown)
+        set(.dial(0), dialTurning)
+        return bits
+    }
+
+    /// Starts recording in the clicked control's row; the dial only scrolls
+    /// to its modes. The second bump reaches a row that scrolling creates,
+    /// as in `ButtonsView.diagramTap`.
+    private func tapDiagram(_ target: ControlTarget) {
+        bumpRecordToken(target)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { bumpRecordToken(target) }
+    }
+
+    private func bumpRecordToken(_ target: ControlTarget) {
+        switch target {
+        case let .expressKey(i) where keyRecordTokens.indices.contains(i): keyRecordTokens[i] += 1
+        case .ringCenter: dialRecordToken += 1
+        default: break
+        }
+    }
+
+    private func recordToken(_ slot: Int) -> Int {
+        keyRecordTokens.indices.contains(slot) ? keyRecordTokens[slot] : 0
     }
 
     // MARK: - Hardware
