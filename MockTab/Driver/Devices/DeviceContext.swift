@@ -595,10 +595,13 @@ final class DeviceContext: ObservableObject, Identifiable {
             }
         }
         let modeNames = settings.rotaryModeNames
-        let isMechanicalDial = (WacomDeviceRegistry.spec(for: productID)
-            ?? VendorDeviceRegistry.drivableSpec(forVendorID: vendorID, productID: productID))?.hasMechanicalDial ?? false
+        let spec = WacomDeviceRegistry.spec(for: productID)
+            ?? VendorDeviceRegistry.drivableSpec(forVendorID: vendorID, productID: productID)
+        let isMechanicalDial = spec?.hasMechanicalDial ?? false
+        // An Intuos4 key with no action keeps its display dark.
+        let blanksUnassigned = spec?.hasKeyOLEDs ?? false
         let keyLabels = settings.expressKeyBindings.map {
-            $0.modeFunctionLabel(modeNames: modeNames, isMechanicalDial: isMechanicalDial) ?? $0.displayLabel
+            blanksUnassigned && $0.kind == .none ? "" : $0.modeFunctionLabel(modeNames: modeNames, isMechanicalDial: isMechanicalDial) ?? $0.displayLabel
         }
         let keyOLEDsRotated = settings.tabletOrientation == .landscapeFlipped
         // See `onHIDThread`'s header comment: every TabletDevice write is
