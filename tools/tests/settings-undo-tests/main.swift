@@ -452,6 +452,22 @@ MainActor.assumeIsolated {
         expectEqual(s.rotary(.first).activeSlotIndex, 2, "the mode picked on the tablet stays")
     }
 
+    // Two rings: each names its own modes, and what's set for one is read
+    // back when the tablet connects and its rings are applied again.
+    do {
+        let s = fresh()
+        s.applyRotaryHardware(controlCount: 2, independent: true, seedFromSharedModes: true)
+        var right = s.rotary(.second).slots
+        right[0].action = .zoom
+        s.setSlots(right, for: .second)
+        s.applyRotaryHardware(controlCount: 2, independent: true, seedFromSharedModes: true)
+        expect(s.rotary(.second).slots == right, "a ring's modes survive the connection")
+        expectEqual(s.rotaryModeNames.count, 2, "each ring has its own names")
+        let key = ButtonBinding(kind: .ringSelectSlot2, keyCode: 0)
+        expectEqual(key.modeFunctionLabel(modeNames: s.rotaryModeNames, isMechanicalDial: false),
+                    "Right Ring: \(right[0].functionName)", "the right ring's key names its mode")
+    }
+
     // 12e. A display picked, then Toggle Display pressed: undo keeps the
     // display's index and UUID together.
     do {

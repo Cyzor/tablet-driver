@@ -716,6 +716,9 @@ final class DeviceContext: ObservableObject, Identifiable {
         self.injector = InputInjector(vendorID: vendorID, productID: instanceKey.productID)
         self.activeTool = s.activeTool
         self.lastKnownToolCode = s.lastToolCode
+        // Before the tablet connects too: its settings can be edited while
+        // it's away, and two rings' modes are stored apart.
+        applyRotaryHardware()
     }
 
     /// Model-only construction: window-restore stubs and callers that predate
