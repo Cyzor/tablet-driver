@@ -86,7 +86,7 @@ extension ButtonsView {
         } else if hasTouchStrips && touchStripCount == 1 {
             let stripLabel = String(localized: "Touch Strip", comment: "Section header for one of a tablet's touch strips")
             Section(stripLabel) {
-                touchRingSlotsSection(stripLabel, isActive: lb.touchStrip1Active, scrollTarget: .strip(0))
+                touchRingSlotsSection(stripLabel, showsLabel: false, isActive: lb.touchStrip1Active, scrollTarget: .strip(0))
                 reverseRingDirectionToggle
             }
         } else if hasTouchStrips {
@@ -180,6 +180,7 @@ extension ButtonsView {
             hasMechanicalDial
                 ? String(localized: "Dial", comment: "Section header / row label for a mechanical rotate-only dial")
                 : String(localized: "Touch Ring", comment: "Section header / row label for touch ring"),
+            showsLabel: hasMechanicalDial || hasCenterButton,
             isActive: rotaryActive(place: 0, lb: lb), showsDiagram: !hasMechanicalDial,
             showsModeBadge: hasMechanicalDial,
             onCenterTap: hasCenterButton ? { bumpCenterToken(center) } : nil,
@@ -365,7 +366,7 @@ extension ButtonsView {
         .alignsButtonLabels()
 
         Section {
-            touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), isActive: rotaryActive(place: 0, lb: lb), showsDiagram: true)
+            touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), showsLabel: false, isActive: rotaryActive(place: 0, lb: lb), showsDiagram: true)
         } header: {
             sideHeader(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), place: 0)
         }
@@ -389,7 +390,7 @@ extension ButtonsView {
         .alignsButtonLabels()
 
         Section {
-            touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), isActive: rotaryActive(place: 1, lb: lb), showsDiagram: true,
+            touchRingSlotsSection(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), showsLabel: false, isActive: rotaryActive(place: 1, lb: lb), showsDiagram: true,
                                   ring: .secondary)
         } header: {
             sideHeader(String(localized: "Touch Ring", comment: "Section header / row label for touch ring"), place: 1)

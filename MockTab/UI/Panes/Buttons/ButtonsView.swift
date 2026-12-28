@@ -404,13 +404,15 @@ struct ButtonsView: View {
     ///
     /// `ring` picks the control by where you see it: `.primary` for a single
     /// ring, a strip, or the first of two rings or dials; `.secondary` for
-    /// the second. Modes are numbered by place too, so Mode 1 is always the
-    /// diagram's upper left, where the tablet lights it.
+    /// the second. `showsLabel` is false directly under a heading that says
+    /// the same; the mode list shows the control in use by itself. Modes are
+    /// numbered by place too, so Mode 1 is always the diagram's upper left,
+    /// where the tablet lights it.
     enum RingIdentity { case primary, secondary }
 
     @ViewBuilder
     func touchRingSlotsSection(
-        _ label: String, isActive: Bool, showsDiagram: Bool = false,
+        _ label: String, showsLabel: Bool = true, isActive: Bool, showsDiagram: Bool = false,
         showsModeBadge: Bool = false,
         ring: RingIdentity = .primary,
         onCenterTap: (() -> Void)? = nil,
@@ -426,20 +428,23 @@ struct ButtonsView: View {
         let physical = shown.index
         // Label row — "Touch Ring", or a strip's side, with live-active
         // indicator. A strip's side shows as a symbol, with its words for VoiceOver.
-        HStack(spacing: 6) {
-            activeIndicator(isActive)
-            if let side {
-                side
-                    .foregroundStyle(isActive ? .primary : .secondary)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label)
-            } else {
-                labelText(label, isActive: isActive)
-            }
-            Spacer(minLength: 0)
-        }
         // A diagram click on the ring, dial, or strip scrolls here.
-        .id(rowID(scrollTarget ?? shown))
+        let scrollID = rowID(scrollTarget ?? shown)
+        if showsLabel {
+            HStack(spacing: 6) {
+                activeIndicator(isActive)
+                if let side {
+                    side
+                        .foregroundStyle(isActive ? .primary : .secondary)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(label)
+                } else {
+                    labelText(label, isActive: isActive)
+                }
+                Spacer(minLength: 0)
+            }
+            .id(scrollID)
+        }
 
         // Show only as many slots as the spec declares (default 4); model always stores 4.
         let ringSlotCount = spec?.ringSlotCount ?? 4
@@ -451,7 +456,7 @@ struct ButtonsView: View {
         let saved: (Int) -> Int = { ($0 + shift) % 4 }
         let slots = shift == 0 ? rotary.slots : rotary.slots.indices.map { rotary.slots[saved($0)] }
         let activeIndex = shift == 0 ? rotary.activeSlotIndex : (rotary.activeSlotIndex - shift + 4) % 4
-        TouchRingModeListView(
+        let modes = TouchRingModeListView(
             slots: slots,
             shownSlotCount: min(rotary.slots.count, ringSlotCount),
             ringSlotCount: ringSlotCount,
@@ -470,6 +475,7 @@ struct ButtonsView: View {
             onCenterTap: onCenterTap,
             centerBinding: centerBinding
         )
+        if showsLabel { modes } else { modes.id(scrollID) }
     }
 
     // buttonRow / activeIndicator / labelText live in ButtonRow.swift,
