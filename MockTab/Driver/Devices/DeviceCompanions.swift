@@ -37,7 +37,8 @@ enum DeviceCompanions {
 
     static func connectedCompanionOwner(forProductID productID: Int, connectedProductIDs: [Int]) -> Int? {
         if productID == expressKeyRemoteProductID {
-            return remoteOwner(connectedProductIDs)
+            // Away, a remembered remote keeps a window of its own.
+            return connectedProductIDs.contains(productID) ? remoteOwner(connectedProductIDs) : nil
         }
         return VendorDeviceRegistry.connectedCompanionOwner(
             forProductID: productID, connectedProductIDs: connectedProductIDs)
