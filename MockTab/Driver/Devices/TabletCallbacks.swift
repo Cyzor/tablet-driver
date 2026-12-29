@@ -100,8 +100,17 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
                 || uiDue  // UI update
                 || manager?.calibrationActive == true  // calibration sample
         } else {
+            let isMouse = injector.pen.toolIsMouse && reading.inRange && !reading.weak
             let decision = switchState.withLock {
-                $0.inactiveReport(point, starts: $0.noteReport(reading, silence: silence))
+                var starts = $0.noteReport(reading, silence: silence)
+                // About 1 mm on the largest tablet. A pen in range of the
+                // other tablet keeps the cursor from a mouse its user bumps.
+                if isMouse, !starts,
+                    $0.mouseMoved(x: point.x, y: point.y, time: reading.time, distance: point.maxX * 3 / 1000)
+                {
+                    starts = !InputInjector.activePenInRange
+                }
+                return $0.inactiveReport(point, starts: starts)
             }
             // A device that isn't driving the cursor still owes apps the
             // exit for a pen it brought into range. Here, not on main:

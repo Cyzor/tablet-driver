@@ -212,6 +212,14 @@ final class InputInjector: @unchecked Sendable {
         }
     }
 
+    /// A pen is in range of the tablet driving the cursor, or a mouse there
+    /// holds a button. Pen thread.
+    static var activePenInRange: Bool {
+        allLiveInjectors.contains {
+            $0.isActive && $0.lastProximity && (!$0.pen.toolIsMouse || $0.anyButtonHeld)
+        }
+    }
+
     // MARK: - Natural scrolling (system-wide, not per-device)
 
     /// Mirrors System Settings' Natural Scrolling. Read fresh each call
@@ -809,9 +817,10 @@ final class InputInjector: @unchecked Sendable {
     let mouseUpDebounceInterval: TimeInterval = 0.025
 
     /// A mouse lifted out of range with a button held keeps it this long, so
-    /// it can be picked up and set down again in the middle of a drag.
+    /// it can be picked up and set down again in the middle of a drag. Lifts
+    /// by hand took up to 2.3 s, and some more than 3.
     var mouseLiftTimer: CFRunLoopTimer?
-    let mouseLiftHoldInterval: TimeInterval = 3.0
+    let mouseLiftHoldInterval: TimeInterval = 4.0
     /// When the hold began, so a pan it ends doesn't coast this much later.
     var mouseLiftedAt: TimeInterval = 0
 

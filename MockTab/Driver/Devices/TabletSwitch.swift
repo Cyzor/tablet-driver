@@ -43,7 +43,8 @@ struct TabletSwitch<Report, Exit> {
     /// Follows the pen through every report, active or not. True when the
     /// report starts using this tablet: the pen comes into range, or touches
     /// down. A pen resting in range does neither, so it never takes the
-    /// cursor from another tablet. A tablet silent for `silence` counts its
+    /// cursor from another tablet; a mouse also starts by moving
+    /// (`mouseMoved`). A tablet silent for `silence` counts its
     /// pen as gone: some send no report as the pen leaves.
     mutating func noteReport(_ r: Reading, silence: Double) -> Bool {
         let gone = r.time - lastReportAt > silence
@@ -57,6 +58,23 @@ struct TabletSwitch<Report, Exit> {
         }
         touching = r.inRange && r.contact
         return arrives || touches
+    }
+
+    /// Where a resting mouse was, and when; see `mouseMoved`.
+    private var mouseRest: (x: Int, y: Int, time: Double)?
+
+    /// Whether a mouse on this tablet has been moved, rather than jostled:
+    /// `distance` units within half a second. A mouse stays in range when
+    /// it's let go, so unlike a pen it never arrives.
+    mutating func mouseMoved(x: Int, y: Int, time: Double, distance: Int) -> Bool {
+        guard let rest = mouseRest, time - rest.time < 0.5 else {
+            mouseRest = (x, y, time)
+            return false
+        }
+        let (dx, dy) = (x - rest.x, y - rest.y)
+        guard dx * dx + dy * dy >= distance * distance else { return false }
+        mouseRest = nil
+        return true
     }
 
     enum Inactive: Equatable {

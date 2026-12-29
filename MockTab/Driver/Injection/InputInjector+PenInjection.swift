@@ -189,7 +189,7 @@ extension InputInjector {
         lastSmoothingFrameTime = 0
     }
 
-    private var anyButtonHeld: Bool {
+    var anyButtonHeld: Bool {
         pen.lastTipDown || pen.anyButtonDown
             || usbMouseLeftHeld || lastUSBMouseMask != 0
     }

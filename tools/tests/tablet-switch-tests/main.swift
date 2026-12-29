@@ -71,6 +71,21 @@ do {
     expectEqual(s.held, [2, 3, 4], "in order")
 }
 
+// MARK: A mouse moved while another tablet is active
+
+do {
+    var s = Switch()
+    func moved(_ x: Int, _ y: Int, at time: Double) -> Bool { s.mouseMoved(x: x, y: y, time: time, distance: 195) }
+    // A PTH-850's KC-100 at rest reads within about 10 units, at 200 Hz.
+    let resting = (0..<2000).filter { moved(22222 + $0 % 9, 18840 + $0 % 7, at: 1 + Double($0) * 0.005) }
+    expect(resting.isEmpty, "a resting mouse never asks")
+    let creeping = (0..<400).filter { moved(22222 + $0, 18840, at: 20 + Double($0) * 0.005) }
+    expect(creeping.isEmpty, "nor one creeping 100 units in half a second")
+    let pushed = (0..<40).first { moved(30000 + $0 * 14, 18840 + $0 * 14, at: 30 + Double($0) * 0.005) }
+    expectEqual(pushed, 10, "one pushed about a millimeter does, once it has gone that far")
+    expect(!moved(40000, 9000, at: 40), "a new place after a pause is a new rest, not a move")
+}
+
 // MARK: The handoff
 
 do {
