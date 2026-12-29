@@ -130,22 +130,22 @@ func tabletDomain() -> [String: Any] {
     return [
         "_knownTablets": A.jsonData([["id": 0xFA, "nickname": "Desk 22HD", "modelName": "Cintiq 22HD", "usbSerial": "RIG00001"]]),
         "_instanceClaims": try! JSONSerialization.data(withJSONObject: ["FA": "RIG00001"]),
-        p + "tool-0xB523D239.pressureCurve": Data("{\"p1\":[0,0.9]}".utf8),
-        p + "tool-0xB523D239.smoothingStrength": 0.6,
+        p + "tool-0x10000022.pressureCurve": Data("{\"p1\":[0,0.9]}".utf8),
+        p + "tool-0x10000022.smoothingStrength": 0.6,
         p + "_presets": A.jsonData([["id": kid, "name": "Kid", "overriddenKeys": []]]),
         p + "_appOverrides": A.jsonData([["bundleID": "com.apple.TextEdit", "appName": "TextEdit", "overriddenKeys": []]]),
-        p + "_knownTools": A.jsonData([["id": "0xB523D239", "kind": "pen", "nickname": "Grip Pen"]]),
+        p + "_knownTools": A.jsonData([["id": "0x10000022", "kind": "pen", "nickname": "Grip Pen"]]),
     ]
 }
 
 roundTrips("small tablet", tabletDomain())
 
 roundTrip("empty profile and app override", original: tabletDomain(), change: { d in
-    d[kidPrefix + "tool-0xB523D239.pressureCurve"] = Data("{\"p1\":[0.5,0.5]}".utf8)
+    d[kidPrefix + "tool-0x10000022.pressureCurve"] = Data("{\"p1\":[0.5,0.5]}".utf8)
     d[kidPrefix + "smoothingStrength"] = 0.9
     d["device-0xFA.appOverride-com.apple.TextEdit.penButton2Binding"] = "rightClick"
 }, then: { d in
-    expect(d[kidPrefix + "tool-0xB523D239.pressureCurve"] == nil && d[kidPrefix + "smoothingStrength"] == nil,
+    expect(d[kidPrefix + "tool-0x10000022.pressureCurve"] == nil && d[kidPrefix + "smoothingStrength"] == nil,
            "empty profile: pen feel set after the export is cleared")
     expect(d["device-0xFA.appOverride-com.apple.TextEdit.penButton2Binding"] == nil,
            "empty app override: a value set after the export is cleared")
@@ -245,7 +245,7 @@ do {
     let known = A.jsonList(empty["_knownTablets"])
     expect(known.count == 1 && known[0]["nickname"] as? String == "Desk 22HD" && known[0]["usbSerial"] as? String == "RIG00001",
            "another Mac: a known-tablet row with nickname and serial")
-    expect(same(empty["device-0xFA.tool-0xB523D239.smoothingStrength"], 0.6), "another Mac: pen values stored")
+    expect(same(empty["device-0xFA.tool-0x10000022.smoothingStrength"], 0.6), "another Mac: pen values stored")
 
     var other = tabletDomain()
     other["_knownTablets"] = A.jsonData([["id": 0xFA, "nickname": "Other 22HD", "modelName": "Cintiq 22HD", "usbSerial": "OTHER01"]])
@@ -325,7 +325,7 @@ do {
     var env = try JSONSerialization.jsonObject(with: A.export(domain: tabletDomain(), build: "h")) as! [String: Any]
     var tablets = env["tablets"] as! [[String: Any]]
     tablets[0]["knownPens"] = [
-        ["id": "0xB523D239", "kind": "Grip Pen", "nickname": "Studio Grip", "isSupported": true],
+        ["id": "0x10000022", "kind": "Grip Pen", "nickname": "Studio Grip", "isSupported": true],
         ["id": "0x11111111", "kind": "Art Pen", "nickname": "Art", "isSupported": true, "serial": 286331153, "toolCode": 2052],
         ["id": "0x22222222", "nickname": "No kind given"],
         ["kind": "No ID"],
@@ -344,13 +344,13 @@ do {
     let pens = A.jsonList(d["device-0xFA._knownTools"])
     let byID = Dictionary(uniqueKeysWithValues: pens.map { ($0["id"] as! String, $0) })
     expectEqual(pens.count, 4, "known pens: one kept, three added")
-    expect(byID["0xB523D239"]?["nickname"] as? String == "Studio Grip" && byID["0xB523D239"]?["toolCode"] as? Int == 2050,
+    expect(byID["0x10000022"]?["nickname"] as? String == "Studio Grip" && byID["0x10000022"]?["toolCode"] as? Int == 2050,
            "a pen known here takes the file's nickname and keeps its tool code")
     expect(byID["0x11111111"]?["toolCode"] as? Int == 2052, "a new pen keeps its tool code")
     expect(byID["0x22222222"]?["kind"] as? String == "No kind given", "a pen with no kind takes its name as kind")
     expect(byID["0x33333333"]?["serial"] == nil && byID["0x33333333"]?["toolCode"] == nil,
            "numbers out of range are left out rather than breaking the list")
-    expect(pens.filter { $0["id"] as? String != "0xB523D239" }.allSatisfy { $0["isSupported"] is Bool },
+    expect(pens.filter { $0["id"] as? String != "0x10000022" }.allSatisfy { $0["isSupported"] is Bool },
            "every added pen carries what the pen list needs")
 } catch { expect(false, "known pens: \(error)") }
 
@@ -369,12 +369,12 @@ do {
     var vendors: [Int?] = []
     let fold: (Int, Int?) -> Int = { pid, vid in vendors.append(vid); return pid == 0x3F5 ? 0xFA : pid }
     var d = tabletDomain()
-    d["device-0xFA.tool-0xB523D239.smoothingStrength"] = 0.1
+    d["device-0xFA.tool-0x10000022.smoothingStrength"] = 0.1
     let rows = A.plan(file, domain: d, canonical: fold)
     expect(rows[0].prefix == "device-0xFA." && rows[0].match == .serial, "the other product ID folds onto the model's settings")
     expectEqual(vendors, [0x56A], "folding gets the file's vendor")
     apply(A.writes(file, rows: rows, domain: d, dateLabel: "x"), to: &d)
-    expect(same(d["device-0xFA.tool-0xB523D239.smoothingStrength"], 0.6), "folded import writes under the model's prefix")
+    expect(same(d["device-0xFA.tool-0x10000022.smoothingStrength"], 0.6), "folded import writes under the model's prefix")
     expect(!d.keys.contains { $0.hasPrefix("device-0x3F5") }, "nothing written under the other product ID")
     expectEqual(A.jsonList(d["_knownTablets"]).count, 1, "no second known-tablet row")
 } catch { expect(false, "product IDs: \(error)") }
@@ -425,7 +425,7 @@ do {
     // An older file holds only some settings, matches profiles by name, and clears nothing.
     var t = A.Tablet(productID: 0xFA, token: nil, serial: "RIG00001", model: "Cintiq 22HD", nickname: "Desk 22HD", vendorID: nil)
     t.base.layer.settings = ["dragThreshold": 4, "smoothingStrength": 0.7]
-    t.base.layer.pens["0xB523D239"] = ["smoothingStrength": 0.3]
+    t.base.layer.pens["0x10000022"] = ["smoothingStrength": 0.3]
     t.profiles = [A.Profile(id: nil, name: "Kid", entry: ["name": "Kid"],
                             arrangement: A.Arrangement(layer: A.Layer(settings: ["smoothingStrength": 0.7]))),
                   A.Profile(id: nil, name: "New", entry: ["name": "New"],
@@ -437,15 +437,15 @@ do {
     d["device-0xFA.smoothingStrength"] = 0.2
     d["device-0xFA.tipUpAssistDelay"] = 30
     d[kidPrefix + "pressureThreshold"] = 2.0
-    d["device-0xFA.tool-0xB523D239.dragThreshold"] = 11
-    d["device-0xFA.tool-0xB523D239.tipUpAssistDelay"] = 50
+    d["device-0xFA.tool-0x10000022.dragThreshold"] = 11
+    d["device-0xFA.tool-0x10000022.tipUpAssistDelay"] = 50
     importAll(file, into: &d)
-    expect(d["device-0xFA.tool-0xB523D239.dragThreshold"] == nil, "older file: a value it kept for every pen reaches a pen with its own")
-    expect(same(d["device-0xFA.tool-0xB523D239.tipUpAssistDelay"], 50), "older file: a pen's setting it doesn't hold stays")
+    expect(d["device-0xFA.tool-0x10000022.dragThreshold"] == nil, "older file: a value it kept for every pen reaches a pen with its own")
+    expect(same(d["device-0xFA.tool-0x10000022.tipUpAssistDelay"], 50), "older file: a pen's setting it doesn't hold stays")
     expect(same(d["device-0xFA.dragThreshold"], 4), "older file: its tablet setting arrives")
     expect(same(d["device-0xFA.smoothingStrength"], 0.2), "older file: a value the active profile leaked stays the tablet's")
     expect(same(d["device-0xFA.tipUpAssistDelay"], 30), "older file: a setting it doesn't hold stays")
-    expect(same(d["device-0xFA.tool-0xB523D239.smoothingStrength"], 0.3), "older file: pen values arrive")
+    expect(same(d["device-0xFA.tool-0x10000022.smoothingStrength"], 0.3), "older file: pen values arrive")
     expect(same(d[kidPrefix + "smoothingStrength"], 0.7) && same(d[kidPrefix + "pressureThreshold"], 2.0),
            "older file: a profile matched by name gets its values and keeps its own")
     let list = A.jsonList(d["device-0xFA._presets"])
@@ -453,7 +453,7 @@ do {
     let kidHeld = Set(list.first { $0["name"] as? String == "Kid" }?["overriddenKeys"] as? [String] ?? [])
     expect(kidHeld.contains("smoothingStrength"), "older file: the matched profile lists what it now holds")
     expectEqual((d["device-0xFA._activeProfile"] as? String)?.uppercased(), kid.uppercased(), "older file: active profile by name")
-    expect(same(d["device-0xFA.tool-0xB523D239.pressureCurve"], Data("{\"p1\":[0,0.9]}".utf8)), "older file: other pen values stay")
+    expect(same(d["device-0xFA.tool-0x10000022.pressureCurve"], Data("{\"p1\":[0,0.9]}".utf8)), "older file: other pen values stay")
 }
 
 do {
@@ -508,15 +508,15 @@ do {
     var env = try JSONSerialization.jsonObject(with: A.export(domain: tabletDomain(), build: "h")) as! [String: Any]
     var tablets = env["tablets"] as! [[String: Any]]
     var pens = tablets[0]["pens"] as! [String: [String: Any]]
-    pens["0xB523D239"]!["smoothingStrength"] = "high"
+    pens["0x10000022"]!["smoothingStrength"] = "high"
     tablets[0]["pens"] = pens
     env["tablets"] = tablets
     let file = try A.read(JSONSerialization.data(withJSONObject: env))
     var d = tabletDomain()
-    d["device-0xFA.tool-0xB523D239.smoothingStrength"] = 0.2
+    d["device-0xFA.tool-0x10000022.smoothingStrength"] = 0.2
     importAll(file, into: &d)
-    expect(file.skippedSettings == 1 && same(d["device-0xFA.tool-0xB523D239.smoothingStrength"], 0.2)
-           && same(d["device-0xFA.tool-0xB523D239.pressureCurve"], Data("{\"p1\":[0,0.9]}".utf8)),
+    expect(file.skippedSettings == 1 && same(d["device-0xFA.tool-0x10000022.smoothingStrength"], 0.2)
+           && same(d["device-0xFA.tool-0x10000022.pressureCurve"], Data("{\"p1\":[0,0.9]}".utf8)),
            "a damaged value is skipped and counted; the value here stays and the rest arrives")
 
     tablets.append(["identity": ["productID": "nonsense"]])
@@ -596,7 +596,7 @@ func importDamaged(_ parts: String, after: String = "", into start: [String: Any
 
 do {
     let p = "device-0xFA."
-    let penCurve = p + "tool-0xB523D239.pressureCurve", penSmoothing = p + "tool-0xB523D239.smoothingStrength"
+    let penCurve = p + "tool-0x10000022.pressureCurve", penSmoothing = p + "tool-0x10000022.smoothingStrength"
 
     // Infinity and NaN in a list entry crashed the import.
     for value in ["Infinity", "-Infinity", "NaN", "[1, NaN]"] {
@@ -628,15 +628,15 @@ do {
     // Garbled data leaves the value here alone.
     for text in ["eyJwMSI6WzAu*Sw", "eyJwM"] {
         let (d, file) = try importDamaged("""
-            "settings": {}, "pens": {"0xB523D239": {"pressureCurve": {"$data": "\(text)"}, "smoothingStrength": 0.5}}
+            "settings": {}, "pens": {"0x10000022": {"pressureCurve": {"$data": "\(text)"}, "smoothingStrength": 0.5}}
             """)
         expect(d[penCurve] != nil && same(d[penSmoothing], 0.5), "garbled data: the pen's curve here stays, the rest arrives")
         expectEqual(file.skippedSettings, 1, "garbled data is counted")
     }
 
     // Damaged pens leave the ones here alone.
-    for (what, pens) in [("a pen that's null", #"{"0xB523D239": null, "0x802": {"smoothingStrength": 0.4}}"#),
-                         ("a pen that's text", #"{"0xB523D239": "x", "0x802": {"smoothingStrength": 0.4}}"#)] {
+    for (what, pens) in [("a pen that's null", #"{"0x10000022": null, "0x802": {"smoothingStrength": 0.4}}"#),
+                         ("a pen that's text", #"{"0x10000022": "x", "0x802": {"smoothingStrength": 0.4}}"#)] {
         let (d, file) = try importDamaged("\"settings\": {}, \"pens\": \(pens)")
         expect(d[penCurve] != nil && same(d[penSmoothing], 0.6), "\(what): its settings here stay")
         expect(same(d[p + "tool-0x802.smoothingStrength"], 0.4), "\(what): the other pen arrives")
@@ -694,7 +694,7 @@ do {
             let f = try A.read(data)
             let t = f.tablets.first
             expect(f.tablets.count == 1 && f.skippedSettings == 0
-                   && same(t?.base.layer.pens["0xB523D239"]?["smoothingStrength"], 0.6)
+                   && same(t?.base.layer.pens["0x10000022"]?["smoothingStrength"], 0.6)
                    && t?.nickname == "Café 22HD" && t?.serial == "RIG00001",
                    "\(what): reads with every value (nickname \(t?.nickname ?? "-"))")
         } catch {

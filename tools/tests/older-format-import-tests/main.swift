@@ -43,7 +43,7 @@ let older = #"""
           "settings": { "dragThreshold": 2, "waitForTip": 1 } }
       ],
       "tools": [
-        { "id": "0xB523D239", "kind": "Pro Pen 2", "nickname": "Main",
+        { "id": "0x10000022", "kind": "Pro Pen 2", "nickname": "Main",
           "settings": { "smoothingStrength": 0.3 } },
         { "id": "0x802", "kind": "Grip Pen" },
         { "id": "0xGGGGGGGG", "kind": "Art Pen" },
@@ -92,14 +92,14 @@ func checkConversion() throws {
     // Pens: every one is listed; only a 10-character hex ID is a serial.
     func pen(_ id: String) -> [String: Any]? { t.knownPens.first { $0["id"] as? String == id } }
     expectEqual(t.knownPens.count, 4, "pens: every pen in the file is listed")
-    expect(same(pen("0xB523D239")?["serial"], 0xB523D239), "pens: a serial pen's ID gives its serial")
-    expect(same(pen("0xB523D239")?["nickname"], "Main"), "pens: nickname carried")
+    expect(same(pen("0x10000022")?["serial"], 0x10000022), "pens: a serial pen's ID gives its serial")
+    expect(same(pen("0x10000022")?["nickname"], "Main"), "pens: nickname carried")
     expect(pen("0x802")?["serial"] == nil, "pens: a short ID is no serial")
     expect(same(pen("0x802")?["nickname"], "Grip Pen"), "pens: a pen without a nickname goes by its kind")
     expect(pen("0xGGGGGGGG") != nil && pen("0xGGGGGGGG")?["serial"] == nil, "pens: a 10-character ID that isn't hex is no serial")
     expect(same(pen("0x0000000A")?["serial"], 10) && same(pen("0x0000000A")?["kind"], "0x0000000A"),
            "pens: a pen without a kind goes by its ID")
-    expect(same(t.base.layer.pens["0xB523D239"]?["smoothingStrength"], 0.3), "pens: a pen's values join the tablet's layer")
+    expect(same(t.base.layer.pens["0x10000022"]?["smoothingStrength"], 0.3), "pens: a pen's values join the tablet's layer")
 
     expectEqual(t.base.apps.map(\.bundleID), ["com.apple.TextEdit"], "apps: the override arrives")
     expect(same(t.base.apps[0].entry["appName"], "TextEdit") && same(t.base.apps[0].layer.settings["dragThreshold"], 2),
@@ -155,7 +155,7 @@ func checkImport() throws {
            "import: the active profile is the copy active in the file")
 
     let pens = A.jsonList(d[p + "_knownTools"])
-    expect(same(pens.first { $0["id"] as? String == "0xB523D239" }?["serial"], 0xB523D239), "import: a new pen joins with its serial")
+    expect(same(pens.first { $0["id"] as? String == "0x10000022" }?["serial"], 0x10000022), "import: a new pen joins with its serial")
     let grip = pens.first { $0["id"] as? String == "0x802" }
     expect(same(grip?["nickname"], "Grip Pen") && same(grip?["toolCode"], 0x802),
            "import: a pen known here takes the file's name and keeps what it learned")
@@ -174,7 +174,7 @@ func checkImport() throws {
         { "name": "Work", "active": true,
           "settings": { "tabletOrientation": "Portrait", "tabletOrientationKey": 1, "calibrationJSON": "[]", "smoothingStrength": 0.1, "dragThreshold": 4 } },
         { "name": "Spare", "settings": { "tabletOrientation": "Landscape", "tabletOrientationKey": 2, "dragThreshold": 5 } } ],
-      "tools": [ { "id": "0xB523D239", "kind": "Pro Pen 2", "settings": { "smoothingStrength": 0.6 } } ]
+      "tools": [ { "id": "0x10000022", "kind": "Pro Pen 2", "settings": { "smoothingStrength": 0.6 } } ]
     } ] }
     """#))
     let tablet = file.tablets[0], base = tablet.base.layer.settings
@@ -182,7 +182,7 @@ func checkImport() throws {
     expect(same(base["tabletOrientation"], 1) && base["calibrationJSON"] is String, "the profile in use sets the tablet's orientation and calibration")
     expect(work.settings["tabletOrientation"] == nil && spare.settings["tabletOrientation"] == nil, "no profile holds them")
     expect(same(work.settings["dragThreshold"], 4) && same(spare.settings["dragThreshold"], 5), "profiles keep the rest")
-    expect(same(work.pens["0xB523D239"]?["smoothingStrength"], 0.6) && spare.pens.isEmpty, "the pen's own value still comes first")
+    expect(same(work.pens["0x10000022"]?["smoothingStrength"], 0.6) && spare.pens.isEmpty, "the pen's own value still comes first")
     expect(base["doubleClickTravel"] != nil, "a Double-Click Distance of Off arrives: \(base)")
 }
 

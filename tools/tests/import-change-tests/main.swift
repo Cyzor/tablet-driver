@@ -40,9 +40,9 @@ func original() -> [String: Any] {
             ["id": 0xFA, "nickname": "Desk 22HD", "modelName": "Cintiq 22HD", "usbSerial": "RIG00001"],
             ["id": 0xFB, "nickname": "Travel", "modelName": "Cintiq 24HD", "usbSerial": "RIG00002"],
         ]),
-        fa + "tool-0xB523D239.smoothingStrength": 0.6,
-        fa + "tool-0xB523D239.pressureCurve": Data("{\"p1\":[0,0.9]}".utf8),
-        fb + "tool-0xB523D239.smoothingStrength": 0.3,
+        fa + "tool-0x10000022.smoothingStrength": 0.6,
+        fa + "tool-0x10000022.pressureCurve": Data("{\"p1\":[0,0.9]}".utf8),
+        fb + "tool-0x10000022.smoothingStrength": 0.3,
     ]
 }
 
@@ -76,10 +76,10 @@ do {
     // Settings drift after the export: one changed, one removed, and one
     // the file's writer knew added, which the import must clear.
     var here = start
-    here[fa + "tool-0xB523D239.smoothingStrength"] = 0.1
-    here.removeValue(forKey: fa + "tool-0xB523D239.pressureCurve")
+    here[fa + "tool-0x10000022.smoothingStrength"] = 0.1
+    here.removeValue(forKey: fa + "tool-0x10000022.pressureCurve")
     here[fa + "activeAreaX"] = 0.25
-    here[fb + "tool-0xB523D239.smoothingStrength"] = 0.9
+    here[fb + "tool-0x10000022.smoothingStrength"] = 0.9
 
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let p = prepared(file, domain: here, select: [fa], connected: [fa, fb])
@@ -101,11 +101,11 @@ do {
     let store = Store(here)
     change.write(set: store.set, remove: store.remove)
     let after = store.d
-    for k in [fa + "tool-0xB523D239.smoothingStrength", fa + "tool-0xB523D239.pressureCurve"] {
+    for k in [fa + "tool-0x10000022.smoothingStrength", fa + "tool-0x10000022.pressureCurve"] {
         expect(same(after[k], start[k]), "import brings back \(k)")
     }
     expect(after[fa + "activeAreaX"] == nil, "import clears a setting the file left out")
-    expect(same(after[fb + "tool-0xB523D239.smoothingStrength"], 0.9), "the unchecked tablet keeps its value")
+    expect(same(after[fb + "tool-0x10000022.smoothingStrength"], 0.9), "the unchecked tablet keeps its value")
     expect(!differing(after, here).isEmpty, "the import changed something")
 
     ImportChange.restore(change.before, keys: change.keys, set: store.set, remove: store.remove)

@@ -35,7 +35,7 @@ let store = SettingsStore(defaults: ud)
 let tablet = "device-0xFA."
 let overridePrefix = tablet + "appOverride-com.example.Paint."
 let profilePrefix = tablet + "preset-11111111-2222-3333-4444-555555555555."
-let penPrefix = tablet + "tool-0xB523D239."
+let penPrefix = tablet + "tool-0x10000022."
 let layerPrefixes = ["", tablet, overridePrefix, profilePrefix, penPrefix]
 
 let keys = SettingKey.all.filter { !$0.isFamily && !$0.retired && $0.group != .registry && $0.group != .appWide }
