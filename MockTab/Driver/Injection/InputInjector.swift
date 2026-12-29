@@ -86,6 +86,7 @@ final class SharedPanScrollState {
 /// | `button1–5UpDebounceTimer`, `pen.lastButton1–5Down` | Xencelabs barrel-button up edge, or a mouse's button's | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
 /// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0`; any mouse's left button | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `pen.lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
 /// | `liftTimer` | mouse leaves range with a button held, or a pen with Right Click held | mouse or pen returning in range, last held button released, another tool, timer fire → `commitProximityExit`, disconnect, deinit | Exit cleanup never runs; the button stays down |
+/// | `flickeringSlots` | side button reads down within `buttonUpDebounceInterval` of a quick Right Click's release | that button reading up, proximity exit | Button's next press ignored |
 /// | `proximityExitDebounceTimer` | Xencelabs range loss | pen returning in range, timer fire → `commitProximityExit`, deinit | Exit cleanup never runs |
 /// | `watchdogTimer` | rearmed on every inject/injectAux/injectMouseButtons | fires after 0.4s idle → releases synthetic flags; deinit | (Safety net; see leak watchdog) |
 /// | `leakWatchdogTimer` (1Hz) | `init`, runs continuously | deinit only — by design, it must outlive quiescence | Backstop absent for the rows above |
@@ -823,6 +824,11 @@ final class InputInjector: @unchecked Sendable {
     let liftHoldInterval: TimeInterval = 4.0
     /// When and where a side button last pressed Right Click.
     var rightClickPress: (time: TimeInterval, location: CGPoint) = (0, .zero)
+    /// When a quick Right Click last released without a debounce, and from
+    /// which slot. A press right after is that switch flickering, and the
+    /// slot stays up (`flickeringSlots`) until it reads up again.
+    var quickRelease: (time: TimeInterval, slot: UInt8) = (0, 0)
+    var flickeringSlots: UInt8 = 0
     /// Slots a pen held as it left and hasn't reported since it came back.
     var liftedSlots: UInt8 = 0
     /// When the hold began, so a pan it ends doesn't coast this much later.

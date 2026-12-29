@@ -205,8 +205,11 @@ extension InputInjector {
                 if let timer = proximityExitDebounceTimer {
                     CFRunLoopTimerInvalidate(timer)
                     proximityExitDebounceTimer = nil
+                    // Away longer than a dropout, as after a lift.
+                    if ProcessInfo.processInfo.systemUptime - liftedAt > proximityExitDebounceInterval { noteLiftedSlots() }
                 }
             } else if lastProximity && proximityExitDebounceTimer == nil {
+                liftedAt = ProcessInfo.processInfo.systemUptime
                 // A held button gets the long safety-net delay instead.
                 let delay = anyButtonHeld
                     ? proximityExitHeldButtonSafetyInterval : proximityExitDebounceInterval
@@ -260,19 +263,65 @@ extension InputInjector {
         return true
     }
 
+    /// A pen's side buttons hold Right Click and nothing else is down.
+    private var holdsOnlyRightClick: Bool {
+        let held = PenState.Slot.allCases.filter { pen.isDown($0) }
+        return !pen.toolIsMouse && !pen.lastTipDown && !held.isEmpty && pen.contactDeferredButtons == 0
+            && held.allSatisfy { barrelPressBindings[$0.bit]?.kind == .rightClick }
+    }
+
+    /// A Right Click let go at `point` now is quick and still, so its menu
+    /// stays open by itself. Releases closed the menu from between 0.5 and
+    /// 0.6 s, and chose an item between 4 and 14 points away.
+    private func menuOutlastsRelease(at point: CGPoint) -> Bool {
+        let (time, press) = rightClickPress
+        return ProcessInfo.processInfo.systemUptime - time < 0.55
+            && hypot(point.x - press.x, point.y - press.y) <= 5
+    }
+
     /// Only Right Click is held, and letting go would close its menu or
-    /// choose the item under the pointer. A menu stays open by itself after
-    /// a quick, still click: releases closed it from between 0.5 and 0.6 s,
-    /// and chose an item between 4 and 14 points away. Keys and other
-    /// actions still end as the pen leaves, and Xencelabs pens have
+    /// choose the item under the pointer. Keys and other actions still end
+    /// as the pen leaves, and Xencelabs pens have
     /// `deferXencelabsProximityExit`.
     private var penHoldsMenu: Bool {
-        let held = PenState.Slot.allCases.filter { pen.isDown($0) }
-        let (time, press) = rightClickPress
-        return deviceVendorID != 0x28BD && !pen.lastTipDown && !held.isEmpty && pen.contactDeferredButtons == 0
-            && held.allSatisfy { barrelPressBindings[$0.bit]?.kind == .rightClick }
-            && (ProcessInfo.processInfo.systemUptime - time >= 0.55
-                || hypot(lastPostedPoint.x - press.x, lastPostedPoint.y - press.y) > 5)
+        deviceVendorID != 0x28BD && holdsOnlyRightClick && !menuOutlastsRelease(at: lastPostedPoint)
+    }
+
+    /// Where Right Click lets go after its pen left, unless something else
+    /// has moved the pointer.
+    private var menuReleasePoint: CGPoint {
+        let cursor = currentCursorPosition()
+        let moved = hypot(cursor.x - lastPostedPoint.x, cursor.y - lastPostedPoint.y) >= 2
+        return moved ? cursor : menuClosingPoint
+    }
+
+    /// A release here closes a menu without choosing: where the button was
+    /// pressed, or beside the menu when that was on an item of one already
+    /// open. Asks the window server, so only for a release after a lift.
+    private var menuClosingPoint: CGPoint {
+        let press = rightClickPress.location
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let menus = windows.compactMap { window -> CGRect? in
+            guard window[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.popUpMenuWindow)),
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary
+            else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
+        }
+        guard let menu = menus.first(where: { $0.contains(press) }) else { return press }
+        let beside = [
+            CGPoint(x: menu.minX - 4, y: press.y), CGPoint(x: menu.maxX + 4, y: press.y),
+            CGPoint(x: press.x, y: menu.minY - 4), CGPoint(x: press.x, y: menu.maxY + 4),
+        ]
+        return beside.first { point in
+            var displays: UInt32 = 0
+            CGGetDisplaysWithPoint(point, 0, nil, &displays)
+            return displays > 0 && !menus.contains { $0.contains(point) }
+        } ?? press
+    }
+
+    /// The buttons a pen held as it left, until it reports them again.
+    private func noteLiftedSlots() {
+        liftedSlots = PenState.Slot.allCases.reduce(0) { pen.isDown($1) ? $0 | $1.bit : $0 }
     }
 
     /// The mouse is back and reports its buttons again. The ones let go
@@ -281,7 +330,7 @@ extension InputInjector {
         cancelTimer(&liftTimer)
         guard pen.toolIsMouse else {
             // The first reports back can lack the button that's still held.
-            liftedSlots = PenState.Slot.allCases.reduce(0) { pen.isDown($1) ? $0 | $1.bit : $0 }
+            noteLiftedSlots()
             lastSmoothingFrameTime = 0  // no glide from where the pen left
             return
         }
@@ -314,13 +363,7 @@ extension InputInjector {
         FlightRecorder.shared.note("\(pen.toolIsMouse ? "mouse" : "pen") leaves range after its hold")
         pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - liftedAt
         defer { pendingButtonUpBackdate = 0 }
-        // A release over a menu's item would choose it, so a pen's goes where
-        // the menu opened, unless something else has moved the pointer.
-        var location = currentCursorPosition()
-        if !pen.toolIsMouse, hypot(location.x - lastPostedPoint.x, location.y - lastPostedPoint.y) < 2 {
-            location = rightClickPress.location
-        }
-        commitProximityExit(snap: snap, at: location)
+        commitProximityExit(snap: snap, at: pen.toolIsMouse ? currentCursorPosition() : nil)
     }
 
     /// A release still waiting at the lift was the last thing held.
@@ -704,7 +747,6 @@ extension InputInjector {
         _ slot: PenState.Slot, down: Bool, binding: ButtonBinding, at screenPoint: CGPoint,
         snap: InjectionSnapshot, settings: TabletSettings?
     ) {
-        if down { liftedSlots &= ~slot.bit }
         // A release already waiting is still debounced, so a press ends it.
         if pen.toolIsMouse || liftedSlots & slot.bit != 0 || barrelButtonTimer(slot) != nil {
             handleDebouncedBarrelButton(
@@ -973,12 +1015,13 @@ extension InputInjector {
     /// Proximity-exit cleanup: release the tip, held buttons, and modifiers,
     /// then reset per-proximity state. Xencelabs reaches this through
     /// `proximityExitDebounceTimer`. Releases post at `location`, or where
-    /// the tool last was.
+    /// the tool last was; a held Right Click's at `menuReleasePoint`.
     func commitProximityExit(snap: InjectionSnapshot, at location: CGPoint? = nil) {
         ThreadContract.expectPenThread()
         if let timer = weakSignalExitTimer { CFRunLoopTimerSetNextFireDate(timer, .greatestFiniteMagnitude) }
         cancelTimer(&liftTimer)
-        let exitPoint = location ?? smoother.smoothedPoint
+        let releasePoint = location ?? (holdsOnlyRightClick ? menuReleasePoint : nil)
+        let exitPoint = releasePoint ?? smoother.smoothedPoint
         // Posted here, not by the caller, so every exit tells apps, including
         // the Xencelabs debounce, the stuck-proximity watchdog, and
         // disconnect. Exit reports carry no tool, so a leaving eraser takes
@@ -1050,7 +1093,7 @@ extension InputInjector {
         if left { leftRangeHandler?() }
 
         // Release barrel buttons now, cancelling pending debounce timers.
-        let exitScreenPoint = location ?? smoother.smoothedPoint
+        let exitScreenPoint = releasePoint ?? smoother.smoothedPoint
         for slot in PenState.Slot.allCases {
             barrelButtonTimer(slot).map { CFRunLoopTimerInvalidate($0) }
             setBarrelButtonTimer(slot, nil)
@@ -1059,6 +1102,7 @@ extension InputInjector {
                 slot, binding(slot, snap), down: false, at: exitScreenPoint, snap: snap, settings: nil)
         }
         pen.clearButtonDeferrals()
+        flickeringSlots = 0
         checkPenMirrors()
     }
 
@@ -1230,6 +1274,13 @@ extension InputInjector {
         let pendingTimer = barrelButtonTimer(slot)
 
         if down {
+            if !wasDown, quickRelease.slot == slot.bit,
+                ProcessInfo.processInfo.systemUptime - quickRelease.time < buttonUpDebounceInterval
+            {
+                flickeringSlots |= slot.bit
+            }
+            if flickeringSlots & slot.bit != 0 { return }
+            liftedSlots &= ~slot.bit
             // Still down: cancel any pending release.
             if let t = pendingTimer {
                 CFRunLoopTimerInvalidate(t)
@@ -1242,7 +1293,18 @@ extension InputInjector {
             }
             return
         }
+        flickeringSlots &= ~slot.bit
         guard wasDown, pendingTimer == nil else { return }
+        // A quick click's menu stays open by itself, but a late release
+        // closes it once the pointer has moved on.
+        if !pen.toolIsMouse, liftedSlots & slot.bit == 0, pressBinding(slot, snap).kind == .rightClick,
+            menuOutlastsRelease(at: location)
+        {
+            pen.setButton(slot, false)
+            quickRelease = (ProcessInfo.processInfo.systemUptime, slot.bit)
+            dispatchBarrelButton(slot, binding, down: false, at: location, snap: snap, settings: settings)
+            return
+        }
         // Right-click and eraser get a longer window, so a held context menu
         // survives a pen lift.
         let window: TimeInterval
@@ -1265,8 +1327,13 @@ extension InputInjector {
             if isMouse { self.noteButtonForCapture(slot.number, down: false, binding: binding) }
             // Tell Pan View's momentum how late this release is.
             self.pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - physicalReleaseTime
+            // Let go while the pen was away: not a choice from the menu.
+            let closesMenu = self.liftedSlots & slot.bit != 0 && self.pressBinding(slot, snap).kind == .rightClick
             self.dispatchBarrelButton(
-                slot, binding, down: false, at: isMouse ? self.lastPostedPoint : location, snap: snap, settings: settings)
+                slot, binding, down: false,
+                at: closesMenu ? self.menuClosingPoint : isMouse ? self.lastPostedPoint : location,
+                snap: snap, settings: settings)
+            self.liftedSlots &= ~slot.bit
             self.pendingButtonUpBackdate = 0
             self.endLiftIfReleased()
         }
