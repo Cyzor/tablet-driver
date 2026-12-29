@@ -85,11 +85,11 @@ final class SharedPanScrollState {
 /// | `panScroll` (PanScrollTracker) | `.scrollDrag` binding engaged | binding release edge; deliberately **survives** proximity blips (`suspend()`), `cancelPanScrollSafetyNet` + `panScrollSafetyNetTimer` backstop, which waits while a pad key is held | Pen motion scrolls instead of moving cursor |
 /// | `button1–5UpDebounceTimer`, `pen.lastButton1–5Down` | Xencelabs barrel-button up edge, or a mouse's button's | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
 /// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0`; any mouse's left button | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `pen.lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
-/// | `mouseLiftTimer` | mouse leaves range with a button held | mouse returning in range, last held button released, another tool, timer fire → `commitProximityExit`, disconnect, deinit | Exit cleanup never runs; the button stays down |
+/// | `liftTimer` | mouse leaves range with a button held, or a pen with Right Click held | mouse or pen returning in range, last held button released, another tool, timer fire → `commitProximityExit`, disconnect, deinit | Exit cleanup never runs; the button stays down |
 /// | `proximityExitDebounceTimer` | Xencelabs range loss | pen returning in range, timer fire → `commitProximityExit`, deinit | Exit cleanup never runs |
 /// | `watchdogTimer` | rearmed on every inject/injectAux/injectMouseButtons | fires after 0.4s idle → releases synthetic flags; deinit | (Safety net; see leak watchdog) |
 /// | `leakWatchdogTimer` (1Hz) | `init`, runs continuously | deinit only — by design, it must outlive quiescence | Backstop absent for the rows above |
-/// | `lastProximity` | pen in range | proximity exit; 1Hz watchdog forces exit after `stuckProximityTimeout`, except while `mouseLiftTimer` runs | Touch gated off as "pen busy" |
+/// | `lastProximity` | pen in range | proximity exit; 1Hz watchdog forces exit after `stuckProximityTimeout`, except while `liftTimer` runs | Touch gated off as "pen busy" |
 /// | `auxButtons` | express key / bezel / ring center down | matching up edge in `injectAux`, disconnect; deliberately survives pen proximity exits | Express-key binding stuck held |
 /// | `panMomentumTail`, `touchMomentumTail` | flick release with velocity | decay to zero; new gesture (`stop()` on two-finger landing or Pan View grab, since `.began` waits for motion); tool change, disconnect, proximity exit, app switch, sleep, quit (`stop()` posts a terminal event, for macOS 27's stuck-gesture timer); `cancel()` in deinit | Scrolling continues; on 27+ the app force-cancels it |
 /// | `touchDragPosition` | three-finger tap, then the next touch | `releaseTouchDrag` via lift (`.dragUp`), pen-busy wind-down, touch turned off, tool change/disconnect, 1Hz `leakWatchdogTimer` after 1s without touch frames | Left button stuck down |
@@ -344,7 +344,7 @@ final class InputInjector: @unchecked Sendable {
         button4UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button5UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-        mouseLiftTimer.map { CFRunLoopTimerInvalidate($0) }
+        liftTimer.map { CFRunLoopTimerInvalidate($0) }
         // A tap callback already running on HIDThread holds the target; it
         // goes once that thread has moved past it.
         let target = tapTarget
@@ -819,10 +819,14 @@ final class InputInjector: @unchecked Sendable {
     /// A mouse lifted out of range with a button held keeps it this long, so
     /// it can be picked up and set down again in the middle of a drag. Lifts
     /// by hand took up to 2.3 s, and some more than 3.
-    var mouseLiftTimer: CFRunLoopTimer?
-    let mouseLiftHoldInterval: TimeInterval = 4.0
+    var liftTimer: CFRunLoopTimer?
+    let liftHoldInterval: TimeInterval = 4.0
+    /// When and where a side button last pressed Right Click.
+    var rightClickPress: (time: TimeInterval, location: CGPoint) = (0, .zero)
+    /// Slots a pen held as it left and hasn't reported since it came back.
+    var liftedSlots: UInt8 = 0
     /// When the hold began, so a pan it ends doesn't coast this much later.
-    var mouseLiftedAt: TimeInterval = 0
+    var liftedAt: TimeInterval = 0
 
     /// Armed by a weak frame at the edge of range, cancelled by any pen
     /// report: a tablet that goes quiet after weak frames has left without
@@ -945,7 +949,7 @@ final class InputInjector: @unchecked Sendable {
         // report), this much pen silence is proof, so force the exit. It gates on
         // pen idleness, not general idleness, because touch frames kept the
         // general timer fresh and once hid a stuck pen for a whole session.
-        if self.lastProximity, self.mouseLiftTimer == nil, penIdleInterval > Self.stuckProximityTimeout,
+        if self.lastProximity, self.liftTimer == nil, penIdleInterval > Self.stuckProximityTimeout,
             let snap = self.injectionSnapshot
         {
             injectLog.notice("leak-watchdog: forcing stuck pen-proximity exit (pen idle \(Int(penIdleInterval))s)")
@@ -1102,7 +1106,7 @@ final class InputInjector: @unchecked Sendable {
             fireButtonAction(tool.penButton5Binding, down: btn5Now, at: loc,
                              snapshot: snap, settings: settings)
         }
-        endMouseLiftIfReleased()
+        endLiftIfReleased()
     }
 
     // MARK: - Finger-touch state (injection in InputInjector+Touch.swift)
