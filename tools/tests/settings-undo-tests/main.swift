@@ -468,6 +468,19 @@ MainActor.assumeIsolated {
                     "Right Ring: \(right[0].functionName)", "the right ring's key names its mode")
     }
 
+    // Pens differ in movement once one has its own mode, in whatever profile
+    // is in effect; a pen without one reads the tablet's.
+    do {
+        let s = fresh(), pens = ["0xA1", "0xB2", "stylus"]
+        s.activeTool = s.toolSettings(forID: "0xA1")
+        expect(!s.pensDifferInMovement(pens), "pens with no mode of their own agree")
+        s.toolSettings(forID: "0xB2").relativeCursorMovement = true
+        expect(s.pensDifferInMovement(pens), "a relative pen differs from the absolute one in use")
+        expect(!s.pensDifferInMovement(["0xA1", "stylus"]), "the others still agree")
+        s.activeTool = s.toolSettings(forID: "0xB2")
+        expect(s.pensDifferInMovement(pens), "and the absolute ones from it")
+    }
+
     // 12e. A display picked, then Toggle Display pressed: undo keeps the
     // display's index and UUID together.
     do {

@@ -100,6 +100,10 @@ struct InjectionSnapshot: Sendable, Equatable {
     var touchAreaWidth: Double
     var touchAreaHeight: Double
 
+    /// This tablet's pens don't all move the cursor the same way, so one that
+    /// arrives waits for its own settings; see `InputInjector.awaitsPen`.
+    var pensDifferInMovement = false
+
     /// Value-typed copy of the @MainActor `ToolSettings` instance.
     /// Includes the precomputed pressure LUT so HIDThread doesn't reach back into
     /// the live `ToolSettings` reference (which is owned by the main actor).

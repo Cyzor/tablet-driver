@@ -147,6 +147,18 @@ final class TabletSettings: ObservableObject {
         return ts
     }
 
+    /// Whether any of `pens`, by tool ID, reads another movement mode than the
+    /// pen in use, in the profile and app in effect.
+    func pensDifferInMovement(_ pens: [String]) -> Bool {
+        let key = SettingKey.relativeCursorMovement, current = activeTool.relativeCursorMovement
+        let layers = arrangement(override: effectiveOverride, profile: activeProfile)
+        return pens.contains { id in
+            let pen = ["stylus", "eraser"].contains(id) ? nil : id
+            let stored = store.rules.penLayers(for: key.name, in: layers, pen: pen).first { ud.object(forKey: $0 + key.name) != nil }
+            return (stored.map { ud.bool(forKey: $0 + key.name) } ?? key.defaultBool) != current
+        }
+    }
+
     // The tool seen last on this tablet. The panes open on its own settings,
     // since editing the tablet-wide ones it overrides would change nothing.
     private var lastToolIDKey: String { devicePrefix + "_lastToolID" }

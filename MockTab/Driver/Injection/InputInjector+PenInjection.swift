@@ -20,6 +20,7 @@ extension InputInjector {
         rearmWatchdog()
         lastPenInjectCallAt = ProcessInfo.processInfo.systemUptime
         TouchPipelineProbe.note { $0.framesPenDelivered += 1 }
+        if !point.inProximity { toolIsNamed = false }
         let sample = PenState.Sample(
             inRange: point.inProximity, weak: point.weakSignal, eraser: point.eraser,
             rawPressure: point.pressure, tilt: Swift.max(abs(point.tiltX), abs(point.tiltY)),
@@ -39,6 +40,7 @@ extension InputInjector {
             commitProximityExit(snap: snap)
             return
         }
+        if awaitsPen(point, snap: snap) { return }
         // A report that repeats a mouse's buttons starts the lifted mouse's
         // hold. Nothing else in it is news: after the hold, a button it names
         // is long released, and must not press again.
@@ -835,6 +837,8 @@ extension InputInjector {
         releaseTouch(snapshot: snap)
         if lastProximity { FlightRecorder.shared.note(String(format: "pen leaves range: tablet disconnected (0x%04X)", deviceProductID)) }
         commitProximityExit(snap: snap)
+        // A new connection names its pen again.
+        toolIsNamed = false
         // See releaseHeldStateForToolChange.
         if panMomentumTail.isRunning || touchMomentumTail.isRunning {
             TouchPipelineProbe.note { $0.momentumTailsStoppedOnDisconnect += 1 }
@@ -860,13 +864,43 @@ extension InputInjector {
         releaseSharedAuxModifiers()
     }
 
+    /// Whether an arriving pen, only hovering, should wait for its settings;
+    /// see `penWait`. A press never waits.
+    private func awaitsPen(_ point: TabletPoint, snap: InjectionSnapshot) -> Bool {
+        guard snap.pensDifferInMovement, point.inProximity, !lastProximity,
+            toolSettingsPending || (namesPenLate && !toolIsNamed),
+            point.pressure == 0, !point.penButton1, !point.penButton2, !point.penButton3, !point.mouseMiddleButton
+        else {
+            penWaitBegan = 0
+            return false
+        }
+        // After a silence it's another approach, whose wait starts over.
+        if penWaitBegan == 0 || lastPenInjectCallAt - penWaitLastReport > Self.weakSignalSilence {
+            penWaitBegan = lastPenInjectCallAt
+        }
+        penWaitLastReport = lastPenInjectCallAt
+        return lastPenInjectCallAt - penWaitBegan < Self.penWait
+    }
+
+    /// Main looked up the settings of the tool that entered.
+    func takeToolSettings(_ tool: InjectionSnapshot.Tool, for identity: ToolIdentity) {
+        ThreadContract.expectPenThread()
+        guard !pen.isNewTool(code: identity.toolCode, serial: identity.serial) else { return }
+        injectionSnapshot?.activeTool = tool
+        toolSettingsPending = false
+    }
+
     /// A tool came into range, or its identity arrived after it did. Set
     /// synchronously, since pen points inject inline on this thread, and
     /// `postProximityEvent` reads the tool code.
     func enterTool(_ identity: ToolIdentity) {
         ThreadContract.expectPenThread()
         // Another tool ends the drag of a mouse lifted off the tablet.
-        if pen.isNewTool(code: identity.toolCode, serial: identity.serial) { endMouseLift() }
+        if pen.isNewTool(code: identity.toolCode, serial: identity.serial) {
+            endMouseLift()
+            toolSettingsPending = true
+        }
+        toolIsNamed = true
         // Before the new tool's first point, which can press a button.
         if pen.isAnotherPen(
             code: identity.toolCode, isArtPen: { ToolCatalog.toolType(forToolCode: $0) == .artPen })

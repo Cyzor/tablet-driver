@@ -1251,6 +1251,23 @@ final class InputInjector: @unchecked Sendable {
     /// `.spanDisplaysToggle` counterpart of `displayToggleForwarder`.
     var spanDisplaysForwarder: (() -> Void)?
 
+    /// Where pens differ in movement mode, one that arrives hovering waits to
+    /// be named and for main to look up its settings: the last pen's would put
+    /// the cursor where that pen's mode does. A PTK-870 names a pen 24 to
+    /// 53 ms after sensing it, and main answers in about 6 ms.
+    static let penWait: TimeInterval = 0.1
+    /// When the pen now arriving began to wait, and its latest report; 0 when
+    /// none is.
+    var penWaitBegan: TimeInterval = 0
+    var penWaitLastReport: TimeInterval = 0
+    /// Senses a pen before naming it, and names it again at each approach. Other
+    /// tablets name a pen first, and may not repeat one that comes back.
+    private(set) lazy var namesPenLate = WacomDeviceRegistry.spec(for: deviceProductID)?.format == .intuosV3
+    /// The tablet has named the tool since it last reported one leaving.
+    var toolIsNamed = false
+    /// Main hasn't answered for the tool that entered last.
+    var toolSettingsPending = false
+
     /// Told that the pen or mouse left range, however it left: some exits come
     /// from a timer, with no report for main to see. Called on HIDThread.
     var leftRangeHandler: (() -> Void)?

@@ -299,7 +299,10 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         context.settings.noteLastTool(id: settingsID, toolCode: identity.toolCode)
         // Reassigning the same tool would reload all its settings.
         if context.activeTool !== toolSets { context.activeTool = toolSets }
+        // Sent along at once: the snapshot follows a run loop turn later, and
+        // not while a menu or slider is tracking.
         if context.settings.activeTool !== toolSets { context.settings.activeTool = toolSets }
+        let toolSnapshot = toolSets.injectionSnapshot()
         // Settings must resolve here — the lookup needs the registry and
         // settings store, neither reachable from HIDThread. Arriving late
         // affects only tuning, not tool recognition. The injector takes
@@ -310,6 +313,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         let injector = context.injector
         HIDThread.shared.perform {
             injector.activeToolSettings = toolSets
+            injector.takeToolSettings(toolSnapshot, for: identity)
         }
         if context.activeToolID != toolID { context.activeToolID = toolID }
     }

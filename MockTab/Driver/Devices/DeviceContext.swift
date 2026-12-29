@@ -628,7 +628,7 @@ final class DeviceContext: ObservableObject, Identifiable {
     func observeInjectionSnapshot() {
         // Seed at once. Only on HIDThread: reports may already be arriving,
         // and a write from main could tear the snapshot mid-read.
-        let initial = settings.makeInjectionSnapshot(pairedProductID: pairedProductID)
+        let initial = makeInjectionSnapshot()
         let injectorRef = injector
         HIDThread.shared.perform {
             injectorRef.injectionSnapshot = initial
@@ -637,7 +637,7 @@ final class DeviceContext: ObservableObject, Identifiable {
 
         let rebuild: () -> Void = { [weak self] in
             guard let self else { return }
-            let snap = self.settings.makeInjectionSnapshot(pairedProductID: self.pairedProductID)
+            let snap = self.makeInjectionSnapshot()
             let injectorRef = self.injector
             HIDThread.shared.perform {
                 injectorRef.injectionSnapshot = snap
@@ -684,6 +684,15 @@ final class DeviceContext: ObservableObject, Identifiable {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.pushDeviceDisplayState() }
             .store(in: &snapshotCancellables)
+    }
+
+    private func makeInjectionSnapshot() -> InjectionSnapshot {
+        var snapshot = settings.makeInjectionSnapshot(pairedProductID: pairedProductID)
+        // An eraser end uses its pen's settings.
+        let pens = DeviceRegistry.shared.tools(for: instanceKey).filter { !$0.isMouse }
+            .map { DeviceRegistry.tipSiblingID(of: $0.id) ?? $0.id }
+        snapshot.pensDifferInMovement = settings.pensDifferInMovement(pens)
+        return snapshot
     }
 
     /// Drops the `observeRingLED()` / `observeInjectionSnapshot()` subscriptions
