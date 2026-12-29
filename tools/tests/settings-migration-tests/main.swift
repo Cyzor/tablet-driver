@@ -404,6 +404,31 @@ do {
         let next = launch(suite, defaults) { copies += 1; return true }
         expect(!next.again && next.result == nil && copies == 1, "downgrade \(round): the next launch does nothing")
     }
+    // A pen's own copies of settings 0.6.2 kept on the tablet go, at any
+    // depth, so they don't cover what it showed or was set to there.
+    for name in SettingKey.oncePerTablet.map(\.name) where name != SettingKey.doubleClickTravel.name {
+        let t = "device-0x357.", id = "00000000-0000-0000-0000-0000000000AB"
+        func list(_ v: [[String: Any]]) -> Data { try! JSONSerialization.data(withJSONObject: v) }
+        let v: (tablet: Any, profile: Any, pen: Any) =
+            SettingKey.named(name)?.defaultValue?.plain is Bool ? (false, false, true) : (5.0, 8.0, 3.0)
+        let paths = ["", "appOverride-com.a.tool-b.", "preset-\(id).", "preset-\(id).appOverride-com.a.tool-b."]
+        var d: [String: Any] = [
+            t + "_presets": list([["id": id, "name": "A", "overriddenKeys": [name]]]),
+            t + "_appOverrides": list([["bundleID": "com.a.tool-b", "appName": "B", "overriddenKeys": [name]]]),
+            t + "_activeProfile": id, SettingsMigration.layoutKey: SettingsMigration.currentLayout,
+            SettingsBackup.lastBuildKey: "0.6.2",
+            t + name: v.tablet, "\(t)preset-\(id).\(name)": v.profile,
+        ]
+        for path in paths { d["\(t)\(path)tool-0xAB.\(name)"] = v.pen }
+        d["\(t)appOverride-com.a.tool-b.\(name)"] = v.profile
+        defaults.removePersistentDomain(forName: suite)
+        defaults.setPersistentDomain(d, forName: suite)
+        expect(launch(suite, defaults).again, "\(name): migrates again")
+        let applied = defaults.persistentDomain(forName: suite) ?? [:]
+        expect(!applied.keys.contains { $0.contains("tool-0xAB") }, "\(name): the pen's copies go")
+        expect(equal(applied["\(t)preset-\(id).\(name)"], v.profile), "\(name): the profile's value stays")
+        expect(equal(applied["\(t)appOverride-com.a.tool-b.\(name)"], v.profile), "\(name): the app's value stays")
+    }
     // A build with layouts ran last, or none was recorded: nothing to do.
     let migrated = SettingsMigration.migrate(generated()).domain
     for previous in [nil, "0.6.2-snapshot-20261203T1459Z", "0.6.3"] {

@@ -343,6 +343,12 @@ private struct LegacyTablet {
                 report.count("retired values removed")
                 continue
             }
+            // Only builds with layouts give a pen its own, at any depth.
+            if SettingKey.oncePerTablet.contains(setting), isPenLayer(rest.dropLast(name.count)) {
+                out[key] = nil
+                report.count("non-pen values under a pen removed")
+                continue
+            }
             if let reason = unreadReason(rest: rest, name: name, group: SettingsMigration.group(of: setting)) {
                 out[key] = nil
                 report.count(reason)
@@ -426,6 +432,15 @@ private struct LegacyTablet {
     }
 
     func overridePrefixIn(_ profile: String, _ app: String) -> String { "\(profilePrefix(profile))appOverride-\(app)." }
+
+    /// Whether `path`, a layer within the tablet's settings, belongs to one pen.
+    func isPenLayer(_ path: Substring) -> Bool {
+        var path = path.dropLast()  // the dot before the setting's name
+        if path.hasPrefix("preset-") { path = path.drop { $0 != "." }.dropFirst() }
+        // A bundle ID has dots of its own.
+        if path.hasPrefix("appOverride-"), overrides[String(path.dropFirst("appOverride-".count))] != nil { return false }
+        return path.split(separator: ".").last?.hasPrefix("tool-") == true
+    }
 
     /// Why the legacy rules never read the value at `rest`, or nil when they did.
     func unreadReason(rest: String, name: String, group: SettingGroup) -> String? {
