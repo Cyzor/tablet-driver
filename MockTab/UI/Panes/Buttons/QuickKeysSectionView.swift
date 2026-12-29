@@ -130,7 +130,7 @@ struct QuickKeysSectionView: View {
                 ringSlotCount: ringSlotCount,
                 isRingActive: true,
                 activeSlotIndex: settings.touchRingActiveSlotIndex,
-                centerDown: lb.touchRingButtonDown,
+                centerDown: !muffled && lb.touchRingButtonDown,
                 showsDiagram: true,
                 actionBinding: slotActionBinding(at:),
                 speedBinding: slotSpeedBinding(at:),

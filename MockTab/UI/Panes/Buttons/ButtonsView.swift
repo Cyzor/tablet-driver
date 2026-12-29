@@ -460,12 +460,13 @@ struct ButtonsView: View {
             slots: slots,
             shownSlotCount: min(rotary.slots.count, ringSlotCount),
             ringSlotCount: ringSlotCount,
-            isRingActive: isActive,
+            // Another tablet's ring isn't this one's.
+            isRingActive: isActive && !liveInputMuffled,
             activeSlotIndex: activeIndex,
             // No physical center action on mechanical-dial hardware (see
             // `hasMechanicalDial`), so the diagram's center dot never lights
             // regardless of whatever `touchRingButtonDown` happens to read.
-            centerDown: hasMechanicalDial ? false : centerDown(physical, lb: liveButtons),
+            centerDown: hasMechanicalDial || liveInputMuffled ? false : centerDown(physical, lb: liveButtons),
             showsDiagram: showsDiagram,
             showsModeBadge: showsModeBadge,
             actionBinding: { self.slotActionBinding(control: control, at: shift == 0 ? $0 : saved($0)) },

@@ -333,6 +333,8 @@ extension ButtonsView {
                 nameLabel: DeviceNameLabel(
                     tabletManager: tabletManager, registry: registry,
                     instanceKey: companionContext?.instanceKey))
+                // Its input is always its own, even with the tablet away.
+                .environment(\.liveInputMuffled, false)
         }
     }
 

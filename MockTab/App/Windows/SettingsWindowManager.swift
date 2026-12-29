@@ -108,16 +108,27 @@ final class SettingsWindowManager: ObservableObject {
                 // Close any open window whose device has just become a
                 // claimed companion — devices enumerate one at a time, so a
                 // puck/dongle that arrived before its owning tablet got a
-                // window while momentarily unowned. The loop below then
-                // opens (or keeps) the owner's window in its place. An
+                // window while momentarily unowned, and a remembered remote
+                // can have one while it's away. The owner's window, which
+                // shows the companion's settings, takes its place. An
                 // ACK-40401 dongle window (only ever from an older build's
                 // saved state) is closed outright.
                 for wc in self.windows {
-                    if let pid = wc.productID,
-                        DeviceCompanions.isConnectedCompanion(
-                            productID: pid, connectedProductIDs: ids)
-                        || TabletManager.shared.isDongleRawProductID(pid)
+                    guard let pid = wc.productID else { continue }
+                    if let owner = DeviceCompanions.connectedCompanionOwner(
+                        forProductID: pid, connectedProductIDs: ids)
                     {
+                        let frame = wc.window?.frame, ownerKey = self.resolveKey(forProductID: owner)
+                        wc.window?.close()
+                        // Nothing opens in between the windows being restored.
+                        guard !self.isRestoring else { continue }
+                        if self.window(for: ownerKey) == nil {
+                            let new = self.makeWindow(instanceKey: ownerKey, frame: frame)
+                            new.prepareTab(at: SettingsWindowController.Tab.buttons.rawValue)
+                            self.saveWindowState()
+                        }
+                        self.frontExistingWindow(forProductID: owner)
+                    } else if TabletManager.shared.isDongleRawProductID(pid) {
                         wc.window?.close()
                     }
                 }
@@ -480,7 +491,8 @@ final class SettingsWindowManager: ObservableObject {
         // A companion's own window shouldn't be restored alongside its
         // owning tablet's — mirrors the live-connect suppression below.
         // Resolved against the saved set itself since actual connection
-        // state isn't known yet at launch.
+        // state isn't known yet at launch, so a remote that was away and had
+        // a window of its own beside its tablet's doesn't get it back.
         let savedProductIDs = entries.compactMap { savedKey($0)?.productID }
         // Restore at most one window per physical unit (claim-normalized, so
         // a pre-merge or pre-instance save holding two faces of what is now
