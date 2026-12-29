@@ -13774,6 +13774,40 @@
         }
       }
     },
+    "Force needed before the tip responds." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft, ab der die Spitze reagiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerza necesaria para que la punta responda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Force nécessaire pour que la pointe réagisse."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forza necessaria perché la punta risponda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペン先が反応するために必要な力。"
+          }
+        }
+      }
+    },
     "Found in this tablet's descriptor: report %@" : {
       "comment" : "Notice that the device mode init report ID was read from the device's own descriptor rather than guessed",
       "localizations" : {
@@ -18577,40 +18611,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "しまう"
-          }
-        }
-      }
-    },
-    "Minimum force required before the tip registers pressure or a click." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mindestkraft, die die Spitze benötigt, um Druck oder einen Klick zu registrieren."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuerza mínima necesaria para que la punta registre presión o un clic."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Force minimale avant que la pointe n’enregistre une pression ou un clic."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forza minima prima che la punta registri una pressione o un clic."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペン先が筆圧またはクリックを検出するために必要な最小の力。"
           }
         }
       }

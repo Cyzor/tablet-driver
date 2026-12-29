@@ -261,51 +261,31 @@ struct PenFeelView: View {
     @ViewBuilder
     private var pressureCurveSection: some View {
         Section {
-            PressureCurveCanvas(settings: settings, tool: tool)
-                .frame(height: 180)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+            HStack(alignment: .top, spacing: 16) {
+                PressureCurveCanvas(settings: settings, tool: tool)
+                    .frame(width: 168, height: 140)
+                    .background {
+                        // The same well as the configuration file's in Profiles.
+                        let well = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        well.fill(Color(NSColor.controlBackgroundColor))
+                        well.strokeBorder(Color(NSColor.separatorColor))
+                    }
 
-            HStack(spacing: 4) {
-                Button("Linear") {
-                    let tool = self.tool  // undo targets this pen, not whichever is active later
-                    let old = tool.pressureCurve
-                    tool.pressureCurve = .linear
-                    settings.recordToggle(String(localized: "Linear Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .linear) { tool.pressureCurve = $0 }
+                VStack(alignment: .leading, spacing: 0) {
+                    PressurePresetControl(tool: tool, choose: choosePreset)
+                    Spacer(minLength: 12)
+                    SettingSliderRow(
+                        "Click Threshold",
+                        value: pressureThresholdBinding,
+                        in: 0...0.5,
+                        valueText: pressureThresholdLabel,
+                        caption: "Force needed before the tip responds."
+                    )
+                    .help(
+                        "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor.")
                 }
-                .help(
-                    "Linear response. Equal pen force produces equal pressure output. Best for general use.")
-                Button("Soft") {
-                    let tool = self.tool  // undo targets this pen, not whichever is active later
-                    let old = tool.pressureCurve
-                    tool.pressureCurve = .soft
-                    settings.recordToggle(String(localized: "Soft Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .soft) { tool.pressureCurve = $0 }
-                }
-                .help(
-                    "Soft response. Light pressure reaches full output quickly. Good for loose, expressive work.")
-                Button("Firm") {
-                    let tool = self.tool  // undo targets this pen, not whichever is active later
-                    let old = tool.pressureCurve
-                    tool.pressureCurve = .firm
-                    settings.recordToggle(String(localized: "Firm Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane"), from: old, to: .firm) { tool.pressureCurve = $0 }
-                }
-                .help(
-                    "Firm response. It takes more force to reach full output. Good for precise detail work.")
             }
-            .buttonStyle(.bordered)
-            .appControlSize(.small)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 4, trailing: 8))
-
-            SettingSliderRow(
-                "Click Threshold",
-                value: pressureThresholdBinding,
-                in: 0...0.5,
-                valueText: pressureThresholdLabel,
-                caption: "Minimum force required before the tip registers pressure or a click."
-            )
-            .help(
-                "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor.")
+            .padding(.vertical, 4)
         } header: {
             // The pen's name heads the whole pane, so it sits above the first title.
             VStack(alignment: .leading, spacing: 14) {
@@ -315,6 +295,14 @@ struct PenFeelView: View {
                 Text("Pressure").appFont(.headline)
             }
         }
+    }
+
+    private func choosePreset(_ preset: PressurePreset) {
+        let tool = self.tool  // undo targets this pen, not whichever is active later
+        let old = tool.pressureCurve
+        guard old != preset.curve else { return }
+        tool.pressureCurve = preset.curve
+        settings.recordToggle(preset.undoName, from: old, to: preset.curve) { tool.pressureCurve = $0 }
     }
 
     // MARK: - Reset to Defaults
@@ -567,6 +555,93 @@ struct PenFeelView: View {
     }
 }
 
+// MARK: - Pressure presets
+
+private enum PressurePreset: CaseIterable {
+    case soft, linear, firm
+
+    var curve: BezierCurve {
+        switch self {
+        case .soft: return .soft
+        case .linear: return .linear
+        case .firm: return .firm
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .soft: return String(localized: "Soft", comment: "Pressure curve preset button — soft response")
+        case .linear: return String(localized: "Linear", comment: "Pressure curve preset button — linear response")
+        case .firm: return String(localized: "Firm", comment: "Pressure curve preset button — firm response")
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .soft:
+            return String(
+                localized: "Soft response. Light pressure reaches full output quickly. Good for loose, expressive work.",
+                comment: "Tooltip on the Soft pressure curve button")
+        case .linear:
+            return String(
+                localized: "Linear response. Equal pen force produces equal pressure output. Best for general use.",
+                comment: "Tooltip on the Linear pressure curve button")
+        case .firm:
+            return String(
+                localized: "Firm response. It takes more force to reach full output. Good for precise detail work.",
+                comment: "Tooltip on the Firm pressure curve button")
+        }
+    }
+
+    var undoName: String {
+        switch self {
+        case .soft: return String(localized: "Soft Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane")
+        case .linear: return String(localized: "Linear Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane")
+        case .firm: return String(localized: "Firm Curve", comment: "Undo action name: pressure curve preset in the Pen Feel pane")
+        }
+    }
+}
+
+/// Highlights the preset in use, or none for a curve shaped by hand. AppKit's
+/// control, because a SwiftUI segmented picker has no tooltip per segment.
+private struct PressurePresetControl: NSViewRepresentable {
+    @ObservedObject var tool: ToolSettings
+    let choose: (PressurePreset) -> Void
+
+    @Environment(\.textScale) private var textScale
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let presets = PressurePreset.allCases
+        let control = NSSegmentedControl(
+            labels: presets.map(\.title), trackingMode: .selectOne,
+            target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
+        control.segmentDistribution = .fillEqually
+        for (i, preset) in presets.enumerated() { control.setToolTip(preset.help, forSegment: i) }
+        control.setAccessibilityLabel(
+            String(localized: "Pressure Curve", comment: "Undo action name: pressure curve change"))
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.choose = choose
+        control.font = .systemFont(ofSize: NSFont.systemFontSize * textScale)
+        // -1 clears the selection.
+        control.selectedSegment = PressurePreset.allCases.firstIndex { $0.curve == tool.pressureCurve } ?? -1
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var choose: ((PressurePreset) -> Void)?
+
+        @objc func clicked(_ sender: NSSegmentedControl) {
+            let presets = PressurePreset.allCases
+            guard presets.indices.contains(sender.selectedSegment) else { return }
+            choose?(presets[sender.selectedSegment])
+        }
+    }
+}
+
 // MARK: - Pressure Curve Canvas (extracted for clarity)
 
 private enum PressureCurvePoint { case p1, p2 }
@@ -589,14 +664,15 @@ private struct PressureCurveCanvas: View {
 
     var body: some View {
         GeometryReader { geo in
-            let size = geo.size
+            // Inset, so a handle on the edge shows whole.
+            let plot = CGRect(origin: .zero, size: geo.size).insetBy(dx: 10, dy: 10)
             // Read here so a drag redraws; the drawing closure alone isn't tracked.
             let _ = shownCurve
             CGCanvas { ctx, _ in
-                drawGrid(ctx: ctx, size: size)
-                drawThreshold(ctx: ctx, size: size)
-                drawCurve(ctx: ctx, size: size)
-                drawHandles(ctx: ctx, size: size)
+                drawGrid(ctx: ctx, plot: plot)
+                drawThreshold(ctx: ctx, plot: plot)
+                drawCurve(ctx: ctx, plot: plot)
+                drawHandles(ctx: ctx, plot: plot)
             }
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -605,7 +681,7 @@ private struct PressureCurveCanvas: View {
                             // First drag event on a handle — capture snapshot for undo
                             pressureCurveSnapshot = tool.pressureCurve
                         }
-                        handle(drag: v, size: size)
+                        handle(drag: v, plot: plot)
                     }
                     .onEnded { _ in
                         // Register one undo entry for the entire drag
@@ -709,15 +785,15 @@ private struct PressureCurveCanvas: View {
 
     // MARK: - Drawing helpers
 
-    private func drawGrid(ctx: CGCanvas.Context, size: CGSize) {
-        var path = Path()
+    private func drawGrid(ctx: CGCanvas.Context, plot: CGRect) {
+        var path = Path(plot)
         for i in 1..<4 {
-            let x = size.width * Double(i) / 4
-            let y = size.height * Double(i) / 4
-            path.move(to: CGPoint(x: x, y: 0))
-            path.addLine(to: CGPoint(x: x, y: size.height))
-            path.move(to: CGPoint(x: 0, y: y))
-            path.addLine(to: CGPoint(x: size.width, y: y))
+            let x = plot.minX + plot.width * Double(i) / 4
+            let y = plot.minY + plot.height * Double(i) / 4
+            path.move(to: CGPoint(x: x, y: plot.minY))
+            path.addLine(to: CGPoint(x: x, y: plot.maxY))
+            path.move(to: CGPoint(x: plot.minX, y: y))
+            path.addLine(to: CGPoint(x: plot.maxX, y: y))
         }
         ctx.stroke(path, with: .color(.secondary.opacity(0.2)), lineWidth: 0.5)
     }
@@ -740,18 +816,18 @@ private struct PressureCurveCanvas: View {
 
     /// Shades the dead zone — the same idea as Wacom's "click threshold"
     /// triangle marker on its pressure curve UI.
-    private func drawThreshold(ctx: CGCanvas.Context, size: CGSize) {
+    private func drawThreshold(ctx: CGCanvas.Context, plot: CGRect) {
         guard tool.pressureThreshold > 0 else { return }
-        let x = effectiveOnset * size.width
-        let rect = CGRect(x: 0, y: 0, width: x, height: size.height)
+        let x = plot.minX + effectiveOnset * plot.width
+        let rect = CGRect(x: plot.minX, y: plot.minY, width: x - plot.minX, height: plot.height)
         ctx.fill(Path(rect), with: .color(.secondary.opacity(0.12)))
         var line = Path()
-        line.move(to: CGPoint(x: x, y: 0))
-        line.addLine(to: CGPoint(x: x, y: size.height))
+        line.move(to: CGPoint(x: x, y: plot.minY))
+        line.addLine(to: CGPoint(x: x, y: plot.maxY))
         ctx.stroke(line, with: .color(.secondary.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
     }
 
-    private func drawCurve(ctx: CGCanvas.Context, size: CGSize) {
+    private func drawCurve(ctx: CGCanvas.Context, plot: CGRect) {
         var path = Path()
         let curve = shownCurve
         // Mirrors ToolSettings.buildLUT: flat at zero through the dead zone,
@@ -759,23 +835,27 @@ private struct PressureCurveCanvas: View {
         // from the origin would show the tip responding inside a region where
         // the LUT actually outputs nothing.
         let t = Swift.min(Swift.max(tool.pressureThreshold, 0), 0.95)
-        path.move(to: toCanvas(x: 0, y: 0, size: size))
-        if t > 0 { path.addLine(to: toCanvas(x: t, y: 0, size: size)) }
+        path.move(to: toCanvas(x: 0, y: 0, plot: plot))
+        if t > 0 { path.addLine(to: toCanvas(x: t, y: 0, plot: plot)) }
         // 32-segment polyline approximation of the bezier.
         for i in 1...32 {
             let s = Double(i) / 32.0
-            path.addLine(to: toCanvas(x: t + s * (1 - t), y: curve.evaluate(s), size: size))
+            path.addLine(to: toCanvas(x: t + s * (1 - t), y: curve.evaluate(s), plot: plot))
         }
+        var area = path
+        area.addLine(to: toCanvas(x: 1, y: 0, plot: plot))
+        area.closeSubpath()
+        ctx.fill(area, with: .color(accent.opacity(0.15)))
         ctx.stroke(
             path, with: .color(accent), style: StrokeStyle(lineWidth: 2, lineCap: .round))
     }
 
-    private func drawHandles(ctx: CGCanvas.Context, size: CGSize) {
+    private func drawHandles(ctx: CGCanvas.Context, plot: CGRect) {
         let curve = shownCurve
-        let p0 = toCanvas(x: 0, y: 0, size: size)
-        let p1 = toCanvas(x: curve.p1.x, y: curve.p1.y, size: size)
-        let p2 = toCanvas(x: curve.p2.x, y: curve.p2.y, size: size)
-        let p3 = toCanvas(x: 1, y: 1, size: size)
+        let p0 = toCanvas(x: 0, y: 0, plot: plot)
+        let p1 = toCanvas(x: curve.p1.x, y: curve.p1.y, plot: plot)
+        let p2 = toCanvas(x: curve.p2.x, y: curve.p2.y, plot: plot)
+        let p3 = toCanvas(x: 1, y: 1, plot: plot)
 
         // Guide lines from anchors to control points
         var guides = Path()
@@ -796,15 +876,15 @@ private struct PressureCurveCanvas: View {
 
     // MARK: - Drag handling
 
-    private func handle(drag: DragGesture.Value, size: CGSize) {
-        let pt = fromCanvas(drag.location, size: size)
+    private func handle(drag: DragGesture.Value, plot: CGRect) {
+        let pt = fromCanvas(drag.location, plot: plot)
 
         let p1Canvas = toCanvas(
             x: shownCurve.p1.x,
-            y: shownCurve.p1.y, size: size)
+            y: shownCurve.p1.y, plot: plot)
         let p2Canvas = toCanvas(
             x: shownCurve.p2.x,
-            y: shownCurve.p2.y, size: size)
+            y: shownCurve.p2.y, plot: plot)
 
         let hitRadius: Double = 16
         if !draggingP1 && !draggingP2 {
@@ -832,14 +912,14 @@ private struct PressureCurveCanvas: View {
     // MARK: - Coordinate utilities
 
     /// Map curve space [0,1]² → canvas pixels. Y axis is flipped (0 = bottom).
-    private func toCanvas(x: Double, y: Double, size: CGSize) -> CGPoint {
-        CGPoint(x: x * size.width, y: (1 - y) * size.height)
+    private func toCanvas(x: Double, y: Double, plot: CGRect) -> CGPoint {
+        CGPoint(x: plot.minX + x * plot.width, y: plot.minY + (1 - y) * plot.height)
     }
 
-    private func fromCanvas(_ pt: CGPoint, size: CGSize) -> CGPoint {
+    private func fromCanvas(_ pt: CGPoint, plot: CGRect) -> CGPoint {
         CGPoint(
-            x: Swift.min(Swift.max(pt.x / size.width, 0), 1),
-            y: Swift.min(Swift.max(1 - pt.y / size.height, 0), 1))
+            x: Swift.min(Swift.max((pt.x - plot.minX) / plot.width, 0), 1),
+            y: Swift.min(Swift.max(1 - (pt.y - plot.minY) / plot.height, 0), 1))
     }
 
     private func dist(_ a: CGPoint, _ b: CGPoint) -> Double {
