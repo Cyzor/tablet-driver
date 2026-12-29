@@ -97,7 +97,7 @@ extension DisplayView {
                 if auxSpec?.format == .expressKeyRemote {
                     // Its firmware owns the ring button, so only keys count.
                     rows += (auxKeys + aux.settings.bezelButtonBindings.prefix(1)).enumerated().map { slot, binding in
-                        (binding, { qualified(device, ButtonsView.remoteKeyLabel(slot: slot)) })
+                        (binding, { qualified(device, ButtonsView.remoteKeyName(slot: slot)) })
                     }
                 } else {
                     let keyCount = QuickKeysSectionView.keyCount(auxSpec)

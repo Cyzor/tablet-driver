@@ -551,30 +551,32 @@ extension ButtonsView {
         return (side, label)
     }
 
-    // ExpressKey Remote slots in hardware order. Indices follow libwacom's
-    // layout (wire bit N+1 → key N; bit 0 is the ring toggle). Slot 16
-    // arrives past the 16 express-key slots, in bezel binding 0.
-    static let remoteRingKeySlots = [1, 2, 0, 3, 4]
-    static let remoteOuterLeftSlots = [5, 8, 11, 15]
-    static let remoteOuterRightSlots = [7, 10, 13, 16]
-    static let remoteInnerSlots = [6, 9, 12, 14]
+    // ExpressKey Remote slots by group, numbered as the drawing shows them,
+    // ring at the right: the ring's keys clockwise from the top, the outer
+    // ones along the top and then the bottom, as on Quick Keys. The groups are
+    // Wacom's; nobody names the keys. Indices follow libwacom's layout (wire
+    // bit N+1 → key N; bit 0 is the ring toggle). Slot 16 arrives past the 16
+    // express-key slots, in bezel binding 0.
+    static let remoteRingKeySlots = [0, 1, 2, 3, 4]
+    static let remoteOuterKeySlots = [15, 11, 8, 5, 16, 13, 10, 7]
+    static let remoteInnerKeySlots = [14, 12, 9, 6]
 
+    /// A key's label in its group's section.
     static func remoteKeyLabel(slot: Int) -> String {
-        switch slot {
-        case 0: return String(localized: "Left", comment: "Left touch strip row label")
-        case 1: return String(localized: "Top Left", comment: "ExpressKey Remote key position")
-        case 2: return String(localized: "Top Right", comment: "ExpressKey Remote key position")
-        case 3: return String(localized: "Right", comment: "Right touch strip row label")
-        case 4: return String(localized: "Bottom", comment: "ExpressKey Remote key position")
-        default: break
+        let group = [remoteRingKeySlots, remoteOuterKeySlots, remoteInnerKeySlots].first { $0.contains(slot) }
+        let n = (group?.firstIndex(of: slot) ?? 0) + 1
+        return String(localized: "Key \(n)", comment: "Express key N label, e.g. 'Key 1'")
+    }
+
+    /// A key's name where its section doesn't say which group it's in.
+    static func remoteKeyName(slot: Int) -> String {
+        if let n = remoteRingKeySlots.firstIndex(of: slot) {
+            return String(localized: "Ring Key \(n + 1)", comment: "ExpressKey Remote: a key around the touch ring, outside its section")
         }
-        if let n = remoteOuterLeftSlots.firstIndex(of: slot) {
-            return String(localized: "Left \(n + 1)", comment: "ExpressKey Remote outer key, left column, top to bottom")
+        if let n = remoteOuterKeySlots.firstIndex(of: slot) {
+            return String(localized: "Outer Key \(n + 1)", comment: "ExpressKey Remote: one of the outer keys, outside its section")
         }
-        if let n = remoteOuterRightSlots.firstIndex(of: slot) {
-            return String(localized: "Right \(n + 1)", comment: "ExpressKey Remote outer key, right column, top to bottom")
-        }
-        let n = remoteInnerSlots.firstIndex(of: slot) ?? 0
-        return String(localized: "Key \(n + 1)", comment: "Express key N label, e.g. 'Key 1'")
+        let n = (remoteInnerKeySlots.firstIndex(of: slot) ?? 0) + 1
+        return String(localized: "Inner Key \(n)", comment: "ExpressKey Remote: one of the inner keys, outside its section")
     }
 }

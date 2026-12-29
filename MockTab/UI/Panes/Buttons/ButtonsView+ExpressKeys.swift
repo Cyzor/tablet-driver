@@ -114,7 +114,7 @@ extension ButtonsView {
             TabletDiagramView(figure: .remote(.expressKeyRemote), lit: diagramLit(lb), enabled: diagramEnabled,
                               onTap: { diagramTap($0) }, rowID: rowID)
                 .frame(maxWidth: .infinity)
-                .frame(height: 196)
+                .frame(height: 130)
                 .listRowInsets(EdgeInsets(top: 14, leading: 8, bottom: 14, trailing: 8))
                 .listRowBackground(Color.clear)
         } header: {
@@ -127,11 +127,11 @@ extension ButtonsView {
         }
         .alignsButtonLabels()
         Section("Outer Keys") {
-            ForEach(Self.remoteOuterLeftSlots + Self.remoteOuterRightSlots, id: \.self) { remoteKeyRow($0, lb: lb) }
+            ForEach(Self.remoteOuterKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
         Section("Inner Keys") {
-            ForEach(Self.remoteInnerSlots, id: \.self) { remoteKeyRow($0, lb: lb) }
+            ForEach(Self.remoteInnerKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
     }
@@ -142,9 +142,9 @@ extension ButtonsView {
     func remoteKeyRow(_ index: Int, lb: LiveButtonState) -> some View {
         let label = Self.remoteKeyLabel(slot: index)
         if index < 16 {
-            expressKeyRow(index: index, label: label, undoName: label, lb: lb)
+            expressKeyRow(index: index, label: label, undoName: Self.remoteKeyName(slot: index), lb: lb)
         } else {
-            bezelButtonRow(index: 0, label: label, lb: lb)
+            bezelButtonRow(index: 0, label: label, undoName: Self.remoteKeyName(slot: index), lb: lb)
         }
     }
 
@@ -455,14 +455,14 @@ extension ButtonsView {
 
     /// `index` is the button's place, like `expressKeyRow`'s.
     @ViewBuilder
-    func bezelButtonRow(index: Int, label: String, lb: LiveButtonState) -> some View {
+    func bezelButtonRow(index: Int, label: String, undoName: String? = nil, lb: LiveButtonState) -> some View {
         let button = placed(.bezel(index)).index
         buttonRow(
             label,
             isActive: lb.bezelButtons[button],
             // Named like the row; slots can start past 0, as on the 22HD.
             binding: settings.recordingBinding(
-                label,
+                undoName ?? label,
                 get: { settings.bezelButtonBindings[button] },
                 set: { newValue in
                     var updated = settings.bezelButtonBindings

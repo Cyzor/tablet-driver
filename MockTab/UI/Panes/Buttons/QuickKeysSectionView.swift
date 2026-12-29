@@ -169,7 +169,7 @@ struct QuickKeysSectionView: View {
             figure: .remote(.quickKeys), lit: diagramLit, enabled: .max,
             onTap: tapDiagram, rowID: { RowID(target: $0) })
             .frame(maxWidth: .infinity)
-            .frame(height: 196)
+            .frame(height: 130)
             .listRowInsets(EdgeInsets(top: 14, leading: 8, bottom: 14, trailing: 8))
             .listRowBackground(Color.clear)
     }

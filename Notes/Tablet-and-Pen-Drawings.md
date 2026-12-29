@@ -1,7 +1,7 @@
 # Tablet and Pen Drawings
 
-MockTab draws tablets, pens, and mice as it runs, rather than loading a
-separate image for each model. Tablet drawings combine a body, an active
+MockTab draws tablets, pens, mice, and remotes as it runs, rather than
+loading a separate image for each model. Tablet drawings combine a body, an active
 area, and controls such as keys, rings, dials, and strips. Pen drawings
 combine a barrel, tip, buttons, and sometimes an eraser.
 
@@ -56,6 +56,7 @@ Most drawing code lives in `MockTab/Figures/`:
 - **New pen shape:** add a barrel to `PenRecipe.swift`, then match the pen
   to it in the `PenRecipe` extension in
   `MockTab/UI/Panes/Buttons/PenDiagramView.swift`.
+- **Wrong remote layout or highlight:** edit `RemoteFigure.swift`.
 
 ## Testing Changes
 

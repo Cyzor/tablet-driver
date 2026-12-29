@@ -288,7 +288,7 @@ struct TabletFigureControlsTests {
             : (0...16).map(RemoteFigure.remoteTarget) + [.ring(0), .ringCenter(0)]
         for scale in [1.0, 2.0] {
             for width in [516.0, 296, 297] {
-                let frame = CGRect(x: 2, y: 2, width: width, height: 192)
+                let frame = CGRect(x: 2, y: 2, width: width, height: 126)
                 let d = figure.drawing(in: frame, scale: scale)
                 #expect(Set(d.parts.compactMap(\.target)) == Set(targets) && d.parts.compactMap(\.target).count == targets.count)
                 #expect(frame.contains(d.body))
@@ -317,25 +317,32 @@ struct TabletFigureControlsTests {
         return CGPoint(x: (r.midX - d.body.minX) / d.body.width, y: (r.midY - d.body.minY) / d.body.height)
     }
 
-    @Test("Remote keys are numbered as the hardware numbers them")
+    @Test("Remote keys are numbered along the top, then the bottom, from the foot")
     func remoteKeyOrder() {
-        let frame = CGRect(x: 0, y: 0, width: 300, height: 192)
+        let frame = CGRect(x: 0, y: 0, width: 400, height: 126)
+        func check(_ d: RemoteFigure.Drawing, top: [ControlTarget], bottom: [ControlTarget]) {
+            for (keys, above) in [(top, true), (bottom, false)] {
+                let places = keys.map { place($0, in: d) }
+                #expect(places.allSatisfy { ($0.y < 0.5) == above })
+                #expect(zip(places, places.dropFirst()).allSatisfy { $0.x < $1.x })
+            }
+        }
         let quick = RemoteFigure.quickKeys.drawing(in: frame, scale: 2)
-        // With the dial at the top, keys 1 to 4 climb the left side and 5 to 8 the right.
-        for (keys, left) in [(0..<4, true), (4..<8, false)] {
-            let places = keys.map { place(.expressKey($0), in: quick) }
-            #expect(places.allSatisfy { ($0.x < 0.5) == left })
-            #expect(zip(places, places.dropFirst()).allSatisfy { $0.y > $1.y })
-        }
+        check(quick, top: (0..<4).map(ControlTarget.expressKey), bottom: (4..<8).map(ControlTarget.expressKey))
+        #expect(place(.dial(0), in: quick).x > 0.7)
+        // As `ButtonsView` lists them. By libwacom's letters, the outer keys
+        // are Q, M, J, G along the left side and R, O, L, I along the right.
         let remote = RemoteFigure.expressKeyRemote.drawing(in: frame, scale: 2)
-        // As `ButtonsView` lists them: left, inner, and right, top to bottom.
-        for column in [[5, 8, 11, 15], [6, 9, 12, 14], [7, 10, 13, 16]] {
-            let places = column.map { place(RemoteFigure.remoteTarget(slot: $0), in: remote) }
-            #expect(zip(places, places.dropFirst()).allSatisfy { $0.y < $1.y })
+        check(remote, top: [15, 11, 8, 5].map(RemoteFigure.remoteTarget), bottom: [16, 13, 10, 7].map(RemoteFigure.remoteTarget))
+        let inner = [14, 12, 9, 6].map { place(RemoteFigure.remoteTarget(slot: $0), in: remote) }
+        #expect(zip(inner, inner.dropFirst()).allSatisfy { $0.x < $1.x } && inner.allSatisfy { abs($0.y - 0.5) < 0.02 })
+        // Clockwise from the top.
+        let ring = place(.ring(0), in: remote)
+        let turns = (0..<5).map { slot in
+            let p = place(.expressKey(slot), in: remote)
+            let angle = atan2((p.y - ring.y) * remote.body.height, (p.x - ring.x) * remote.body.width) + .pi / 2
+            return angle < -0.01 ? angle + 2 * .pi : angle
         }
-        #expect(place(.expressKey(5), in: remote).x < 0.4)
-        #expect(place(.expressKey(7), in: remote).x > 0.6)
-        #expect(place(.expressKey(1), in: remote).x < 0.5 && place(.expressKey(2), in: remote).x > 0.5)
-        #expect(place(.expressKey(0), in: remote).x < 0.3 && place(.expressKey(3), in: remote).x > 0.7)
+        #expect(zip(turns, turns.dropFirst()).allSatisfy { $0 < $1 } && abs(turns[0]) < 0.05)
     }
 }

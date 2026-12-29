@@ -6,9 +6,10 @@ import CoreGraphics
 
 // MARK: - RemoteFigure
 
-/// A remote drawn standing up, its dial or ring at the top. The numbers come
-/// from the original artwork, 114 × 266 units: x runs outward from the
-/// remote's axis, and the left side mirrors the right.
+/// A remote drawn lying down, its dial or ring at the right, which is how
+/// Quick Keys are numbered. The numbers come from the original artwork, which
+/// stands up, 114 × 266 units: x runs outward from the remote's axis, and the
+/// left side mirrors the right. `Plot` turns it a quarter clockwise.
 enum RemoteFigure: Equatable {
     case quickKeys
     case expressKeyRemote
@@ -59,8 +60,7 @@ enum RemoteFigure: Equatable {
             Part(path: p.circle(45.98, 12.33), target: .ringCenter(0)),
             Part(path: p.annulus(45.98, 30.75, 12.33), target: .dial(0)),
         ]
-        // Keys are numbered with the dial at the right, 1 to 4 along the top
-        // and 5 to 8 along the bottom, so standing up they count from the foot.
+        // 1 to 4 run along the top and 5 to 8 along the bottom, from the foot.
         for (side, first) in [(-1.0, 0), (1.0, 4)] {
             for row in 0..<4 {
                 let path = p.box(side * inner, rows[row], side * outer, rows[row + 1], rounding: [
@@ -83,7 +83,8 @@ enum RemoteFigure: Equatable {
             Part(path: p.circle(ringY, hub), target: .ringCenter(0)),
             Part(path: p.annulus(ringY, ring, hub), target: .ring(0)),
         ]
-        // Left, right, and bottom take a quarter turn each; two keys share the top.
+        // In the artwork: left, right, and bottom take a quarter turn each,
+        // and two keys share the top.
         let around: [(slot: Int, from: Double, to: Double)] = [
             (0, 135, 225), (1, 225, 270), (2, 270, 315), (3, -45, 45), (4, 45, 135),
         ]
@@ -134,8 +135,9 @@ enum RemoteFigure: Equatable {
 
 // MARK: - Plot
 
-/// Turns the artwork's units into points. Edges land where a line centered on
-/// them covers whole pixels, the same distance out on either side.
+/// Turns the artwork's units into points, and the artwork a quarter clockwise,
+/// so its top is at the right. Edges land where a line centered on them covers
+/// whole pixels, the same distance out on either side.
 private struct Plot {
     /// The corners of a box, by which of its two sides they're on.
     enum Corner: CaseIterable { case innerTop, outerTop, innerBottom, outerBottom }
@@ -154,14 +156,14 @@ private struct Plot {
     init(rect: CGRect, scale: CGFloat) {
         self.scale = scale
         // Everything below is in pixels until stored.
-        let unit = min(rect.width / Self.width, rect.height / Self.height) * scale
+        let unit = min(rect.width / Self.height, rect.height / Self.width) * scale
         let line = max((2 * unit).rounded(), 1)
         half = line.truncatingRemainder(dividingBy: 2) == 0 ? 0 : 0.5
-        axis = (rect.midX * scale - half).rounded(.down) + half
+        axis = (rect.midY * scale - half).rounded(.down) + half
         let reach = (Self.width / 2 * unit - half).rounded(.down) + half
-        let tall = (Self.height * unit).rounded(.down)
-        let y = (rect.midY * scale - tall / 2).rounded()
-        body = CGRect(x: (axis - reach) / scale, y: y / scale, width: 2 * reach / scale, height: tall / scale)
+        let long = (Self.height * unit).rounded(.down)
+        let x = (rect.midX * scale - long / 2).rounded()
+        body = CGRect(x: x / scale, y: (axis - reach) / scale, width: long / scale, height: 2 * reach / scale)
         self.line = line / scale
         self.unit = unit / scale
     }
@@ -169,7 +171,7 @@ private struct Plot {
     private func point(_ x: Double, _ y: Double) -> CGPoint {
         let out = (abs(x) * unit * scale).rounded()
         let down = ((y - Self.top) * unit * scale - half).rounded() + half
-        return CGPoint(x: (axis + (x < 0 ? -out : out)) / scale, y: body.minY + down / scale)
+        return CGPoint(x: body.maxX - down / scale, y: (axis + (x < 0 ? -out : out)) / scale)
     }
 
     func path(_ build: (CGMutablePath, (Double, Double) -> CGPoint) -> Void) -> CGPath {
@@ -182,15 +184,16 @@ private struct Plot {
     /// A box from its inner side at `x0` to its outer side at `x1`.
     func box(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double,
              rounding corners: [Corner] = [], radius: Double = 0) -> CGPath {
-        let a = point(x0, y0), c = point(x1, y1)
-        let limit = min(abs(c.x - a.x) / 2, abs(c.y - a.y))
+        let innerTop = point(x0, y0), outerTop = point(x1, y0)
+        let outerBottom = point(x1, y1), innerBottom = point(x0, y1)
+        let limit = min(abs(outerTop.y - innerTop.y) / 2, abs(innerBottom.x - innerTop.x))
         func round(_ corner: Corner) -> CGFloat { corners.contains(corner) ? min(radius * unit, limit) : 0 }
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: a.x, y: (a.y + c.y) / 2))
-        path.addArc(tangent1End: a, tangent2End: CGPoint(x: c.x, y: a.y), radius: round(.innerTop))
-        path.addArc(tangent1End: CGPoint(x: c.x, y: a.y), tangent2End: c, radius: round(.outerTop))
-        path.addArc(tangent1End: c, tangent2End: CGPoint(x: a.x, y: c.y), radius: round(.outerBottom))
-        path.addArc(tangent1End: CGPoint(x: a.x, y: c.y), tangent2End: a, radius: round(.innerBottom))
+        path.move(to: CGPoint(x: (innerTop.x + innerBottom.x) / 2, y: innerTop.y))
+        path.addArc(tangent1End: innerTop, tangent2End: outerTop, radius: round(.innerTop))
+        path.addArc(tangent1End: outerTop, tangent2End: outerBottom, radius: round(.outerTop))
+        path.addArc(tangent1End: outerBottom, tangent2End: innerBottom, radius: round(.outerBottom))
+        path.addArc(tangent1End: innerBottom, tangent2End: innerTop, radius: round(.innerBottom))
         path.closeSubpath()
         return path
     }
@@ -207,9 +210,9 @@ private struct Plot {
         return path
     }
 
-    /// Part of an annulus, in degrees clockwise from the right.
+    /// Part of an annulus, in the artwork's degrees clockwise from its right.
     func sector(_ y: Double, _ outer: Double, _ inner: Double, from: Double, to: Double) -> CGPath {
-        let center = point(0, y), start = from * .pi / 180, end = to * .pi / 180
+        let center = point(0, y), start = (from + 90) * .pi / 180, end = (to + 90) * .pi / 180
         let path = CGMutablePath()
         path.addArc(center: center, radius: outer * unit, startAngle: start, endAngle: end, clockwise: false)
         path.addArc(center: center, radius: inner * unit, startAngle: end, endAngle: start, clockwise: true)
