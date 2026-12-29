@@ -699,7 +699,7 @@ final class TabletSettings: ObservableObject {
         didSet { saveRotaries() }
     }
 
-    /// Set from the device spec at connect time. Applying it must not count
+    /// Set from the device spec. Applying it must not count
     /// as an edit: a save would claim `rotariesJSON` for whatever app
     /// override is active.
     var controlsAreIndependent: Bool {

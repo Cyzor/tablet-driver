@@ -343,8 +343,8 @@ extension TabletSettings {
         return (layer.prefix, layer.seeds)
     }
 
-    /// Applies the tablet's rotary layout at connect time and reloads under
-    /// it; the stored blob's device prefix isn't known any earlier.
+    /// Applies the tablet's rotary layout, when its context is created and
+    /// again when it connects, and reloads under it.
     /// `seedFromSharedModes` is for touch-ring tablets, whose modes used to
     /// live in `touchRingSlots`.
     func applyRotaryHardware(

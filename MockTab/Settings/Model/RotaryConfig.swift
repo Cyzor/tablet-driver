@@ -60,7 +60,7 @@ struct RotarySet: Codable, Equatable {
     private(set) var controls: [RotaryConfig]
 
     /// Describes the hardware, not a user choice, so it's set from the spec
-    /// at connect time and never persisted — a stored copy could outlive a
+    /// and never persisted — a stored copy could outlive a
     /// registry fix or travel in a preset.
     var controlsAreIndependent: Bool
 

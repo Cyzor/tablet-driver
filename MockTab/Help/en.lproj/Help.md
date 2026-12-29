@@ -45,6 +45,8 @@ Turning the tablet moves each assignment to the key now in its place, in every p
 
 [penFeel]
 
+Each pen keeps its own settings.
+
 ## Pressure Curve
 
 Pull the curve up to make light strokes heavier, or down to need more force. Linear, Soft, and Firm are presets.
@@ -58,6 +60,14 @@ Evens out line width in slow, light strokes.
 ## Steadiness
 
 Reduces cursor wobble from hand tremor, at the cost of some lag.
+
+## Click Behavior
+
+**Require Contact** – Checked side-button actions wait for the tip to touch. Unchecked click actions also work while hovering, including drags.
+
+**Tip-up Assist** – Keeps fast strokes from breaking when the tip briefly lifts.
+
+**Drag Threshold** – Keeps a tap from turning into a small drag.
 
 ## Double-Click Distance
 
@@ -74,14 +84,6 @@ How close two taps must land to count as a double-click.
 ## Pan View
 
 **Speed**, **Reverse Direction**, and **Momentum Scrolling** set how content moves while you hold a Pan View button. Assign Pan View in the Buttons pane.
-
-## Click Behavior
-
-**Require Contact** – Checked side-button actions wait for the tip to touch. Unchecked click actions also work while hovering, including drags.
-
-**Tip-up Assist** – Keeps fast strokes from breaking when the tip briefly lifts.
-
-**Drag Threshold** – Keeps a tap from turning into a small drag.
 
 [buttons]
 

@@ -45,6 +45,8 @@ Ruotando la tavoletta, ogni assegnazione passa al tasto che ora ne occupa il pos
 
 [penFeel]
 
+Ogni penna mantiene le proprie impostazioni.
+
 ## Curva di pressione
 
 Alza la curva perché i tratti leggeri risultino più marcati, o abbassala per richiedere più forza. Lineare, Morbida e Rigida sono preimpostazioni.
@@ -58,6 +60,14 @@ Uniforma lo spessore nei tratti lenti e leggeri.
 ## Stabilizzazione
 
 Riduce il tremolio del cursore dovuto alla mano, al prezzo di un po’ di ritardo.
+
+## Comportamento del clic
+
+**Richiedi contatto** – Le azioni selezionate dei pulsanti laterali aspettano che la punta tocchi. Le azioni di clic non selezionate funzionano anche in prossimità, trascinamenti compresi.
+
+**Assistenza al sollevamento** – Evita che i tratti rapidi si interrompano quando la punta si solleva per un attimo.
+
+**Soglia di trascinamento** – Evita che un tocco diventi un piccolo trascinamento.
 
 ## Distanza del doppio clic
 
@@ -74,14 +84,6 @@ Quanto vicini devono cadere due tocchi per contare come doppio clic.
 ## Sposta vista
 
 **Velocità**, **Inverti direzione** e **Scorrimento con inerzia** stabiliscono come si muove il contenuto mentre tieni premuto un pulsante Sposta vista. Assegna Sposta vista nel pannello Pulsanti.
-
-## Comportamento del clic
-
-**Richiedi contatto** – Le azioni selezionate dei pulsanti laterali aspettano che la punta tocchi. Le azioni di clic non selezionate funzionano anche in prossimità, trascinamenti compresi.
-
-**Assistenza al sollevamento** – Evita che i tratti rapidi si interrompano quando la punta si solleva per un attimo.
-
-**Soglia di trascinamento** – Evita che un tocco diventi un piccolo trascinamento.
 
 [buttons]
 

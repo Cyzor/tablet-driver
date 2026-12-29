@@ -35482,36 +35482,36 @@
         }
       }
     },
-    "Works with pens that rotate, such as the Art Pen. Available once one is used on this tablet." : {
+    "Works with pens that rotate, such as the Art Pen. Available while one is in use." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für Stifte, die sich drehen lassen, etwa den Art Pen. Verfügbar, sobald einer an diesem Grafiktablett benutzt wurde."
+            "value" : "Für Stifte, die sich drehen lassen, etwa den Art Pen. Verfügbar, solange einer benutzt wird."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funciona con lápices que giran, como el Art Pen. Disponible en cuanto se use uno en esta tableta."
+            "value" : "Funciona con lápices que giran, como el Art Pen. Disponible mientras se usa uno."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fonctionne avec les stylets qui tournent sur leur axe, comme l’Art Pen. Disponible dès qu’un tel stylet a servi sur cette tablette."
+            "value" : "Fonctionne avec les stylets qui tournent sur leur axe, comme l’Art Pen. Disponible quand un tel stylet est utilisé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funziona con le penne che ruotano sul proprio asse, come la Art Pen. Disponibile dopo averne usata una su questa tavoletta."
+            "value" : "Funziona con le penne che ruotano sul proprio asse, come la Art Pen. Disponibile mentre ne usi una."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Art Pen など、回転を検出できるペンで使えます。このタブレットで一度使うと利用できるようになります。"
+            "value" : "Art Pen など、回転を検出できるペンで使えます。そのペンを使っている間に設定できます。"
           }
         }
       }

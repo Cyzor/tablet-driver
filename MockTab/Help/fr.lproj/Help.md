@@ -45,6 +45,8 @@ Tourner la tablette déplace chaque affectation vers la touche qui occupe désor
 
 [penFeel]
 
+Chaque stylet conserve ses propres réglages.
+
 ## Courbe de pression
 
 Montez la courbe pour que les tracés légers comptent davantage, ou descendez-la pour exiger plus de force. Linéaire, Souple et Ferme sont des préréglages.
@@ -58,6 +60,14 @@ Sous macOS 14 ou ultérieur, cliquez sur la courbe et déplacez avec les touches
 ## Stabilisation
 
 Réduit le tremblement du curseur dû à la main, au prix d’un léger retard.
+
+## Comportement du clic
+
+**Exiger le contact** – Les actions cochées des boutons latéraux attendent que la pointe se pose. Les actions de clic non cochées fonctionnent aussi en survol, glissements compris.
+
+**Aide au lever** – Évite que les tracés rapides se coupent quand la pointe se lève un instant.
+
+**Seuil de glissement** – Évite qu’un toucher se transforme en petit glissement.
 
 ## Distance de double-clic
 
@@ -74,14 +84,6 @@ Distance maximale entre deux touchers pour compter comme un double-clic.
 ## Déplacer la vue
 
 **Vitesse**, **Inverser le sens** et **Défilement avec inertie** règlent le déplacement du contenu tant que vous maintenez un bouton Déplacer la vue. Attribuez Déplacer la vue dans la sous-fenêtre Boutons.
-
-## Comportement du clic
-
-**Exiger le contact** – Les actions cochées des boutons latéraux attendent que la pointe se pose. Les actions de clic non cochées fonctionnent aussi en survol, glissements compris.
-
-**Aide au lever** – Évite que les tracés rapides se coupent quand la pointe se lève un instant.
-
-**Seuil de glissement** – Évite qu’un toucher se transforme en petit glissement.
 
 [buttons]
 

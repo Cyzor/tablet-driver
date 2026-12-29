@@ -128,7 +128,7 @@ struct PenFeelView: View {
                         current: tool.invertRotation ? " Counter-clockwise." : " Clockwise.",
                         help: penTurns
                             ? "Swaps clockwise and counter-clockwise for barrel rotation. Set it per app with the override bar above."
-                            : "Works with pens that rotate, such as the Art Pen. Available once one is used on this tablet.")
+                            : "Works with pens that rotate, such as the Art Pen. Available while one is in use.")
                     .disabled(!penTurns)
                 }
 
