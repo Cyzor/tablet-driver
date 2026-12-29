@@ -71,8 +71,8 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // leaving range, so reading after would always equal point.inProximity.
         let wasInProximity = injector.lastProximity
         let reading = Switch.Reading(
-            inRange: point.inProximity, weak: point.weakSignal,
-            contact: injector.pen.toolIsMouse ? point.penButton1 : point.pressure > 0,
+            inRange: point.inProximity, weak: point.weakSignal || point.weakSignalHeld,
+            contact: injector.pen.toolIsMouse ? point.penButton1 && !point.weakSignalHeld : point.pressure > 0,
             time: ProcessInfo.processInfo.systemUptime)
         let silence = InputInjector.stuckProximityTimeout
         if isActive {
@@ -96,7 +96,7 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         let needsHop: Bool
         if isActive {
             needsHop = !point.inProximity  // proximity-exit cleanup
-                || (point.inProximity && !wasInProximity)  // proximity-enter: re-arm assertion
+                || (injector.lastProximity && !wasInProximity)  // proximity-enter: re-arm assertion
                 || uiDue  // UI update
                 || manager?.calibrationActive == true  // calibration sample
         } else {
@@ -198,7 +198,9 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         // Pen is in proximity. Re-arm the latency assertion if it lapsed during
         // an idle period (covers the same-context re-entry path not caught by the
         // context-switch block above).
-        manager.penEnteredProximity()
+        // A weak report after the pen has left brings nothing in, and no exit
+        // would follow it.
+        if injector.proximityForMain { manager.penEnteredProximity() }
 
         // Skip UI updates when MockTab is in the background or the Info/Buttons
         // tab isn't visible. This eliminates every @Published write during
@@ -212,6 +214,11 @@ final class TabletCallbacks: @unchecked Sendable {  // HIDThread-confined, like 
         guard uiDue else { return }
 
         let toolIsMouse = context.activeToolIsMouse
+        // A lifted mouse's reports go on naming buttons its hold has released.
+        if toolIsMouse, point.weakSignalHeld, !injector.proximityForMain {
+            context.liveButtons = context.liveButtons.withPenReleased()
+            return
+        }
         // Must match the injection path exactly — run the raw reading
         // through the same tool LUT (dead zone + curve) before testing the
         // floor. Comparing the raw value here would light the Info pane's

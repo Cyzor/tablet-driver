@@ -205,11 +205,10 @@ struct PanScrollTracker {
     /// Idempotent — a second call after an inactive period emits nothing.
     ///
     /// `backdate` is how long ago the *physical* release happened, for callers
-    /// whose release edge is deferred — currently only the Xencelabs
-    /// barrel-button up-debounce (`InputInjector.handleXencelabsBarrelButton`),
-    /// which holds the release for `buttonUpDebounceInterval` (0.05 s) to
-    /// bridge contact chatter. Wacom fires its release immediately and always
-    /// passes 0. Backdating keeps flick detection independent of the debounce
+    /// whose release edge is deferred to bridge contact chatter: Xencelabs
+    /// barrel buttons and a mouse's right button
+    /// (`InputInjector.handleDebouncedBarrelButton`). Wacom pens release
+    /// immediately and pass 0. Backdating keeps flick detection independent of the debounce
     /// length, so a longer window can't start suppressing flicks.
     mutating func disengage(backdate: Double = 0) -> Intent {
         guard isActive else { return .none }

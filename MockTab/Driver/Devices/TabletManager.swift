@@ -612,6 +612,11 @@ final class TabletManager: ObservableObject {
         // Set once, before the pen thread reads it. The key is read when
         // pressed: a restored window's stub adopts its instance later.
         // Buttons, since a key just brought it up.
+        if context.injector.leftRangeHandler == nil {
+            context.injector.leftRangeHandler = {
+                Task { @MainActor in TabletManager.shared.penExitedProximity() }
+            }
+        }
         if context.injector.showSettingsHandler == nil {
             context.injector.showSettingsHandler = { [weak context] in
                 Task { @MainActor in

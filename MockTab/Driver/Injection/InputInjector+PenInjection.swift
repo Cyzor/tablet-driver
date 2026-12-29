@@ -34,10 +34,19 @@ extension InputInjector {
         // Seeded before any report arrives; the guard is a backstop.
         guard let snap = injectionSnapshot else { return }
         if admission == .leaveWeakOnly {
+            if deferMouseLift() { return }
             FlightRecorder.shared.note(String(format: "pen leaves range: weak signal only for %.1f s (0x%04X)", PenState.weakSignalLimit, deviceProductID))
             commitProximityExit(snap: snap)
             return
         }
+        // A report that repeats a mouse's buttons starts the lifted mouse's
+        // hold. Nothing else in it is news: after the hold, a button it names
+        // is long released, and must not press again.
+        if pen.toolIsMouse, point.weakSignalHeld {
+            _ = deferMouseLift()
+            return
+        }
+        if mouseLiftTimer != nil, point.inProximity { resumeMouseLift(point, snap: snap) }
         let tool = snap.activeTool
         var point = point
         if snap.activeTool.invertRotation && point.rotation != 0.0 {
@@ -78,6 +87,7 @@ extension InputInjector {
         }
 
         if deferXencelabsProximityExit(point: point, snap: snap) { return }
+        if !point.inProximity, deferMouseLift() { return }
 
         let enteringProximity = applyProximityChanges(
             point: point, sample: sample, rawPoint: rawPoint, rawTipDown: rawTipDown, snap: snap, tool: tool)
@@ -224,6 +234,81 @@ extension InputInjector {
             }
         }
         return false
+    }
+
+    /// A mouse lifted mid-drag keeps its buttons for `mouseLiftHoldInterval`.
+    /// Returns true when this report's exit was deferred and `inject` should
+    /// stop here. A tablet that no longer drives the cursor holds nothing.
+    private func deferMouseLift() -> Bool {
+        if mouseLiftTimer != nil {
+            if !isActive { endMouseLift() }
+            return true
+        }
+        guard isActive else { return false }
+        guard pen.toolIsMouse, lastProximity, anyButtonHeld else { return false }
+        FlightRecorder.shared.note("mouse leaves range with a button held; its release waits")
+        // It comes down somewhere else, and other devices may move the
+        // pointer meanwhile, as at an exit.
+        displayMapper.clearRelativeAnchor()
+        lastDeltaOrigin = nil
+        if panScroll.isActive { panScroll.suspend() }
+        mouseLiftedAt = ProcessInfo.processInfo.systemUptime
+        mouseLiftTimer = oneShotTimer(after: mouseLiftHoldInterval) { [weak self] in self?.endMouseLift() }
+        return true
+    }
+
+    /// The mouse is back and reports its buttons again. The ones let go
+    /// meanwhile release where the pointer is, before it moves, with no wait.
+    private func resumeMouseLift(_ point: TabletPoint, snap: InjectionSnapshot) {
+        cancelTimer(&mouseLiftTimer)
+        lastPostedPoint = currentCursorPosition()
+        pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - mouseLiftedAt
+        defer { pendingButtonUpBackdate = 0 }
+        if pen.lastTipDown, !point.penButton1 {
+            cancelTimer(&tipUpDebounceTimer)
+            commitDebouncedTipUp(snap: snap)
+            // Tip-up Assist would hold it until the pointer has moved.
+            flushPendingMouseUp()
+        }
+        if pen.isDown(.two), !point.penButton2 {
+            cancelTimer(&button2UpDebounceTimer)
+            pen.setButton(.two, false)
+            dispatchBarrelButton(
+                .two, snap.activeTool.penButton2Binding, down: false, at: lastPostedPoint, snap: snap, settings: nil)
+        }
+        if lastMiddleDown, !point.mouseMiddleButton {
+            cancelTimer(&middleUpDebounceTimer)
+            postMiddleButton(down: false, at: lastPostedPoint)
+        }
+    }
+
+    /// Runs the exit a lifted mouse's held button put off, where the pointer
+    /// is now.
+    private func endMouseLift() {
+        guard mouseLiftTimer != nil, let snap = injectionSnapshot else { return }
+        cancelTimer(&mouseLiftTimer)
+        FlightRecorder.shared.note("mouse leaves range after its hold")
+        pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - mouseLiftedAt
+        defer { pendingButtonUpBackdate = 0 }
+        commitProximityExit(snap: snap, at: currentCursorPosition())
+    }
+
+    /// A release still waiting at the lift was the last thing held.
+    func endMouseLiftIfReleased() {
+        if mouseLiftTimer != nil, !anyButtonHeld { endMouseLift() }
+    }
+
+    func cancelTimer(_ timer: inout CFRunLoopTimer?) {
+        timer.map { CFRunLoopTimerInvalidate($0) }
+        timer = nil
+    }
+
+    func oneShotTimer(after delay: TimeInterval, _ body: @escaping () -> Void) -> CFRunLoopTimer? {
+        let timer = CFRunLoopTimerCreateWithHandler(
+            kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + delay, 0, 0, 0
+        ) { _ in body() }
+        CFRunLoopAddTimer(HIDThread.shared.runLoop, timer, .commonModes)
+        return timer
     }
 
     /// Proximity enter and exit, the touch-arbitration gate, and the eraser
@@ -541,24 +626,24 @@ extension InputInjector {
         point: TabletPoint, at screenPoint: CGPoint, snap: InjectionSnapshot,
         settings: TabletSettings?, tool: InjectionSnapshot.Tool
     ) {
-        // ── Pen button transitions (always immediate) ───────────────────────────
+        // ── Pen button transitions (presses always immediate) ───────────────────
         let btn1 = tool.penButton1Binding
         let btn2 = tool.penButton2Binding
         let btn3 = tool.penButton3Binding
 
         if deviceVendorID == 0x28BD {
             if !pen.toolIsMouse {
-                handleXencelabsBarrelButton(
+                handleDebouncedBarrelButton(
                     slot: .one, down: point.penButton1, binding: btn1,
                     at: screenPoint, snap: snap, settings: settings)
                 // The 3-button pen's lower button, with the same debounce.
-                handleXencelabsBarrelButton(
+                handleDebouncedBarrelButton(
                     slot: .three, down: point.penButton3, binding: btn3,
                     at: screenPoint, snap: snap, settings: settings)
             } else {
                 pen.setButton(.one, point.penButton1)
             }
-            handleXencelabsBarrelButton(
+            handleDebouncedBarrelButton(
                 slot: .two, down: point.penButton2, binding: btn2,
                 at: screenPoint, snap: snap, settings: settings)
         } else {
@@ -570,7 +655,11 @@ extension InputInjector {
                                      snap: snap, settings: settings)
                 }
             }
-            if pen.updateBarrel(.two, down: point.penButton2) {
+            if pen.toolIsMouse {
+                handleDebouncedBarrelButton(
+                    slot: .two, down: point.penButton2, binding: btn2,
+                    at: screenPoint, snap: snap, settings: settings)
+            } else if pen.updateBarrel(.two, down: point.penButton2) {
                 noteButtonForCapture(2, down: point.penButton2, binding: btn2)
                 dispatchBarrelButton(.two, btn2, down: point.penButton2, at: screenPoint,
                                  snap: snap, settings: settings)
@@ -585,17 +674,17 @@ extension InputInjector {
 
     /// The mouse tool's middle button and wheel.
     private func postMouseToolExtras(point: TabletPoint, at screenPoint: CGPoint) {
-        // ── Middle button (mouse tool only, always immediate) ──────────────────
-        if point.mouseMiddleButton != lastMiddleDown {
-            let type: CGEventType = point.mouseMiddleButton ? .otherMouseDown : .otherMouseUp
-            if let e = CGEvent(
-                mouseEventSource: sessionSource, mouseType: type,
-                mouseCursorPosition: screenPoint, mouseButton: .center)
-            {
-                e.flags = currentEventFlags
-                finalizeAndPost(e)
+        // ── Middle button (mouse tool only; its release is debounced) ───────────
+        if point.mouseMiddleButton {
+            cancelTimer(&middleUpDebounceTimer)
+            if !lastMiddleDown { postMiddleButton(down: true, at: screenPoint) }
+        } else if lastMiddleDown, middleUpDebounceTimer == nil {
+            middleUpDebounceTimer = oneShotTimer(after: mouseUpDebounceInterval) { [weak self] in
+                guard let self else { return }
+                self.middleUpDebounceTimer = nil
+                self.postMiddleButton(down: false, at: self.lastPostedPoint)
+                self.endMouseLiftIfReleased()
             }
-            lastMiddleDown = point.mouseMiddleButton
         }
 
         // ── Scroll wheel (mouse tool only, always immediate) ───────────────────
@@ -604,6 +693,17 @@ extension InputInjector {
             let steps = Self.naturalScrollingEnabled ? -point.mouseWheelDelta : point.mouseWheelDelta
             postScrollWheelEvent(delta: steps, at: screenPoint, speed: Self.mouseWheelSpeed)
         }
+    }
+
+    private func postMiddleButton(down: Bool, at location: CGPoint) {
+        if let e = CGEvent(
+            mouseEventSource: sessionSource, mouseType: down ? .otherMouseDown : .otherMouseUp,
+            mouseCursorPosition: location, mouseButton: .center)
+        {
+            e.flags = currentEventFlags
+            finalizeAndPost(e)
+        }
+        lastMiddleDown = down
     }
 
     /// Names the action a pen-button change fired in the capture log, so a
@@ -640,7 +740,8 @@ extension InputInjector {
     /// system's buttons come up too. Called on proximity exit and tool change.
     /// The idle watchdog can't do this: a held button is normally legitimate.
     func releaseHeldPointerButtons(at location: CGPoint, snapshot: InjectionSnapshot) {
-        // E.g. a KC-100 lifted mid-drag.
+        cancelTimer(&middleUpDebounceTimer)
+        // E.g. a KC-100 lifted mid-drag and not set down again.
         if lastUSBMouseMask != 0 {
             if usbMouseLeftHeld {
                 postMouseUp(
@@ -665,14 +766,7 @@ extension InputInjector {
             }
         }
         if lastMiddleDown {
-            if let e = CGEvent(
-                mouseEventSource: sessionSource, mouseType: .otherMouseUp,
-                mouseCursorPosition: location, mouseButton: .center)
-            {
-                e.flags = currentEventFlags
-                finalizeAndPost(e)
-            }
-            lastMiddleDown = false
+            postMiddleButton(down: false, at: location)
         }
     }
 
@@ -771,6 +865,8 @@ extension InputInjector {
     /// `postProximityEvent` reads the tool code.
     func enterTool(_ identity: ToolIdentity) {
         ThreadContract.expectPenThread()
+        // Another tool ends the drag of a mouse lifted off the tablet.
+        if pen.isNewTool(code: identity.toolCode, serial: identity.serial) { endMouseLift() }
         // Before the new tool's first point, which can press a button.
         if pen.isAnotherPen(
             code: identity.toolCode, isArtPen: { ToolCatalog.toolType(forToolCode: $0) == .artPen })
@@ -817,6 +913,7 @@ extension InputInjector {
             let timer = CFRunLoopTimerCreateWithHandler(nil, .greatestFiniteMagnitude, 1e9, 0, 0) { [weak self] timer in
                 CFRunLoopTimerSetNextFireDate(timer, .greatestFiniteMagnitude)
                 guard let self, self.lastProximity, let snap = self.injectionSnapshot else { return }
+                if self.deferMouseLift() { return }
                 FlightRecorder.shared.note(String(format: "pen leaves range: weak signal, then no report (0x%04X)", self.deviceProductID))
                 self.commitProximityExit(snap: snap)
             }
@@ -830,24 +927,26 @@ extension InputInjector {
 
     /// Proximity-exit cleanup: release the tip, held buttons, and modifiers,
     /// then reset per-proximity state. Xencelabs reaches this through
-    /// `proximityExitDebounceTimer`.
-    func commitProximityExit(snap: InjectionSnapshot) {
+    /// `proximityExitDebounceTimer`. Releases post at `location`, or where
+    /// the tool last was.
+    func commitProximityExit(snap: InjectionSnapshot, at location: CGPoint? = nil) {
         ThreadContract.expectPenThread()
         if let timer = weakSignalExitTimer { CFRunLoopTimerSetNextFireDate(timer, .greatestFiniteMagnitude) }
+        cancelTimer(&mouseLiftTimer)
+        let exitPoint = location ?? smoother.smoothedPoint
         // Posted here, not by the caller, so every exit tells apps, including
         // the Xencelabs debounce, the stuck-proximity watchdog, and
         // disconnect. Exit reports carry no tool, so a leaving eraser takes
         // the identity it entered with.
         if lastProximity {
             postProximityEvent(
-                entering: false, at: smoother.smoothedPoint, eraser: activeToolIsEraser)
+                entering: false, at: exitPoint, eraser: activeToolIsEraser)
         }
         activeToolIsEraser = false
         pen.beginExit()
         // The release below supersedes it.
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         tipUpDebounceTimer = nil
-        let exitPoint = smoother.smoothedPoint
         // Lifting the pen away ends Click Lock.
         releaseClickLock(at: exitPoint, snapshot: snap)
         if pen.releaseTipForExit() == .release {
@@ -898,13 +997,15 @@ extension InputInjector {
 
         pen.leaveRange(now: ProcessInfo.processInfo.systemUptime)
         // Counted here so every exit path is included, once.
-        if lastProximity {
+        let left = lastProximity
+        if left {
             TouchPipelineProbe.note { $0.penProximityExits += 1 }
         }
         lastProximity = false
+        if left { leftRangeHandler?() }
 
         // Release barrel buttons now, cancelling pending debounce timers.
-        let exitScreenPoint = smoother.smoothedPoint
+        let exitScreenPoint = location ?? smoother.smoothedPoint
         for slot in PenState.Slot.allCases {
             let binding: ButtonBinding
             switch slot {
@@ -963,13 +1064,14 @@ extension InputInjector {
         panScrollSafetyNetTimer = nil
     }
 
-    /// Steadiness (0-1) scaled to `buttonUpDebounceInterval`'s 50ms ceiling.
+    /// Steadiness (0-1) scaled to `buttonUpDebounceInterval`'s 50ms ceiling;
+    /// at least `mouseUpDebounceInterval` for a mouse's left button.
     private func tipUpDebounceInterval(for tool: InjectionSnapshot.Tool) -> TimeInterval {
-        tool.smoothingStrength * buttonUpDebounceInterval
+        Swift.max(tool.smoothingStrength * buttonUpDebounceInterval, pen.toolIsMouse ? mouseUpDebounceInterval : 0)
     }
 
     /// Press is immediate; release waits out the window. Same shape as
-    /// `handleXencelabsBarrelButton`.
+    /// `handleDebouncedBarrelButton`.
     private func resolveDebouncedTipDown(rawTipDown: Bool, tool: InjectionSnapshot.Tool) -> Bool {
         if rawTipDown {
             if let t = tipUpDebounceTimer {
@@ -996,6 +1098,7 @@ extension InputInjector {
             self.tipUpDebounceTimer = nil
             guard self.pen.lastTipDown, let snap = self.injectionSnapshot else { return }
             self.commitDebouncedTipUp(snap: snap)
+            self.endMouseLiftIfReleased()
         }
         CFRunLoopAddTimer(HIDThread.shared.runLoop, timer, .commonModes)
         tipUpDebounceTimer = timer
@@ -1077,9 +1180,9 @@ extension InputInjector {
         }
     }
 
-    /// Xencelabs barrel buttons: presses fire at once; releases wait
-    /// `buttonUpDebounceInterval` so a flicker never reads as a re-press.
-    private func handleXencelabsBarrelButton(
+    /// Xencelabs barrel buttons and a mouse's right button: presses fire at
+    /// once; releases wait so a flicker never reads as a re-press.
+    private func handleDebouncedBarrelButton(
         slot: PenState.Slot, down: Bool,
         binding: ButtonBinding, at location: CGPoint,
         snap: InjectionSnapshot, settings: TabletSettings?
@@ -1100,6 +1203,7 @@ extension InputInjector {
             }
             if !wasDown {
                 pen.setButton(slot, true)
+                if pen.toolIsMouse { noteButtonForCapture(slot == .two ? 2 : 3, down: true, binding: binding) }
                 dispatchBarrelButton(slot, binding, down: true, at: location, snap: snap, settings: settings)
             }
             return
@@ -1108,7 +1212,9 @@ extension InputInjector {
         // Right-click and eraser get a longer window, so a held context menu
         // survives a pen lift.
         let window: TimeInterval
+        let isMouse = pen.toolIsMouse
         switch binding.kind {
+        case _ where isMouse: window = mouseUpDebounceInterval
         case .rightClick, .eraser: window = buttonUpDebounceMenuInterval
         default: window = buttonUpDebounceInterval
         }
@@ -1122,10 +1228,13 @@ extension InputInjector {
             self.setBarrelButtonTimer(slot, nil)
             guard self.pen.isDown(slot) else { return }
             self.pen.setButton(slot, false)
+            if isMouse { self.noteButtonForCapture(slot == .two ? 2 : 3, down: false, binding: binding) }
             // Tell Pan View's momentum how late this release is.
             self.pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - physicalReleaseTime
-            self.dispatchBarrelButton(slot, binding, down: false, at: location, snap: snap, settings: settings)
+            self.dispatchBarrelButton(
+                slot, binding, down: false, at: isMouse ? self.lastPostedPoint : location, snap: snap, settings: settings)
             self.pendingButtonUpBackdate = 0
+            self.endMouseLiftIfReleased()
         }
         CFRunLoopAddTimer(HIDThread.shared.runLoop, timer, .commonModes)
         setBarrelButtonTimer(slot, timer)
