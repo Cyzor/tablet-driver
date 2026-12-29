@@ -392,9 +392,9 @@ do {
     _ = press(&pen, .two)
     let out = exit(&pen)
     expect(out.tip == .release, "lost proximity releases the tip")
-    expect(out.buttons == [.none, .dispatchUp, .none], "and the held button alone")
+    expect(out.buttons == [.none, .dispatchUp, .none, .none, .none], "and the held button alone")
     expect(!pen.lastTipDown && !pen.isDown(.two) && !pen.inRange, "leaving everything clear")
-    expect(exit(&pen) == (PenState.TipExit.none, [.none, .none, .none]), "a second exit releases nothing")
+    expect(exit(&pen) == (PenState.TipExit.none, [.none, .none, .none, .none, .none]), "a second exit releases nothing")
 }
 
 do {
@@ -418,7 +418,7 @@ do {
     var pen = PenState()
     pen.setInRange(true)
     _ = press(&pen)
-    expect(exit(&pen).buttons == [.dispatchUp, .none, .none], "a button held across the exit releases")
+    expect(exit(&pen).buttons == [.dispatchUp, .none, .none, .none, .none], "a button held across the exit releases")
     pen.setInRange(true)
     expect(pen.updateBarrel(.one, down: true), "re-entering with it held is a new press")
     _ = pen.route(.one, down: true, isEraserBinding: false, requiresContact: false)
@@ -435,8 +435,10 @@ do {
     pen.setTool(code: 0x0007, serial: 0, isMouse: true)
     pen.setInRange(true)
     for slot in PenState.Slot.allCases { _ = pen.updateBarrel(slot, down: true) }
-    expect(exit(&pen).buttons == [.silent, .dispatchUp, .dispatchUp],
-           "a mouse's button 1 leaves silently; 2 and 3 release")
+    expect(exit(&pen).buttons == Array(repeating: .dispatchUp, count: 5),
+           "a mouse's held buttons all release")
+    expect(!pen.anyButtonDown, "leaving none down")
+    expect(Set(PenState.Slot.allCases.map(\.bit)).count == 5 && PenState.Slot.five.number == 5, "each with its own bit")
 }
 
 // MARK: - ModifierMismatchTrail

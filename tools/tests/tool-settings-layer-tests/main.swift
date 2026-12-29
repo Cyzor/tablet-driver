@@ -161,6 +161,36 @@ MainActor.assumeIsolated {
     mouse.storedBindings = actions
     expect(mouse.penButton1Binding == .middleClick, "undoing a reset restores the stored action")
 
+    // A mouse's buttons are its own: what older builds stored for every pen
+    // doesn't reach them, on the tablet or in a profile or app.
+    do {
+        let shared = ButtonBinding.scrollDrag.encoded
+        for layer in [device, profile, override] {
+            for n in 1...3 { ud.set(shared, forKey: layer + "penButton\(n)Binding") }
+        }
+        let puck = ToolSettings(prefix: pen("0xF"), fallbackPrefix: device, isMouse: true, toolID: "0xF")
+        for m in [puck, mouse] {
+            let id = m.toolID!
+            m.storedBindings = .init()
+            arrange(m, profile: p, app: app)
+            expect(m.penButton1Binding == .leftClick && m.penButton2Binding == .rightClick
+                && m.penButton3Binding == .middleClick, "\(id): pens' actions don't reach it")
+            m.penButton3Binding = .none
+            expect(ud.string(forKey: pen(id, in: profileOverride) + "penButton3Binding") != nil, "\(id): an edit goes to its own")
+            expect(ud.string(forKey: profileOverride + "penButton3Binding") == nil, "\(id): and not to the pens'")
+            arrange(m, profile: p, app: app)
+            expect(m.penButton3Binding == .none && m.valueSource("penButton3Binding") == .appOverride, "\(id): and it persists")
+            arrange(m)
+            expect(m.penButton3Binding == .middleClick, "\(id): only in that app")
+        }
+        let plain = serialPen("0xD2")
+        arrange(plain)
+        expect(plain.penButton2Binding == .scrollDrag, "a pen still reads the shared actions")
+        for layer in [device, profile, override] {
+            for n in 1...3 { ud.removeObject(forKey: layer + "penButton\(n)Binding") }
+        }
+    }
+
     // A mouse starts relative even where the pens are set to absolute, and
     // each mouse keeps its own mode and speed.
     do {

@@ -64,11 +64,11 @@ extension InputInjector {
         guard let rawPoint = resolveRawPoint(point, snap: snap) else { return }
         let rawPressure = InputInjector.curvedPressure(
             point.normalizedPressure, lut: tool.pressureLUT)
-        // Mouse tools click with button1. Over USB the KC-100's left button
-        // arrives separately via injectMouseButtons(), so don't fire it again.
+        // Over USB the KC-100's left button arrives separately via
+        // injectMouseButtons(), so don't fire it again.
         let rawTipDown =
             pen.toolIsMouse
-            ? (usbMouseLeftHeld ? false : point.penButton1)
+            ? (!usbMouseLeftHeld && point.penButton1 && mouseClicksAsTip(snap))
             : rawPressure > InputInjector.tipPressureThreshold
 
         // ── Smoothing dt (real elapsed time since the previous pen frame) ──────
@@ -138,7 +138,7 @@ extension InputInjector {
 
         dispatchPenButtons(point: point, at: screenPoint, snap: snap, settings: settings, tool: tool)
 
-        postMouseToolExtras(point: point, at: screenPoint)
+        postMouseWheel(point: point, at: screenPoint)
     }
 
     /// Maps the pen to the screen, or returns nil (after clearing the
@@ -190,8 +190,8 @@ extension InputInjector {
     }
 
     private var anyButtonHeld: Bool {
-        pen.lastTipDown || pen.lastButton1Down || pen.lastButton2Down || pen.lastButton3Down
-            || lastMiddleDown || usbMouseLeftHeld || lastUSBMouseMask != 0
+        pen.lastTipDown || pen.anyButtonDown
+            || usbMouseLeftHeld || lastUSBMouseMask != 0
     }
 
     /// Xencelabs pens drop out of range for single reports. Returns true when
@@ -272,15 +272,15 @@ extension InputInjector {
             // Tip-up Assist would hold it until the pointer has moved.
             flushPendingMouseUp()
         }
-        if pen.isDown(.two), !point.penButton2 {
-            cancelTimer(&button2UpDebounceTimer)
-            pen.setButton(.two, false)
+        for (slot, down) in [
+            (PenState.Slot.one, point.penButton1), (.two, point.penButton2), (.three, point.mouseMiddleButton),
+            (.four, point.penButton4), (.five, point.penButton5),
+        ] where pen.isDown(slot) && !down {
+            barrelButtonTimer(slot).map { CFRunLoopTimerInvalidate($0) }
+            setBarrelButtonTimer(slot, nil)
+            pen.setButton(slot, false)
             dispatchBarrelButton(
-                .two, snap.activeTool.penButton2Binding, down: false, at: lastPostedPoint, snap: snap, settings: nil)
-        }
-        if lastMiddleDown, !point.mouseMiddleButton {
-            cancelTimer(&middleUpDebounceTimer)
-            postMiddleButton(down: false, at: lastPostedPoint)
+                slot, binding(slot, snap), down: false, at: lastPostedPoint, snap: snap, settings: nil)
         }
     }
 
@@ -363,7 +363,9 @@ extension InputInjector {
                 postTabletPointerEvent(
                     at: screenPoint, pressure: pressure, point: point, pose: pose)
             }
-            let tipKind = (activeToolIsEraser ? tool.eraserBinding : tool.tipBinding).kind
+            let tipAction: ButtonBinding =
+                pen.toolIsMouse ? .leftClick : activeToolIsEraser ? tool.eraserBinding : tool.tipBinding
+            let tipKind = tipAction.kind
             if tipDown {
                 flushPendingMouseUp()
                 touchdownHeld = false
@@ -391,7 +393,6 @@ extension InputInjector {
                     noteTipForCapture(down: true, kind: tipKind)
                     // `releaseTip` keeps the button held on lift.
                     if startsClickLock { clickLocked = true }
-                    let tipAction = activeToolIsEraser ? tool.eraserBinding : tool.tipBinding
                     activeButton = tipAction.mouseButton ?? .left
                     let (clickPt, count) = resolveClick(screenPoint, pen: point, snapshot: snap)
                     tipDownOrigin = clickPt
@@ -632,80 +633,62 @@ extension InputInjector {
         let btn1 = tool.penButton1Binding
         let btn2 = tool.penButton2Binding
         let btn3 = tool.penButton3Binding
+        let down3 = point.penButton3 || (pen.toolIsMouse && point.mouseMiddleButton)
 
         if deviceVendorID == 0x28BD {
-            if !pen.toolIsMouse {
-                handleDebouncedBarrelButton(
-                    slot: .one, down: point.penButton1, binding: btn1,
-                    at: screenPoint, snap: snap, settings: settings)
-                // The 3-button pen's lower button, with the same debounce.
-                handleDebouncedBarrelButton(
-                    slot: .three, down: point.penButton3, binding: btn3,
-                    at: screenPoint, snap: snap, settings: settings)
-            } else {
-                pen.setButton(.one, point.penButton1)
-            }
+            handleDebouncedBarrelButton(
+                slot: .one, down: point.penButton1, binding: btn1,
+                at: screenPoint, snap: snap, settings: settings)
+            // The 3-button pen's lower button, with the same debounce.
+            handleDebouncedBarrelButton(
+                slot: .three, down: down3, binding: btn3,
+                at: screenPoint, snap: snap, settings: settings)
             handleDebouncedBarrelButton(
                 slot: .two, down: point.penButton2, binding: btn2,
                 at: screenPoint, snap: snap, settings: settings)
         } else {
-            if pen.updateBarrel(.one, down: point.penButton1) {
-                // A mouse tool's button1 already clicked as the tip.
-                if !pen.toolIsMouse {
-                    noteButtonForCapture(1, down: point.penButton1, binding: btn1)
-                    dispatchBarrelButton(.one, btn1, down: point.penButton1, at: screenPoint,
+            let down1 = point.penButton1 && !(pen.toolIsMouse && mouseClicksAsTip(snap))
+            dispatchMouseOrPenButton(.one, down: down1, binding: btn1, at: screenPoint,
                                      snap: snap, settings: settings)
-                }
-            }
-            if pen.toolIsMouse {
-                handleDebouncedBarrelButton(
-                    slot: .two, down: point.penButton2, binding: btn2,
-                    at: screenPoint, snap: snap, settings: settings)
-            } else if pen.updateBarrel(.two, down: point.penButton2) {
-                noteButtonForCapture(2, down: point.penButton2, binding: btn2)
-                dispatchBarrelButton(.two, btn2, down: point.penButton2, at: screenPoint,
-                                 snap: snap, settings: settings)
-            }
-            if pen.updateBarrel(.three, down: point.penButton3) {
-                noteButtonForCapture(3, down: point.penButton3, binding: btn3)
-                dispatchBarrelButton(.three, btn3, down: point.penButton3, at: screenPoint,
-                                 snap: snap, settings: settings)
-            }
+            dispatchMouseOrPenButton(.two, down: point.penButton2, binding: btn2, at: screenPoint,
+                                     snap: snap, settings: settings)
+            dispatchMouseOrPenButton(.three, down: down3, binding: btn3, at: screenPoint,
+                                     snap: snap, settings: settings)
+            // A pen has neither, but one that follows a mouse releases them.
+            dispatchMouseOrPenButton(.four, down: point.penButton4, binding: tool.penButton4Binding, at: screenPoint,
+                                     snap: snap, settings: settings)
+            dispatchMouseOrPenButton(.five, down: point.penButton5, binding: tool.penButton5Binding, at: screenPoint,
+                                     snap: snap, settings: settings)
         }
     }
 
-    /// The mouse tool's middle button and wheel.
-    private func postMouseToolExtras(point: TabletPoint, at screenPoint: CGPoint) {
-        // ── Middle button (mouse tool only; its release is debounced) ───────────
-        if point.mouseMiddleButton {
-            cancelTimer(&middleUpDebounceTimer)
-            if !lastMiddleDown { postMiddleButton(down: true, at: screenPoint) }
-        } else if lastMiddleDown, middleUpDebounceTimer == nil {
-            middleUpDebounceTimer = oneShotTimer(after: mouseUpDebounceInterval) { [weak self] in
-                guard let self else { return }
-                self.middleUpDebounceTimer = nil
-                self.postMiddleButton(down: false, at: self.lastPostedPoint)
-                self.endMouseLiftIfReleased()
-            }
-        }
+    /// A mouse's button 1 set to Left Click presses as the tip, so it drags
+    /// as a stroke does; any other action fires as its other buttons' do. A
+    /// button already held finishes the way it pressed, and one pressed
+    /// before the mouse's settings arrive clicks.
+    private func mouseClicksAsTip(_ snap: InjectionSnapshot) -> Bool {
+        pen.lastTipDown || (!pen.isDown(.one) && (toolSettingsPending || binding(.one, snap).kind == .leftClick))
+    }
 
-        // ── Scroll wheel (mouse tool only, always immediate) ───────────────────
-        if point.mouseWheelDelta != 0 {
-            // macOS turns only real mice's wheels to its scroll direction.
-            let steps = Self.naturalScrollingEnabled ? -point.mouseWheelDelta : point.mouseWheelDelta
-            postScrollWheelEvent(delta: steps, at: screenPoint, speed: Self.mouseWheelSpeed)
+    /// A mouse's button releases are debounced; a pen's go out at once.
+    private func dispatchMouseOrPenButton(
+        _ slot: PenState.Slot, down: Bool, binding: ButtonBinding, at screenPoint: CGPoint,
+        snap: InjectionSnapshot, settings: TabletSettings?
+    ) {
+        if pen.toolIsMouse {
+            handleDebouncedBarrelButton(
+                slot: slot, down: down, binding: binding, at: screenPoint, snap: snap, settings: settings)
+        } else if pen.updateBarrel(slot, down: down) {
+            noteButtonForCapture(slot.number, down: down, binding: binding)
+            dispatchBarrelButton(slot, binding, down: down, at: screenPoint, snap: snap, settings: settings)
         }
     }
 
-    private func postMiddleButton(down: Bool, at location: CGPoint) {
-        if let e = CGEvent(
-            mouseEventSource: sessionSource, mouseType: down ? .otherMouseDown : .otherMouseUp,
-            mouseCursorPosition: location, mouseButton: .center)
-        {
-            e.flags = currentEventFlags
-            finalizeAndPost(e)
-        }
-        lastMiddleDown = down
+    private func postMouseWheel(point: TabletPoint, at screenPoint: CGPoint) {
+        guard point.mouseWheelDelta != 0 else { return }
+        // macOS turns only real mice's wheels to its scroll direction.
+        let steps = Self.naturalScrollingEnabled ? -point.mouseWheelDelta : point.mouseWheelDelta
+        postScrollWheelEvent(delta: steps, at: screenPoint, speed: Self.mouseWheelSpeed)
     }
 
     /// Names the action a pen-button change fired in the capture log, so a
@@ -738,11 +721,10 @@ extension InputInjector {
         return staleMs > Self.staleReportThresholdMs
     }
 
-    /// Release every held USB mouse or middle button, posting the ups so the
+    /// Release every held USB mouse button, posting the ups so the
     /// system's buttons come up too. Called on proximity exit and tool change.
     /// The idle watchdog can't do this: a held button is normally legitimate.
     func releaseHeldPointerButtons(at location: CGPoint, snapshot: InjectionSnapshot) {
-        cancelTimer(&middleUpDebounceTimer)
         // E.g. a KC-100 lifted mid-drag and not set down again.
         if lastUSBMouseMask != 0 {
             if usbMouseLeftHeld {
@@ -766,9 +748,6 @@ extension InputInjector {
             ] where held & bit != 0 {
                 fireButtonAction(binding, down: false, at: location, snapshot: snapshot)
             }
-        }
-        if lastMiddleDown {
-            postMiddleButton(down: false, at: location)
         }
     }
 
@@ -869,7 +848,8 @@ extension InputInjector {
     private func awaitsPen(_ point: TabletPoint, snap: InjectionSnapshot) -> Bool {
         guard snap.pensDifferInMovement, point.inProximity, !lastProximity,
             toolSettingsPending || (namesPenLate && !toolIsNamed),
-            point.pressure == 0, !point.penButton1, !point.penButton2, !point.penButton3, !point.mouseMiddleButton
+            point.pressure == 0, !point.penButton1, !point.penButton2, !point.penButton3, !point.mouseMiddleButton,
+            !point.penButton4, !point.penButton5
         else {
             penWaitBegan = 0
             return false
@@ -1041,22 +1021,11 @@ extension InputInjector {
         // Release barrel buttons now, cancelling pending debounce timers.
         let exitScreenPoint = location ?? smoother.smoothedPoint
         for slot in PenState.Slot.allCases {
-            let binding: ButtonBinding
-            switch slot {
-            case .one:
-                button1UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-                binding = snap.activeTool.penButton1Binding
-            case .two:
-                button2UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-                binding = snap.activeTool.penButton2Binding
-            case .three:
-                button3UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-                binding = snap.activeTool.penButton3Binding
-            }
+            barrelButtonTimer(slot).map { CFRunLoopTimerInvalidate($0) }
             setBarrelButtonTimer(slot, nil)
             guard pen.releaseForExit(slot) == .dispatchUp else { continue }
             dispatchBarrelButton(
-                slot, binding, down: false, at: exitScreenPoint, snap: snap, settings: nil)
+                slot, binding(slot, snap), down: false, at: exitScreenPoint, snap: snap, settings: nil)
         }
         pen.clearButtonDeferrals()
         checkPenMirrors()
@@ -1206,28 +1175,28 @@ extension InputInjector {
 
     /// The binding a held button pressed with; the current one if it isn't held.
     private func pressBinding(_ slot: PenState.Slot, _ snap: InjectionSnapshot) -> ButtonBinding {
-        if let held = barrelPressBindings[slot.bit] { return held }
+        barrelPressBindings[slot.bit] ?? binding(slot, snap)
+    }
+
+    private func binding(_ slot: PenState.Slot, _ snap: InjectionSnapshot) -> ButtonBinding {
         switch slot {
         case .one: return snap.activeTool.penButton1Binding
         case .two: return snap.activeTool.penButton2Binding
         case .three: return snap.activeTool.penButton3Binding
+        case .four: return snap.activeTool.penButton4Binding
+        case .five: return snap.activeTool.penButton5Binding
         }
     }
 
-    /// Xencelabs barrel buttons and a mouse's right button: presses fire at
-    /// once; releases wait so a flicker never reads as a re-press.
+    /// Xencelabs barrel buttons and a mouse's buttons: presses fire at once;
+    /// releases wait so a flicker never reads as a re-press.
     private func handleDebouncedBarrelButton(
         slot: PenState.Slot, down: Bool,
         binding: ButtonBinding, at location: CGPoint,
         snap: InjectionSnapshot, settings: TabletSettings?
     ) {
         let wasDown = pen.isDown(slot)
-        let pendingTimer: CFRunLoopTimer?
-        switch slot {
-        case .one: pendingTimer = button1UpDebounceTimer
-        case .two: pendingTimer = button2UpDebounceTimer
-        case .three: pendingTimer = button3UpDebounceTimer
-        }
+        let pendingTimer = barrelButtonTimer(slot)
 
         if down {
             // Still down: cancel any pending release.
@@ -1237,7 +1206,7 @@ extension InputInjector {
             }
             if !wasDown {
                 pen.setButton(slot, true)
-                if pen.toolIsMouse { noteButtonForCapture(slot == .two ? 2 : 3, down: true, binding: binding) }
+                if pen.toolIsMouse { noteButtonForCapture(slot.number, down: true, binding: binding) }
                 dispatchBarrelButton(slot, binding, down: true, at: location, snap: snap, settings: settings)
             }
             return
@@ -1262,7 +1231,7 @@ extension InputInjector {
             self.setBarrelButtonTimer(slot, nil)
             guard self.pen.isDown(slot) else { return }
             self.pen.setButton(slot, false)
-            if isMouse { self.noteButtonForCapture(slot == .two ? 2 : 3, down: false, binding: binding) }
+            if isMouse { self.noteButtonForCapture(slot.number, down: false, binding: binding) }
             // Tell Pan View's momentum how late this release is.
             self.pendingButtonUpBackdate = ProcessInfo.processInfo.systemUptime - physicalReleaseTime
             self.dispatchBarrelButton(
@@ -1274,11 +1243,23 @@ extension InputInjector {
         setBarrelButtonTimer(slot, timer)
     }
 
+    private func barrelButtonTimer(_ slot: PenState.Slot) -> CFRunLoopTimer? {
+        switch slot {
+        case .one: button1UpDebounceTimer
+        case .two: button2UpDebounceTimer
+        case .three: button3UpDebounceTimer
+        case .four: button4UpDebounceTimer
+        case .five: button5UpDebounceTimer
+        }
+    }
+
     private func setBarrelButtonTimer(_ slot: PenState.Slot, _ timer: CFRunLoopTimer?) {
         switch slot {
         case .one: button1UpDebounceTimer = timer
         case .two: button2UpDebounceTimer = timer
         case .three: button3UpDebounceTimer = timer
+        case .four: button4UpDebounceTimer = timer
+        case .five: button5UpDebounceTimer = timer
         }
     }
 

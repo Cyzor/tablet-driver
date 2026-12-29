@@ -80,12 +80,11 @@ final class SharedPanScrollState {
 /// | `touchdownHeld` / `touchdownWithheld` | tip contact with Drag Threshold on | travel past its radius or its hold time passed (replays the samples), tip lift (posts them at the touchdown point, then the release there), no room to hold more, proximity exit, next tip contact | Pointer pinned at the touchdown point; a later contact replays stale samples |
 /// | `pen.contactDeferredButtons` / `pen.contactFiredButtons` | Require Contact: barrel button with a checked action pressed while hovering / its tip contact | button release, proximity exit; the fired bits also tip lift and tool change | Button's action held, or a later release posts an up nothing pressed |
 /// | `pen.barrelEraserButtons` / `pen.barrelEraserActive` | barrel button set to Eraser pressed / the switch to the eraser it causes | button release (the switch back waits for tip lift), proximity exit | Pen stays the eraser |
-/// | `lastMiddleDown`, `lastUSBMouseMask` / `usbMouseLeftHeld` | puck/KC-100 mouse button down | `releaseHeldPointerButtons` — proximity exit and tool change/disconnect | Mouse button stuck down |
+/// | `lastUSBMouseMask` / `usbMouseLeftHeld` | KC-100 mouse button down | `releaseHeldPointerButtons` — proximity exit and tool change/disconnect | Mouse button stuck down |
 /// | `pendingMouseUp` (timer) | tip-up while still moving, tip-up assist enabled | tip re-down and proximity exit post it early (`flushPendingMouseUp`); deinit | mouseUp never posted — stroke stays open |
 /// | `panScroll` (PanScrollTracker) | `.scrollDrag` binding engaged | binding release edge; deliberately **survives** proximity blips (`suspend()`), `cancelPanScrollSafetyNet` + `panScrollSafetyNetTimer` backstop, which waits while a pad key is held | Pen motion scrolls instead of moving cursor |
-/// | `button1/2/3UpDebounceTimer`, `pen.lastButton1/2/3Down` | Xencelabs barrel-button or mouse right-button up edge | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
+/// | `button1–5UpDebounceTimer`, `pen.lastButton1–5Down` | Xencelabs barrel-button up edge, or a mouse's button's | reassert within window, timer fire, proximity exit (invalidates + commits), deinit | Release never committed — button reads held |
 /// | `tipUpDebounceTimer` | tip-switch up edge, any device, when `smoothingStrength > 0`; any mouse's left button | reassert within window, timer fire (commits release, feeds `tipUpAssistDelay`), `commitProximityExit`, 1Hz watchdog's forced exit (via `commitProximityExit`), deinit | Release never committed — `pen.lastTipDown` (and drag/stroke-start state derived from it) reads stuck down |
-/// | `middleUpDebounceTimer` | a mouse's middle button going up | reassert within window, timer fire, `releaseHeldPointerButtons`, deinit | Release never committed — button reads held |
 /// | `mouseLiftTimer` | mouse leaves range with a button held | mouse returning in range, last held button released, another tool, timer fire → `commitProximityExit`, disconnect, deinit | Exit cleanup never runs; the button stays down |
 /// | `proximityExitDebounceTimer` | Xencelabs range loss | pen returning in range, timer fire → `commitProximityExit`, deinit | Exit cleanup never runs |
 /// | `watchdogTimer` | rearmed on every inject/injectAux/injectMouseButtons | fires after 0.4s idle → releases synthetic flags; deinit | (Safety net; see leak watchdog) |
@@ -334,8 +333,9 @@ final class InputInjector: @unchecked Sendable {
         button1UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button2UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         button3UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
+        button4UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
+        button5UpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         tipUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
-        middleUpDebounceTimer.map { CFRunLoopTimerInvalidate($0) }
         mouseLiftTimer.map { CFRunLoopTimerInvalidate($0) }
         // A tap callback already running on HIDThread holds the target; it
         // goes once that thread has moved past it.
@@ -400,7 +400,6 @@ final class InputInjector: @unchecked Sendable {
     /// Each held barrel button's binding at press, keyed by its bit, so the
     /// release matches the press after a settings or per-app switch.
     var barrelPressBindings: [UInt8: ButtonBinding] = [:]
-    var lastMiddleDown = false
     var activeButton: CGMouseButton = .left
 
     // MARK: - USB mouse button state
@@ -790,6 +789,8 @@ final class InputInjector: @unchecked Sendable {
     var button1UpDebounceTimer: CFRunLoopTimer?
     var button2UpDebounceTimer: CFRunLoopTimer?
     var button3UpDebounceTimer: CFRunLoopTimer?
+    var button4UpDebounceTimer: CFRunLoopTimer?
+    var button5UpDebounceTimer: CFRunLoopTimer?
 
     /// How long ago the physical release happened, while a debounced release
     /// is committing; 0 otherwise. Pan View reads it to judge momentum from the
@@ -806,7 +807,6 @@ final class InputInjector: @unchecked Sendable {
     /// a worn switch flickers, and each flicker would be another click. A
     /// KC-100's held button read up for 9 and 16 ms. Presses never wait.
     let mouseUpDebounceInterval: TimeInterval = 0.025
-    var middleUpDebounceTimer: CFRunLoopTimer?
 
     /// A mouse lifted out of range with a button held keeps it this long, so
     /// it can be picked up and set down again in the middle of a drag.
@@ -878,8 +878,7 @@ final class InputInjector: @unchecked Sendable {
     /// True when no physical tablet control is held. If this holds and
     /// `groundTruthSyntheticFlags` is non-empty, the flags are a leak.
     var tabletIsQuiescent: Bool {
-        !pen.lastTipDown && !pen.lastButton1Down && !pen.lastButton2Down && !pen.lastButton3Down
-            && !lastMiddleDown
+        !pen.lastTipDown && !pen.anyButtonDown
             && !lastRingButtonDown && !lastRing2ButtonDown
             && lastRingPos == 0x7F && lastRing2Pos == 0x7F
             && lastStrip1Pos == 0xFF && lastStrip2Pos == 0xFF

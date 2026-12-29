@@ -302,14 +302,23 @@ final class ToolSettings: ObservableObject {
     /// shared by every pen.
     private var penID: String? { fallbackPrefix != nil ? toolID : nil }
 
+    private static let buttonKeys: Set<String> = Set([
+        SettingKey.penButton1Binding, .penButton2Binding, .penButton3Binding, .penButton4Binding, .penButton5Binding,
+    ].map(\.name))
+
+    /// A mouse's button actions are its own. What pens share may hold a side
+    /// button's Right Click, which would take over the mouse's left button.
+    private func ownsKey(_ key: String) -> Bool { isMouse && toolID != nil && Self.buttonKeys.contains(key) }
+
     /// Where `key` reads from, highest first.
     private func readPrefixes(_ key: String) -> [String] {
-        store.rules.penLayers(for: key, in: arrangement, pen: penID)
+        guard !ownsKey(key) else { return arrangement.chain.map { Arrangement.penPrefix(in: $0, pen: toolID!) } }
+        return store.rules.penLayers(for: key, in: arrangement, pen: penID)
     }
 
     /// Writes `value` where an edit of `key` belongs.
     private func write(_ value: Any, forKey key: String) {
-        let layer = store.rules.writeLayer(for: key, in: arrangement, pen: penID)
+        let layer = store.rules.writeLayer(for: key, in: arrangement, pen: ownsKey(key) ? toolID : penID)
         let isFirst = ud.object(forKey: layer + key) == nil
         store.set(value, forKey: key, at: layer)
         onWritten?(key, layer, isFirst)
@@ -380,7 +389,7 @@ final class ToolSettings: ObservableObject {
         else { return .builtIn }
         if layer.contains(".appOverride-") { return .appOverride }
         if layer.contains(".preset-") { return .profile }
-        if let penID, layer.hasSuffix("tool-\(penID).") { return .pen }
+        if let toolID, layer.hasSuffix("tool-\(toolID).") { return .pen }
         return .tablet
     }
 

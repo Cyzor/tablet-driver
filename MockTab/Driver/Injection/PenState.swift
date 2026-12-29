@@ -177,20 +177,29 @@ struct PenState {
     /// A barrel button. Bit 0 of the masks below is button 1.
     enum Slot: CaseIterable {
         case one, two, three
+        /// Mice only.
+        case four, five
 
         var bit: UInt8 {
             switch self {
             case .one: 1
             case .two: 2
             case .three: 4
+            case .four: 8
+            case .five: 16
             }
         }
+
+        /// Counted from 1, as the Buttons pane counts them.
+        var number: Int { bit.trailingZeroBitCount + 1 }
     }
 
     // Named fields, not a collection: cheaper at 133 Hz and readable in a debugger.
     private(set) var lastButton1Down = false
     private(set) var lastButton2Down = false
     private(set) var lastButton3Down = false
+    private(set) var lastButton4Down = false
+    private(set) var lastButton5Down = false
     /// Require Contact: barrel buttons held with their action deferred until
     /// tip contact.
     private(set) var contactDeferredButtons: UInt8 = 0
@@ -202,11 +211,17 @@ struct PenState {
     /// True while those buttons have the pen announced as its eraser end.
     private(set) var barrelEraserActive = false
 
+    var anyButtonDown: Bool {
+        lastButton1Down || lastButton2Down || lastButton3Down || lastButton4Down || lastButton5Down
+    }
+
     func isDown(_ slot: Slot) -> Bool {
         switch slot {
         case .one: lastButton1Down
         case .two: lastButton2Down
         case .three: lastButton3Down
+        case .four: lastButton4Down
+        case .five: lastButton5Down
         }
     }
 
@@ -215,6 +230,8 @@ struct PenState {
         case .one: lastButton1Down = down
         case .two: lastButton2Down = down
         case .three: lastButton3Down = down
+        case .four: lastButton4Down = down
+        case .five: lastButton5Down = down
         }
     }
 
@@ -312,8 +329,8 @@ struct PenState {
     /// identity.
     private(set) var toolSerial: UInt32 = 0
     /// The current tool is a cordless mouse. Tip contact follows its first
-    /// button instead of pressure, and that button isn't dispatched
-    /// separately, since it already fires the primary click.
+    /// button instead of pressure, while that button is set to Left Click;
+    /// it isn't recorded as a barrel button then.
     private(set) var toolIsMouse = false
     /// The front app changed mid-stroke, so the pen's proximity still has to
     /// reach it; sent at tip-up.
@@ -390,18 +407,15 @@ struct PenState {
 
     enum ButtonExit: Equatable {
         case none
-        /// A mouse tool's button 1 pressed as the tip, so it has no up of its own.
-        case silent
         /// Release the binding.
         case dispatchUp
     }
 
-    /// A barrel button at exit, which leaves it up. Unlike button 1, a mouse
-    /// tool's button 3 presses like a pen's, so it releases the same way.
+    /// A barrel button at exit, which leaves it up.
     mutating func releaseForExit(_ slot: Slot) -> ButtonExit {
         guard isDown(slot) else { return .none }
         setButton(slot, false)
-        return slot == .one && toolIsMouse ? .silent : .dispatchUp
+        return .dispatchUp
     }
 
     // MARK: Touch gate

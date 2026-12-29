@@ -60,6 +60,12 @@ extension InputInjector {
         if pen.lastButton3Down {
             flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton3Binding.modifierFlags))
         }
+        if pen.lastButton4Down {
+            flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton4Binding.modifierFlags))
+        }
+        if pen.lastButton5Down {
+            flags.formUnion(CGEventFlags(rawValue: snap.activeTool.penButton5Binding.modifierFlags))
+        }
         return flags
     }
 
