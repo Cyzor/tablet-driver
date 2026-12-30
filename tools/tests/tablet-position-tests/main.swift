@@ -304,6 +304,22 @@ for scale in [1.0, 2.0] {
     }
 }
 
+// MARK: - 2015 Intuos
+
+// Left to right across the top, a click finds keys 1 and 2 on the left button
+// and 4 and 3 on the right one. A CTH-490 owner found the left button's outer
+// half is key 1, where libwacom has key 2.
+for id in [0x033B, 0x033C, 0x033D, 0x033E] {
+    guard let d = figure(id)?.drawing(.bezel, in: CGRect(x: 0, y: 0, width: 516, height: 196), scale: 2) else {
+        expect(false, "\(hex(id)) has a figure"); continue
+    }
+    let buttons = Set(d.shapes.filter { TabletFigure.Drawing.sector($0.kind) != nil }.map { [$0.rect.minX, $0.rect.minY, $0.rect.width] })
+        .sorted { $0[0] < $1[0] }
+    let found = buttons.flatMap { b in [0.2, 0.8].map { d.target(at: CGPoint(x: b[0] + b[2] * $0, y: b[1] + b[2] / 2)) } }
+    expect(found == [.expressKey(0), .expressKey(1), .expressKey(3), .expressKey(2)],
+           "\(hex(id)): keys read \(found.map { $0.map(describe) ?? "none" }) from left to right")
+}
+
 // MARK: - Mode buttons beside a ring
 
 // A Cintiq 24HD's three buttons center on their ring, evenly spaced and all

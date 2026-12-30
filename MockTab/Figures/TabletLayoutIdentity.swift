@@ -299,6 +299,10 @@ enum TabletLayoutExtras {
     /// side, placed from the product's photos and manual, with its strips on
     /// the back (`b`). The 22HD has the same parts; its strips' span is a
     /// guess from the 21UX2's.
+    ///
+    /// The 2015 Intuos keeps its shapes, but its left button's halves trade
+    /// places: a CTH-490 owner found the outer half sends what libwacom
+    /// gives the inner one.
     static let replaced = """
         00CC: sL0b 450-640, k4fL1 336-450, k1oL1 474-529, k4fL1 551-666, \
         sR0b 450-640, k4fR1 336-450, k1oR1 474-529, k4fR1 551-666
@@ -308,6 +312,7 @@ enum TabletLayoutExtras {
     static let replacedIdentity = """
         00CC: s 1; k BCDE; k A; k FGHI; s 2; k KLMN; k J; k OPQR | m A=s1 J=s2
         005B 00FA: s 1; k BCDE; k A; k FGHI; s 2; k KLMN; k J; k OPQR | m A=s1 J=s2
+        033B 033C 033D 033E: c B./.A; c .D/C. | ev 110 111 115 116
         """
 
     /// The models listed here.
