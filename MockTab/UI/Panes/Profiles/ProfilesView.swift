@@ -73,12 +73,12 @@ struct ProfilesView: View {
                     freeName: { name, id in settings.uniqueProfileName(name, excluding: id) }
                 )
             } header: {
-                Text("Profiles").appFont(.headline)
+                SectionHeading("Profiles")
             }
             Section {
                 createRow
             } header: {
-                Text("New Profile").appFont(.headline)
+                SectionHeading("New Profile")
             }
             Section {
                 ConfigurationSummaryView(
@@ -91,7 +91,7 @@ struct ProfilesView: View {
             Section {
                 exportSection
             } header: {
-                Text("Export & Import").appFont(.headline)
+                SectionHeading("Export & Import")
             }
         }
         .onAppear { profileApps = settings.appNamesByProfile() }

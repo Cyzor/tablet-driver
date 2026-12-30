@@ -42,7 +42,7 @@ struct CintiqPanelSection: View {
             }
             .opacity(panel.state == .ready ? 1 : 0.5)
         } header: {
-            Text("Built-in Display").appFont(.headline)
+            SectionHeading("Built-in Display")
         } footer: {
             Text(footer)
                 .multilineTextAlignment(.center)

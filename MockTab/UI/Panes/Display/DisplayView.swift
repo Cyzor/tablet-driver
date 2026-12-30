@@ -177,7 +177,7 @@ struct DisplayView: View {
                 }
             }
         } header: {
-            Text("Display Mapping")
+            SectionHeading("Display Mapping")
         } footer: {
             Text("The active tablet area maps to the selected display.")
                 .multilineTextAlignment(.center)
@@ -301,7 +301,7 @@ struct DisplayView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             } header: {
-                Text("Screen Area")
+                SectionHeading("Screen Area")
             } footer: {
                 Text("Confines the tablet to part of the screen. The rest becomes unreachable.")
                     .multilineTextAlignment(.center)

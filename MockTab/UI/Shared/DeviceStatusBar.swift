@@ -37,6 +37,9 @@ private struct StatusCaptionLabel: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(isLive ? "" : awayText ?? "")
         .help(isLive ? "" : awayText ?? "")
+        // The whole line takes a right-click, not only the name.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -61,6 +64,7 @@ private struct StatusCaptionLabel: View {
 /// A compact caption line showing a specific device's user-assigned nickname
 /// plus a green/gray presence dot.  Pass the window's `instanceKey` so the
 /// label reflects that unit rather than whichever device is globally active.
+/// It names the device even while it's away, since its settings still show.
 struct DeviceNameLabel: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry:      DeviceRegistry
@@ -68,7 +72,24 @@ struct DeviceNameLabel: View {
 
     var body: some View {
         let _ = BodyCounter.note("DeviceName")
-        StatusCaptionLabel(name: displayName, isLive: isConnected)
+        StatusCaptionLabel(
+            name: displayName, isLive: isConnected,
+            note: instanceKey == nil || isConnected ? nil : String(
+                localized: "Not connected", comment: "Connection status when this window's tablet is disconnected"))
+            .contextMenu {
+                Button("Show in New Window") {
+                    if let instanceKey { SettingsWindowManager.shared.openNewWindow(forInstanceKey: instanceKey) }
+                }
+                .disabled(!hasOwnWindow)
+            }
+    }
+
+    /// A puck or remote shown in its tablet's window has none of its own.
+    private var hasOwnWindow: Bool {
+        guard let instanceKey else { return false }
+        return !DeviceCompanions.isConnectedCompanion(
+            productID: instanceKey.productID, connectedProductIDs: tabletManager.connectedProductIDs)
+            && !tabletManager.isDongleRawProductID(instanceKey.productID)
     }
 
     private var context: DeviceContext? {
@@ -80,8 +101,8 @@ struct DeviceNameLabel: View {
     }
 
     private var displayName: String {
-        guard let key = instanceKey, isConnected else {
-            return String(localized: "No device connected", comment: "Device name label when no tablet is connected")
+        guard let key = instanceKey else {
+            return String(localized: "No device connected", comment: "Device name label when no tablet has been connected yet")
         }
         if let t = registry.row(forKey: context?.instanceKey ?? key) { return t.nickname }
         return TabletManager.deviceName(forProductID: key.productID)
@@ -109,9 +130,6 @@ struct ToolNameLabel: View {
             name: displayName, isLive: isLive, note: supportNote,
             awayText: shownToolID == nil ? nil : String(
                 localized: "Not nearby", comment: "Spoken and tooltip text for a pen whose settings show while it's away"))
-        // The whole line takes the right-click, not only the name.
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
         .contextMenu { ShowToolMenu(registry: registry, instanceKey: instanceKey, shownTool: shownTool, showTool: showTool) }
     }
 

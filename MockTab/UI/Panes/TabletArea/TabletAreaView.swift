@@ -249,7 +249,7 @@ struct TabletAreaView: View {
                 }
 
                 if activeDeviceIsPenDisplay {
-                    Section("Pen Display Calibration") {
+                    Section(heading: "Pen Display Calibration") {
                         // Calibration status + actions. Both rows in this section
                         // share a fixed leading gutter so their labels start on one
                         // column regardless of which status glyph is showing.
@@ -357,7 +357,7 @@ struct TabletAreaView: View {
                     .disabled(!activeDeviceIsConnected)
                 }
 
-                Section("Orientation") {
+                Section(heading: "Orientation") {
                     OrientationPickerView(
                         settings: settings, figure: tabletFigure, ringLampsTurn: ringLampsTurn)
                 }

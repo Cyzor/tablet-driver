@@ -195,9 +195,32 @@ struct PaneShell<Content: View>: View {
     }
 }
 
-// MARK: - PaneSectionHeader
+// MARK: - Section headings
 
-/// Section header: headline title with a live device/tool caption beneath.
+/// The one style for a section's heading, in every pane.
+struct SectionHeading: View {
+    private let title: Text
+
+    init(_ title: LocalizedStringKey) { self.title = Text(title) }
+    @_disfavoredOverload init(_ title: String) { self.title = Text(verbatim: title) }
+
+    var body: some View { title.appFont(.headline) }
+}
+
+@MainActor
+extension Section where Parent == SectionHeading, Content: View, Footer == EmptyView {
+    /// Use in place of `Section("…")`, whose heading is plain and ignores the Text Size setting.
+    init(heading: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { SectionHeading(heading) })
+    }
+
+    @_disfavoredOverload init(heading: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { SectionHeading(heading) })
+    }
+}
+
+/// Section header: the heading with a live device or pen name beneath. The
+/// name covers the sections after it too, until another name appears.
 struct PaneSectionHeader<Subtitle: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let subtitle: () -> Subtitle
@@ -209,7 +232,7 @@ struct PaneSectionHeader<Subtitle: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).appFont(.headline)
+            SectionHeading(title)
             subtitle()
         }
     }

@@ -145,7 +145,7 @@ extension DisplayView {
             }
             .opacity(brightnessDeviceConnected ? 1 : 0.5)
         } header: {
-            Text("Built-in Display").appFont(.headline)
+            SectionHeading("Built-in Display")
         } footer: {
             Text(brightnessDeviceConnected
                 ? "Changes the display's appearance. Feature support may vary."

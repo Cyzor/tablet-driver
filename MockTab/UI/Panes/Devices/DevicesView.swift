@@ -210,7 +210,7 @@ struct DevicesView: View {
                 }
             }
         } header: {
-            Text("Tablets").appFont(.headline)
+            SectionHeading("Tablets")
         }
     }
 
@@ -577,7 +577,7 @@ struct DevicesView: View {
                 }
             }
         } header: {
-            Text("Pens (All Tablets)").appFont(.headline)
+            SectionHeading("Pens (All Tablets)")
         }
     }
 

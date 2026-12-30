@@ -58,7 +58,7 @@ extension ButtonsView {
                 }
                 if !hasTouchStrips { bothRingsDirectionSection }
             } else {
-                Section(ringSectionLabel) {
+                Section(heading: ringSectionLabel) {
                     touchRingBlock(lb: lb)
                     if !hasTouchStrips { reverseRingDirectionToggle }
                 }
@@ -80,17 +80,17 @@ extension ButtonsView {
                     sideHeader(stripLabel, place: place)
                 }
             }
-            Section(String(localized: "Both Touch Strips", comment: "Section header for a setting shared by a tablet's two touch strips")) {
+            Section(heading: String(localized: "Both Touch Strips", comment: "Section header for a setting shared by a tablet's two touch strips")) {
                 reverseRingDirectionToggle
             }
         } else if hasTouchStrips && touchStripCount == 1 {
             let stripLabel = String(localized: "Touch Strip", comment: "Section header for one of a tablet's touch strips")
-            Section(stripLabel) {
+            Section(heading: stripLabel) {
                 touchRingSlotsSection(stripLabel, showsLabel: false, isActive: lb.touchStrip1Active, scrollTarget: .strip(0))
                 reverseRingDirectionToggle
             }
         } else if hasTouchStrips {
-            Section("Touch Strips") {
+            Section(heading: "Touch Strips") {
                 ForEach(0..<2, id: \.self) { place in
                     let strip = placed(.strip(place)).index
                     touchRingSlotsSection(
@@ -122,15 +122,15 @@ extension ButtonsView {
                 DeviceNameLabel(tabletManager: tabletManager, registry: registry, instanceKey: instanceKey)
             }
         }
-        Section("Ring Keys") {
+        Section(heading: "Ring Keys") {
             ForEach(Self.remoteRingKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
-        Section("Outer Keys") {
+        Section(heading: "Outer Keys") {
             ForEach(Self.remoteOuterKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
-        Section("Inner Keys") {
+        Section(heading: "Inner Keys") {
             ForEach(Self.remoteInnerKeySlots, id: \.self) { remoteKeyRow($0, lb: lb) }
         }
         .alignsButtonLabels()
@@ -264,7 +264,7 @@ extension ButtonsView {
     /// header states its scope; under either ring it read as that ring's.
     var bothRingsDirectionSection: some View {
         Section(
-            hasMechanicalDial
+            heading: hasMechanicalDial
                 ? String(localized: "Both Dials", comment: "Section header for a setting shared by a tablet's two dials")
                 : String(localized: "Both Touch Rings", comment: "Section header for a setting shared by a tablet's two touch rings")
         ) {
@@ -320,7 +320,7 @@ extension ButtonsView {
             // sections — the companion's capability spec is already known
             // from its stub, so there's no reason to block edits just
             // because the puck happens to be detached right now. The
-            // header shows a "Not connected" hint instead of disabling
+            // header shows "Not connected" instead of disabling
             // the section (disable-vs-hide rule: connection is temporary
             // state, not a capability change).
             QuickKeysSectionView(
@@ -352,7 +352,7 @@ extension ButtonsView {
             }
         } header: {
             VStack(alignment: .leading, spacing: 2) {
-                sideHeader(String(localized: "Toggle Buttons", comment: "Section header for the Cintiq 24HD's ring mode keys on one side"), place: 0).appFont(.headline)
+                sideHeader(String(localized: "Toggle Buttons", comment: "Section header for the Cintiq 24HD's ring mode keys on one side"), place: 0)
                 deviceLineUnlessTabletSection
             }
         }
@@ -616,6 +616,7 @@ extension ButtonsView {
             sideSymbol(place: place)
             Text(label)
         }
+        .appFont(.headline)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(sideTitle(label, place: place))
         .accessibilityAddTraits(.isHeader)

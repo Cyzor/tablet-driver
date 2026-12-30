@@ -101,7 +101,7 @@ struct TouchView: View {
     }
 
     private var pointerSection: some View {
-        Section("Pointer") {
+        Section(heading: "Pointer") {
             DescribedToggle(
                 "Tap to Click",
                 isOn: settings.recordingBinding(
@@ -157,7 +157,7 @@ struct TouchView: View {
     }
 
     private var scrollSection: some View {
-        Section("Gestures") {
+        Section(heading: "Gestures") {
             DescribedToggle(
                 "Two-Finger Scroll",
                 isOn: settings.recordingBinding(
@@ -220,7 +220,7 @@ struct TouchView: View {
     private var areaEditable: Bool { settings.touchEnabled && spec?.isPenDisplay != true }
 
     private var areaSection: some View {
-        Section("Touch Area") {
+        Section(heading: "Touch Area") {
             Text("Limit touch to part of the surface.")
                 .appFont(.callout)
                 .foregroundStyle(.secondary)

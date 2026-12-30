@@ -62,7 +62,7 @@ struct PenFeelView: View {
         ) {
             pressureCurveSection
 
-            Section("Pressure Smoothing") {
+            Section(heading: "Pressure Smoothing") {
                 SettingSliderRow(
                     "Strength",
                     value: pressureSmoothingBinding,
@@ -74,7 +74,7 @@ struct PenFeelView: View {
                     "Shows most in slow, light strokes. Firm pressure passes through unchanged.")
             }
 
-            Section("Steadiness") {
+            Section(heading: "Steadiness") {
                 SettingSliderRow(
                     "Strength",
                     value: smoothingBinding,
@@ -86,7 +86,7 @@ struct PenFeelView: View {
                     "Steadies the cursor, clicks, and taps.")
             }
 
-            Section("Click Behavior") {
+            Section(heading: "Click Behavior") {
                 requireContactRow
                     .help(
                         "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
@@ -116,7 +116,7 @@ struct PenFeelView: View {
                     "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
             }
 
-            Section("Double-Click Distance") {
+            Section(heading: "Double-Click Distance") {
                 SettingSliderRow(
                     "Distance",
                     value: doubleClickBinding,
@@ -130,7 +130,7 @@ struct PenFeelView: View {
                     "How close a second tap must land to the first to count as a double-click.")
             }
 
-            Section("Movement") {
+            Section(heading: "Movement") {
                 // In use, another pen may turn; in its own window this one won't.
                 if tabletDecodesRotation, shownTool == nil || penTurns {
                     DescribedToggle(
@@ -169,7 +169,7 @@ struct PenFeelView: View {
                 }
             }
 
-            Section("Pan View") {
+            Section(heading: "Pan View") {
                 SettingSliderRow(
                     "Speed",
                     value: panScrollSpeedBinding,
@@ -300,12 +300,10 @@ struct PenFeelView: View {
             }
             .padding(.vertical, 4)
         } header: {
-            // The pen's name heads the whole pane, so it sits above the first title.
-            VStack(alignment: .leading, spacing: 14) {
+            PaneSectionHeader("Pressure") {
                 ToolNameLabel(
                     tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
                     shownToolID: tool.toolID, shownTool: shownTool)
-                Text("Pressure").appFont(.headline)
             }
         }
     }

@@ -20526,7 +20526,7 @@
       }
     },
     "No device connected" : {
-      "comment" : "Device name label when no tablet is connected",
+      "comment" : "Device name label when no tablet has been connected yet",
       "localizations" : {
         "de" : {
           "stringUnit" : {

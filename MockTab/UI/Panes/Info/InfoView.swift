@@ -83,7 +83,7 @@ struct InfoView: View {
                 statusTable
                     .keepsWindowWideEnough()
             } header: {
-                Text("Status").appFont(.headline)
+                SectionHeading("Status")
             }
             Section {
                 InfoUpdatesSection()
