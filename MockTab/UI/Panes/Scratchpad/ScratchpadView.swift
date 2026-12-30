@@ -46,10 +46,9 @@ struct ScratchpadView: View {
 
     private var mainContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Inset like a grouped Form's section header over its section.
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Test Area")
-                    .appFont(.headline)
+            // Placed like a grouped Form's section header over its section.
+            VStack(alignment: .leading, spacing: 2) {
+                SectionHeading("Test Area")
 
                 Text(
                     String(
@@ -79,10 +78,10 @@ struct ScratchpadView: View {
 
             buttonRow
         }
-        // A grouped Form's side margin, so the column lines up with the
-        // banner and with every other pane; the canvas still fills the rest.
-        .padding(.horizontal, 20)
-        .padding(.vertical)
+        // A grouped Form's margins, so the heading and column line up with
+        // every other pane's; the canvas still fills the rest.
+        .padding([.top, .horizontal], 20)
+        .padding(.bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
