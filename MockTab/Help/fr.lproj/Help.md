@@ -205,6 +205,16 @@ Les appareils déconnectés restent dans la liste : leurs profils restent consu
 
 Sur une Intuos5 ou une Intuos Pro (2013) utilisée avec le kit sans fil Wacom, la ligne **Batterie** de la sous-fenêtre Infos définit la durée d’inactivité avant la mise en veille de la tablette.
 
+## Fenêtres séparées
+
+La fenêtre principale suit le stylet utilisé. Pour garder les réglages d’un stylet sous les yeux, ou en comparer plusieurs côte à côte, ouvrez chacun dans sa propre fenêtre.
+
+**Afficher les réglages** – Ouvre une fenêtre pour un stylet ou une souris. Choisissez cette commande dans le menu **…**.
+
+**Afficher dans une nouvelle fenêtre** – Ouvre une autre fenêtre pour une tablette.
+
+Cliquez avec le bouton droit sur le nom d’un appareil pour afficher ses réglages séparément.
+
 ## Détection des conflits
 
 Si un autre pilote de tablette (comme le pilote officiel de Wacom) est ouvert en même temps, MockTab tente de le détecter et affiche un avertissement sur la ligne **Conflits** de la sous-fenêtre Infos.

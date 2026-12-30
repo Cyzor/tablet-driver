@@ -205,6 +205,16 @@ Disconnected devices remain in the list so their profiles remain available for i
 
 On an Intuos5 or Intuos Pro (2013) running on the Wacom wireless kit, the Info pane's **Battery** row sets how long the tablet sits unused before it sleeps.
 
+## Separate Windows
+
+The main window follows the pen in use. To keep one pen's settings in view, or compare several side by side, open each in its own window.
+
+**Show Settings** – Opens a window for one pen or mouse. Choose it from the **…** callout menu.
+
+**Show in New Window** – Opens another window for a tablet.
+
+Right-click the name of a device to show its settings separately.
+
 ## Conflict Detection
 
 If another tablet driver (such as the official Wacom driver) runs at the same time, MockTab tries to detect it and shows a warning in the Info pane’s **Conflicts** row.

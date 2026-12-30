@@ -205,6 +205,16 @@ I dispositivi scollegati restano nell’elenco, così i loro profili si possono 
 
 Su una Intuos5 o una Intuos Pro (2013) usata con il kit wireless Wacom, la riga **Batteria** del pannello Info stabilisce dopo quanto tempo di inattività la tavoletta va in stop.
 
+## Finestre separate
+
+La finestra principale segue la penna in uso. Per tenere in vista le impostazioni di una penna, o confrontarne diverse affiancate, apri ciascuna in una finestra propria.
+
+**Mostra impostazioni** – Apre una finestra per una penna o un mouse. Scegli il comando dal menu **…**.
+
+**Mostra in una nuova finestra** – Apre un’altra finestra per una tavoletta.
+
+Fai clic con il pulsante destro sul nome di un dispositivo per mostrarne le impostazioni separatamente.
+
 ## Rilevamento dei conflitti
 
 Se un altro driver per tavolette (come il driver ufficiale Wacom) è in esecuzione nello stesso momento, MockTab prova a rilevarlo e mostra un avviso nella riga **Conflitti** del pannello Info.

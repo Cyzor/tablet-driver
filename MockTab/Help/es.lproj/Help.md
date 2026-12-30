@@ -205,6 +205,16 @@ Los dispositivos desconectados permanecen en la lista para que sus perfiles siga
 
 En una Intuos5 o Intuos Pro (2013) con el kit inalámbrico de Wacom, la fila **Batería** del panel Información establece cuánto tiempo puede estar la tableta sin usarse antes de entrar en reposo.
 
+## Ventanas independientes
+
+La ventana principal sigue al lápiz en uso. Para tener a la vista los ajustes de un lápiz, o comparar varios lado a lado, abre cada uno en su propia ventana.
+
+**Mostrar ajustes** – Abre una ventana para un lápiz o un ratón. Elígelo en el menú **…**.
+
+**Mostrar en una ventana nueva** – Abre otra ventana para una tableta.
+
+Haz clic derecho en el nombre de un dispositivo para mostrar sus ajustes por separado.
+
 ## Detección de conflictos
 
 Si otro controlador de tabletas, como el controlador oficial de Wacom, se ejecuta al mismo tiempo, MockTab intenta detectarlo y muestra una advertencia en la fila **Conflictos** del panel Información.

@@ -205,6 +205,16 @@ Auch nicht verbundene Geräte bleiben in der Liste, damit du ihre Profile prüfe
 
 Bei einem Intuos5 oder Intuos Pro (2013) mit dem Wacom Wireless-Kit legt die Zeile **Batterie** im Info-Bereich fest, wie lange das Grafiktablett unbenutzt bleibt, bevor es in den Ruhezustand wechselt.
 
+## Eigene Fenster
+
+Das Hauptfenster folgt dem Stift, den du gerade benutzt. Um die Einstellungen eines Stifts im Blick zu behalten oder mehrere nebeneinander zu vergleichen, öffne jeden in einem eigenen Fenster.
+
+**Einstellungen anzeigen** – Öffnet ein Fenster für einen Stift oder eine Maus. Du findest den Befehl im Menü **…**.
+
+**In neuem Fenster zeigen** – Öffnet ein weiteres Fenster für ein Grafiktablett.
+
+Klicke mit der rechten Maustaste auf den Namen eines Geräts, um seine Einstellungen separat anzuzeigen.
+
 ## Konflikterkennung
 
 Wenn gleichzeitig ein anderer Grafiktablett-Treiber läuft, etwa der offizielle Wacom-Treiber, versucht MockTab, das zu erkennen, und zeigt eine Warnung in der Zeile **Konflikte** im Info-Bereich.
