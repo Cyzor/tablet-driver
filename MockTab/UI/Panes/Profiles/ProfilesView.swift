@@ -866,10 +866,7 @@ private struct ConfigurationSummaryView: View {
     private func toolSummaryRow(
         _ tool: DeviceRegistry.KnownTool, deviceSettings: TabletSettings, showsID: Bool
     ) -> DocumentText.Block {
-        // The cache keeps the first instance made, so a mouse must be made
-        // as one or the driver inherits pen button defaults.
-        let t = deviceSettings.toolSettings(
-            forID: DeviceRegistry.tipSiblingID(of: tool.id) ?? tool.id, isMouse: tool.isMouse)
+        let t = deviceSettings.toolSettings(for: tool)
         let nonDefault = toolNonDefaultLines(t, tool: tool, deviceSettings: deviceSettings)
         let toolKind =
             tool.kind.lowercased() == "pen"

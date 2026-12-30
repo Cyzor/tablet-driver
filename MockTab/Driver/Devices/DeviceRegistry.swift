@@ -83,10 +83,9 @@ final class DeviceRegistry: ObservableObject {
             return "—"
         }
 
-        /// A puck-style mouse rather than a pen, by its tool code.
-        var isMouse: Bool {
-            id == "mouse" || toolCode.map { ToolCatalog.spec(forToolCode: $0)?.toolType == .mouse } == true
-        }
+        /// A puck-style mouse rather than a pen, by its tool code, as the
+        /// decoders tell them apart.
+        var isMouse: Bool { id == "mouse" || toolCode.map { ToolCatalog.isMouse(toolCode: $0) } == true }
     }
 
     @Published var knownTablets: [KnownTablet] = []
@@ -645,6 +644,23 @@ final class DeviceRegistry: ObservableObject {
         return list
     }
 
+    /// The ID a tool's settings are kept under: an eraser end uses its pen's.
+    static func settingsID(of id: String) -> String { tipSiblingID(of: id) ?? id }
+
+    /// The listed tool whose settings are kept under `settingsID` on this
+    /// tablet. A pen seen only by its eraser end has just that entry.
+    func tool(_ settingsID: String, for key: DeviceInstanceKey) -> KnownTool? {
+        let list = tools(for: key)
+        return list.first { $0.id == settingsID } ?? list.first { Self.settingsID(of: $0.id) == settingsID }
+    }
+
+    /// `tool`'s name, with its serial when another of the tablet's tools has
+    /// the same one, as two new pens of one kind do.
+    func distinctName(of tool: KnownTool, for key: DeviceInstanceKey) -> String {
+        tools(for: key).contains { $0.id != tool.id && $0.nickname == tool.nickname }
+            ? "\(tool.nickname) · \(tool.displayID)" : tool.nickname
+    }
+
     /// Model-keyed variant (legacy namespace) for configuration export, which is
     /// deliberately model-keyed — see the archive format.
     func tools(forDevice productID: Int) -> [KnownTool] {
@@ -759,5 +775,13 @@ final class DeviceRegistry: ObservableObject {
     private func storeTools(_ list: [KnownTool], for key: DeviceInstanceKey) {
         guard let data = try? JSONEncoder().encode(list) else { return }
         ud.set(data, forKey: toolsKey(key))
+    }
+}
+
+extension TabletSettings {
+    /// The settings of a listed tool. The cache keeps the first instance made,
+    /// so a mouse must be made as one or the driver inherits a pen's defaults.
+    func toolSettings(for tool: DeviceRegistry.KnownTool) -> ToolSettings {
+        toolSettings(forID: DeviceRegistry.settingsID(of: tool.id), isMouse: tool.isMouse)
     }
 }

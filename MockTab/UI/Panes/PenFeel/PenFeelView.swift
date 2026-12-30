@@ -11,10 +11,12 @@ struct PenFeelView: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
     let instanceKey: DeviceInstanceKey?
+    /// The pen or mouse this window is for; nil follows the one in use.
+    var shownTool: DeviceRegistry.KnownTool? = nil
     /// Model axis of the bound unit — spec/catalog lookups key on this.
     private var productID: Int? { instanceKey?.productID }
 
-    private var tool: ToolSettings { settings.activeTool }
+    private var tool: ToolSettings { shownTool.map(settings.toolSettings(for:)) ?? settings.activeTool }
 
     /// This tablet's family, nil outside Wacom's (Xencelabs).
     private var family: DeviceFamily? {
@@ -33,11 +35,20 @@ struct PenFeelView: View {
     /// it, any that turns will do.
     private var penTurns: Bool {
         guard let instanceKey, let family else { return true }
-        let tools = registry.tools(for: instanceKey)
+        let tools = shownTool.map { [$0] } ?? registry.tools(for: instanceKey)
         let shown = tools.filter { $0.id == tool.toolID }
         return (shown.isEmpty ? tools : shown).contains { known in
             known.toolCode.map { ToolCatalog.capabilities(forToolCode: $0, family: family).hasRotation } == true
         }
+    }
+
+    /// The settings this pane shows. A pen's or mouse's window leaves out the
+    /// other kind's movement, which can share a layer with its own.
+    private var overrideKeys: Set<String> {
+        guard let shownTool else { return AppOverrideBar.pressureKeys }
+        let others: [SettingKey] = shownTool.isMouse
+            ? [.relativeCursorMovement, .invertRotation] : [.mouseRelativeMovement, .mouseSpeed]
+        return AppOverrideBar.pressureKeys.subtracting(others.map(\.name))
     }
 
     // MARK: - Body
@@ -46,7 +57,7 @@ struct PenFeelView: View {
         let _ = BodyCounter.note("PenFeel")
         SettingsPane(
             settings: settings, tabletManager: tabletManager, registry: registry,
-            instanceKey: instanceKey, overrideKeys: AppOverrideBar.pressureKeys,
+            instanceKey: instanceKey, shownTool: shownTool, overrideKeys: overrideKeys,
             onResetToDefaults: resetToDefaults
         ) {
             pressureCurveSection
@@ -120,7 +131,8 @@ struct PenFeelView: View {
             }
 
             Section("Movement") {
-                if tabletDecodesRotation {
+                // In use, another pen may turn; in its own window this one won't.
+                if tabletDecodesRotation, shownTool == nil || penTurns {
                     DescribedToggle(
                         "Invert Rotation Direction",
                         isOn: invertRotationBinding,
@@ -230,9 +242,10 @@ struct PenFeelView: View {
     /// pane labels them, so a checkbox shows which buttons it reaches.
     private func sideButtonsUsing(_ kind: ButtonBinding.Kind) -> String {
         let ctx = tabletManager.context(forKey: instanceKey)
-        let toolSpec = ctx.flatMap { ToolCatalog.spec(forToolCode: $0.lastKnownToolCode) }
+        let toolSpec = shownTool.map(ButtonsView.spec(of:))
+            ?? ctx.flatMap { ToolCatalog.spec(forToolCode: $0.lastKnownToolCode) }
         let device = productID.flatMap { ButtonsView.layoutSpec(productID: $0, context: ctx) }
-        let count = toolSpec?.toolType == .mouse
+        let count = tool.isMouse || toolSpec?.toolType == .mouse
             ? 0 : min(ButtonsView.penButtonCount(tool: toolSpec, device: device), 3)
         let bindings = [tool.penButton1Binding, tool.penButton2Binding, tool.penButton3Binding]
         let names = (0..<count).filter { bindings[$0].kind == kind }
@@ -291,7 +304,7 @@ struct PenFeelView: View {
             VStack(alignment: .leading, spacing: 14) {
                 ToolNameLabel(
                     tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
-                    shownToolID: settings.activeTool.toolID)
+                    shownToolID: tool.toolID, shownTool: shownTool)
                 Text("Pressure").appFont(.headline)
             }
         }

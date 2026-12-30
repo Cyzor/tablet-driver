@@ -29,6 +29,8 @@ struct DevicesView: View {
     /// Model axis of the bound unit — spec/catalog lookups key on this.
     private var productID: Int? { instanceKey?.productID }
     var undoManager: UndoManager?
+    /// Opens a pen or mouse of a listed tablet in its own window.
+    var showTool: (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void = { _, _ in }
 
     @State private var editingTabletID: String? = nil
     @State private var editingToolID: String? = nil
@@ -563,6 +565,12 @@ struct DevicesView: View {
     @ViewBuilder
     private func toolMenuEntries(_ tool: DeviceRegistry.KnownTool, deviceID: String?, inAllSection: Bool) -> some View {
         Button("Rename…") { beginToolEdit(tool, inAllSection: inAllSection) }
+        // Settings belong to a pen on one tablet, which the list of all pens
+        // doesn't name.
+        if let key = deviceID.flatMap(DeviceInstanceKey.init(stringValue:)) {
+            Button("Show in New Window") { showTool(tool, key) }
+                .disabled(TabletManager.shared.isDongleRawProductID(key.productID))
+        }
         Divider()
         Button("Remove from List…", role: .destructive) {
             pendingForgetTool = tool

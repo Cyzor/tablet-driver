@@ -55,6 +55,12 @@ final class ResizableTabViewController: NSTabViewController {
     /// Remote) would otherwise clip Info's status table.
     static let minimumPaneWidth: CGFloat = 640
 
+    /// The same for a pen's or mouse's own window, which has only the two panes
+    /// that lay out narrower. Two then fit beside a tablet's window.
+    static let minimumToolPaneWidth: CGFloat = 500
+    /// Wide enough that no caption wraps in any language.
+    static let defaultToolPaneWidth: CGFloat = 600
+
     /// The window's minimum width for `tabCount` toolbar tabs: about 70 pt per
     /// tab plus 80 pt of chrome, and never narrower than the panes need.
     static func minimumWidth(forTabCount tabCount: Int) -> CGFloat {

@@ -108,6 +108,9 @@ final class SettingsWindowController: NSWindowController {
     /// (no-device) window. Window matching, restore, and the size cache all
     /// key on this.
     let instanceKey: DeviceInstanceKey?
+    /// For a pen's or mouse's own window, the ID its settings are kept under;
+    /// nil for a tablet's window.
+    let toolID: String?
     /// Model axis of the bound device — what spec lookups and the panes
     /// (which predate instance identity) consume.
     var productID: Int? { instanceKey?.productID }
@@ -161,10 +164,12 @@ final class SettingsWindowController: NSWindowController {
 
     private static let deviceSpecificTabIndices: Set<Int> = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
-    init(settings: TabletSettings, deviceLabel: String, instanceKey: DeviceInstanceKey?) {
+    /// With `toolID`, `deviceLabel` is the tool's name.
+    init(settings: TabletSettings, deviceLabel: String, instanceKey: DeviceInstanceKey?, toolID: String? = nil) {
         self.settings = settings
         self.deviceLabel = deviceLabel
         self.instanceKey = instanceKey
+        self.toolID = toolID
         let productID = instanceKey?.productID
 
         tabVC.tabStyle = .toolbar
@@ -181,8 +186,9 @@ final class SettingsWindowController: NSWindowController {
         window.title = "MockTab"
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.managed, .fullScreenAllowsTiling]
-        window.tabbingMode = .automatic
-        window.tabbingIdentifier = "MockTabSettings"
+        // Tool windows exist to be seen side by side.
+        window.tabbingMode = toolID == nil ? .automatic : .disallowed
+        window.tabbingIdentifier = toolID == nil ? "MockTabSettings" : "MockTabTool"
 
         // Set the minimum width before autosave frame restoration so a
         // previously saved narrow frame can't be applied.
@@ -198,7 +204,9 @@ final class SettingsWindowController: NSWindowController {
         let isAuxOnly = staticSpec?.isAuxOnly == true
         let hasTouchTab = staticSpec?.hasFingerTouch == true
         let tabCount = isAuxOnly ? 3 : (hasTouchTab ? 9 : 8)
-        tabVC.toolbarFloorWidth = ResizableTabViewController.minimumWidth(forTabCount: tabCount)
+        tabVC.toolbarFloorWidth = toolID == nil
+            ? ResizableTabViewController.minimumWidth(forTabCount: tabCount)
+            : ResizableTabViewController.minimumToolPaneWidth
 
         // Don't auto-save frame for device-specific windows — SettingsWindowManager
         // handles manual persistence to support per-device window positions.
@@ -282,6 +290,16 @@ final class SettingsWindowController: NSWindowController {
         let dr = DeviceRegistry.shared
         let um = docUndoManager
         let target = importTarget
+        let showTool: (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void = { [weak self] tool, key in
+            SettingsWindowManager.shared.openToolWindow(for: tool, of: key, beside: self?.window)
+        }
+
+        if let toolID, let instanceKey {
+            addToolTabs(toolID, instanceKey)
+            observeConnectionState()
+            observeToolLabel(toolID, instanceKey)
+            return
+        }
 
         if !isAuxOnly {
             addTab(
@@ -329,7 +347,8 @@ final class SettingsWindowController: NSWindowController {
         ) {
             DevicesView(
                 settings: s, tabletManager: tm, registry: dr, instanceKey: instanceKey,
-                undoManager: um)
+                undoManager: um,
+                showTool: showTool)
         }
         if !isAuxOnly {
             addTab(
@@ -359,6 +378,22 @@ final class SettingsWindowController: NSWindowController {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// A pen's or mouse's own window: the tablet's Pen Feel and Buttons panes,
+    /// showing that tool whatever is in use.
+    private func addToolTabs(_ toolID: String, _ key: DeviceInstanceKey) {
+        let s = settings, tm = TabletManager.shared, dr = DeviceRegistry.shared
+        addTab(label: Self.tabLabels[Tab.penFeel.rawValue], symbol: "scribble.variable", height: 480) {
+            ToolPane(registry: dr, instanceKey: key, toolID: toolID) {
+                PenFeelView(settings: s, tabletManager: tm, registry: dr, instanceKey: key, shownTool: $0)
+            }
+        }
+        addTab(label: Self.tabLabels[Tab.buttons.rawValue], symbol: "square.grid.2x2.fill", height: 575) {
+            ToolPane(registry: dr, instanceKey: key, toolID: toolID) {
+                ButtonsView(settings: s, tabletManager: tm, registry: dr, instanceKey: key, shownTool: $0)
+            }
+        }
+    }
 
     // MARK: - Public
 
@@ -523,6 +558,23 @@ final class SettingsWindowController: NSWindowController {
             .sink { [weak self] label in self?.applyDeviceLabel(label) }
     }
 
+    /// `observeDeviceLabel` for a tool's window: the tool's name in the
+    /// titles, the tablet's in the subtitle.
+    private func observeToolLabel(_ toolID: String, _ key: DeviceInstanceKey) {
+        // The tablet's list is saved before `allKnownTools` announces it.
+        deviceLabelCancellable = DeviceRegistry.shared.$allKnownTools
+            .map { _ in () }
+            .merge(with: DeviceRegistry.shared.$knownTablets.map { _ in () })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                if let tool = DeviceRegistry.shared.tool(toolID, for: key) {
+                    self.applyDeviceLabel(DeviceRegistry.shared.distinctName(of: tool, for: key))
+                }
+                self.window?.subtitle = SettingsWindowManager.displayLabel(forKey: key)
+            }
+    }
+
     private func applyDeviceLabel(_ label: String) {
         guard label != deviceLabel else { return }
         deviceLabel = label
@@ -599,7 +651,10 @@ final class SettingsWindowController: NSWindowController {
         // Reuses the existing "Not connected" catalog key (already localized
         // de/es/ja and used for device status elsewhere) rather than
         // introducing a near-duplicate string — same meaning, same wording.
-        window?.subtitle = connected ? "" : String(localized: "Not connected")
+        // A tool's window names its tablet instead; both its panes show the
+        // connection in the status bar.
+        window?.subtitle = toolID != nil ? SettingsWindowManager.displayLabel(forKey: instanceKey)
+            : connected ? "" : String(localized: "Not connected")
     }
 
     private func teardownOnClose() {
@@ -681,5 +736,18 @@ extension SettingsWindowController: NSWindowDelegate {
     /// against for validation, contextual titles, and dispatch.
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         docUndoManager
+    }
+}
+
+/// Hands a tool window's pane its registry entry, read once per change to the
+/// lists rather than on every redraw. The window closes once the entry is gone.
+private struct ToolPane<Content: View>: View {
+    @ObservedObject var registry: DeviceRegistry
+    let instanceKey: DeviceInstanceKey
+    let toolID: String
+    let content: (DeviceRegistry.KnownTool) -> Content
+
+    var body: some View {
+        if let tool = registry.tool(toolID, for: instanceKey) { content(tool) }
     }
 }

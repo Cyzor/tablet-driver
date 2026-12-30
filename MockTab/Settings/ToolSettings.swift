@@ -202,7 +202,8 @@ final class ToolSettings: ObservableObject {
                            pen3: pen3Raw, pen4: pen4Raw, pen5: pen5Raw)
         }
         set {
-            (tipRaw, eraserRaw) = (newValue.tip, newValue.eraser)
+            // A mouse has neither, and one without a serial would change the pens'.
+            if !isMouse { (tipRaw, eraserRaw) = (newValue.tip, newValue.eraser) }
             (pen1Raw, pen2Raw, pen3Raw) = (newValue.pen1, newValue.pen2, newValue.pen3)
             (pen4Raw, pen5Raw) = (newValue.pen4, newValue.pen5)
         }
@@ -309,6 +310,16 @@ final class ToolSettings: ObservableObject {
     /// A mouse's button actions are its own. What pens share may hold a side
     /// button's Right Click, which would take over the mouse's left button.
     private func ownsKey(_ key: String) -> Bool { isMouse && toolID != nil && Self.buttonKeys.contains(key) }
+
+    /// Whether `layer` holds this tool's values alone, not ones others read.
+    func owns(_ layer: String) -> Bool { toolID.map { layer.hasSuffix(".tool-\($0).") } ?? false }
+
+    /// Where this tool stores its own value for `key` in `layer`, one of the
+    /// arrangement's. A pen without a serial shares its layer with every pen.
+    func storedKey(_ key: String, in layer: String) -> String {
+        let id = ownsKey(key) ? toolID : penID
+        return (id.map { Arrangement.penPrefix(in: layer, pen: $0) } ?? layer) + key
+    }
 
     /// Where `key` reads from, highest first.
     private func readPrefixes(_ key: String) -> [String] {

@@ -44,6 +44,7 @@ final class SettingsWindowManager: ObservableObject {
     /// `publishWindowDescriptors` only runs when `windows` itself changes, so a
     /// rename would otherwise leave the Window and dock menus stale.
     private var renameObserver: AnyCancellable?
+    private var toolListObserver: AnyCancellable?
     private var keyWindowObserver: AnyCancellable?
     private var isTerminating = false
     private var skipWindowSave = false
@@ -58,8 +59,8 @@ final class SettingsWindowManager: ObservableObject {
     /// `saveWindowState()`.
     private var lastKnownSizes: [String: NSSize] = [:]
 
-    private func sizeKey(_ key: DeviceInstanceKey?) -> String {
-        key.map { DeviceRegistry.shared.normalizedKey($0).stringValue } ?? "generic"
+    private func sizeKey(_ key: DeviceInstanceKey?, toolID: String? = nil) -> String {
+        (key.map { DeviceRegistry.shared.normalizedKey($0).stringValue } ?? "generic") + (toolID.map { "/" + $0 } ?? "")
     }
 
     /// Whether two window identities denote the same physical unit, folding
@@ -72,8 +73,16 @@ final class SettingsWindowManager: ObservableObject {
         return registry.normalizedKey(a) == registry.normalizedKey(b)
     }
 
-    private func window(for key: DeviceInstanceKey) -> SettingsWindowController? {
-        windows.first(where: { sameDevice($0.instanceKey, key) })
+    /// The tablet's own window, or with `toolID` that pen's or mouse's.
+    private func window(for key: DeviceInstanceKey, toolID: String? = nil) -> SettingsWindowController? {
+        windows.first(where: { $0.toolID == toolID && sameDevice($0.instanceKey, key) })
+    }
+
+    /// `wc`, or for a pen's or mouse's window its tablet's, opened if need be.
+    /// Commands about the whole tablet go there.
+    private func tabletWindow(of wc: SettingsWindowController) -> SettingsWindowController? {
+        guard wc.toolID != nil, let key = wc.instanceKey else { return wc }
+        return window(for: key) ?? openWindow(forInstanceKey: key)
     }
 
     /// Resolves a bare model PID (menus, legacy callers, old saved state) to
@@ -94,6 +103,9 @@ final class SettingsWindowManager: ObservableObject {
     }
 
     private static let restorationKey = "MockTab_OpenWindows"
+    /// Pens' and mice's own windows, apart so that builds without them don't
+    /// take one for a tablet's window.
+    private static let toolRestorationKey = "MockTab_OpenToolWindows"
 
     private init() {
         // Also observe the context store: a second unit of an already-
@@ -139,7 +151,7 @@ final class SettingsWindowManager: ObservableObject {
                 if let dw = self.defaultWindow,
                    dw.instanceKey == nil,
                    let pid = ids.first(where: { id in
-                       !self.windows.contains(where: { $0.productID == id })
+                       !self.windows.contains(where: { $0.toolID == nil && $0.productID == id })
                            && !DeviceCompanions.isConnectedCompanion(
                                productID: id, connectedProductIDs: ids)
                            && !TabletManager.shared.isDongleRawProductID(id)
@@ -199,6 +211,17 @@ final class SettingsWindowManager: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] tablets in self?.publishWindowDescriptors(tablets: tablets) }
 
+        // Each tablet's own list is saved before this announces a change.
+        toolListObserver = DeviceRegistry.shared.$allKnownTools
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                // A pen taken off the list, or listed anew once its serial is
+                // read, leaves its window with nothing to show.
+                for wc in self.windows where !self.toolIsListed(wc) { wc.window?.close() }
+                self.publishWindowDescriptors()
+            }
+
         keyWindowObserver = NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
             .sink { [weak self] note in
                 guard let self, let window = self.windows.first(where: { $0.window === note.object as? NSWindow })
@@ -233,6 +256,13 @@ final class SettingsWindowManager: ObservableObject {
         window.show()
     }
 
+    /// For the Dock icon with nothing on screen: the window used last, whether
+    /// a tablet's or a pen's, else as `show()`.
+    func reopen() {
+        guard let last = lastKeyWindow, windows.contains(where: { $0 === last }) else { return show() }
+        last.show()
+    }
+
     func showIfNoSavedSession() {
         guard windows.isEmpty else { return }
         // An empty (but present) saved list means the user quit with every
@@ -264,7 +294,7 @@ final class SettingsWindowManager: ObservableObject {
     /// window is key, so this goes by window order. A device without the
     /// pane gets its window brought forward.
     func show(link section: HelpSection?) {
-        let front = visibleWindowsFrontToBack().first ?? frontmostSettingsWindow()
+        let front = visibleWindowsFrontToBack().first.flatMap(tabletWindow(of:)) ?? frontmostSettingsWindow()
         NSApp.activate(ignoringOtherApps: true)
         if let tab = section.flatMap(Self.tab(for:)), front.hasTab(tab) {
             front.showTab(tab)
@@ -293,7 +323,7 @@ final class SettingsWindowManager: ObservableObject {
     /// active, then connected, then last seen (`activeDeviceKey`).
     func collectDeviceData() {
         NSApp.activate(ignoringOtherApps: true)
-        let wc = visibleWindowsFrontToBack().first
+        let wc = visibleWindowsFrontToBack().first.flatMap(tabletWindow(of:))
             ?? activeDeviceKey().flatMap { openWindow(forInstanceKey: $0) }
             ?? ensureDefaultWindow()
         wc.show()
@@ -402,6 +432,54 @@ final class SettingsWindowManager: ObservableObject {
         return wc
     }
 
+    /// Whether `wc`'s pen or mouse is still in its tablet's list. True for a
+    /// tablet's window.
+    private func toolIsListed(_ wc: SettingsWindowController) -> Bool {
+        guard let toolID = wc.toolID, let key = wc.instanceKey else { return true }
+        return DeviceRegistry.shared.tool(toolID, for: key) != nil
+    }
+
+    /// Opens a pen's or mouse's own window beside `source`, or brings the open
+    /// one forward.
+    func openToolWindow(for tool: DeviceRegistry.KnownTool, of key: DeviceInstanceKey, beside source: NSWindow?) {
+        guard !TabletManager.shared.isDongleRawProductID(key.productID) else { return }
+        let toolID = DeviceRegistry.settingsID(of: tool.id)
+        // Another tablet's Devices pane can have replaced the list the row is from.
+        guard DeviceRegistry.shared.tool(toolID, for: key) != nil else { return NSSound.beep() }
+        if let existing = window(for: key, toolID: toolID) { return existing.show() }
+        let wc = makeWindow(instanceKey: key, toolID: toolID, frame: nil)
+        if let window = wc.window, let source {
+            if lastKnownSizes[sizeKey(key, toolID: toolID)] == nil {
+                window.setContentSize(NSSize(
+                    width: ResizableTabViewController.defaultToolPaneWidth, height: source.contentRect(forFrameRect: source.frame).height))
+            }
+            place(window, beside: source)
+        }
+        wc.show()
+        saveWindowState()
+    }
+
+    /// Puts a tool window to the right of `source`, else to its left, skipping
+    /// a side another tool window has. Without room, it steps down and right
+    /// from the window opened last.
+    private func place(_ window: NSWindow, beside source: NSWindow) {
+        guard let visible = (source.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let size = window.frame.size, gap: CGFloat = 12
+        let y = min(max(source.frame.maxY - size.height, visible.minY), visible.maxY - size.height)
+        let taken = windows.filter { $0.toolID != nil }.compactMap(\.window).filter { $0 !== window && $0.isVisible }.map(\.frame)
+        let sides = [source.frame.maxX + gap, source.frame.minX - gap - size.width]
+            .map { NSRect(origin: NSPoint(x: $0, y: y), size: size) }
+        if let free = sides.first(where: { side in
+            side.minX >= visible.minX && side.maxX <= visible.maxX && !taken.contains { $0.intersects(side) }
+        }) {
+            return window.setFrameOrigin(free.origin)
+        }
+        let last = taken.last ?? source.frame
+        window.setFrameOrigin(NSPoint(
+            x: max(min(last.minX + 20, visible.maxX - size.width), visible.minX),
+            y: max(min(last.maxY - 20, visible.maxY) - size.height, visible.minY)))
+    }
+
     func replaceWindow(_ old: SettingsWindowController, withDeviceID pid: Int) {
         // The dongle is a relay, never a window subject — see `openWindow`.
         guard !TabletManager.shared.isDongleRawProductID(pid) else { return }
@@ -428,7 +506,16 @@ final class SettingsWindowManager: ObservableObject {
         var tabGroupMap: [ObjectIdentifier: Int] = [:]
         var nextGroupID = 0
 
-        let entries = windows.compactMap { wc -> [String: Any]? in
+        let tools = windows.filter { $0.toolID != nil }.compactMap { wc -> [String: Any]? in
+            guard let frame = wc.window?.frame, let key = wc.instanceKey, let toolID = wc.toolID else { return nil }
+            return [
+                "deviceID": key.stringValue, "toolID": toolID, "tabIndex": wc.selectedTabIndex,
+                "x": frame.origin.x, "y": frame.origin.y, "w": frame.size.width, "h": frame.size.height,
+            ]
+        }
+        UserDefaults.standard.set(tools, forKey: Self.toolRestorationKey)
+
+        let entries = windows.filter { $0.toolID == nil }.compactMap { wc -> [String: Any]? in
             guard let win = wc.window, let frame = win.frame as NSRect? else { return nil }
             var entry: [String: Any] = [
                 "tabIndex": wc.selectedTabIndex,
@@ -459,14 +546,10 @@ final class SettingsWindowManager: ObservableObject {
     /// and sit behind it.
     /// Call after `TabletManager.start()`.
     func restoreWindows(showAlongside: @escaping () -> Void) {
-        guard
-            let entries = UserDefaults.standard.array(forKey: Self.restorationKey)
-                as? [[String: Any]],
-            !entries.isEmpty
-        else {
-            showAlongside()
-            return
+        func saved(_ key: String) -> [[String: Any]] {
+            UserDefaults.standard.array(forKey: key) as? [[String: Any]] ?? []
         }
+        let entries = saved(Self.restorationKey), tools = saved(Self.toolRestorationKey)
 
         // Saved identity: composite "deviceID" string (current format), with
         // pre-instance saves falling back to the bare "productID" Int (read
@@ -500,6 +583,15 @@ final class SettingsWindowManager: ObservableObject {
         var restoredKeys = Set<DeviceInstanceKey>()
         var pending: [RestoreEntry] = []
 
+        // First, so they come up behind and a tablet's window ends up key.
+        var restoredTools = Set<String>()
+        for entry in tools {
+            guard let key = savedKey(entry), let toolID = entry["toolID"] as? String,
+                  DeviceRegistry.shared.tool(toolID, for: key) != nil,
+                  restoredTools.insert(sizeKey(key, toolID: toolID)).inserted else { continue }
+            pending.append(RestoreEntry(index: nil, key: key, toolID: toolID, entry: entry))
+        }
+
         for (index, entry) in entries.enumerated() {
             let instanceKey = savedKey(entry)
             if let key = instanceKey {
@@ -513,7 +605,7 @@ final class SettingsWindowManager: ObservableObject {
                 }
                 restoredKeys.insert(normalized)
             }
-            pending.append(RestoreEntry(index: index, key: instanceKey, entry: entry))
+            pending.append(RestoreEntry(index: index, key: instanceKey, toolID: nil, entry: entry))
         }
         guard !pending.isEmpty else {
             showAlongside()
@@ -524,8 +616,10 @@ final class SettingsWindowManager: ObservableObject {
     }
 
     private struct RestoreEntry {
-        let index: Int
+        /// Its place among the tablets' windows; nil for a pen's or mouse's.
+        let index: Int?
         let key: DeviceInstanceKey?
+        let toolID: String?
         let entry: [String: Any]
     }
 
@@ -551,7 +645,7 @@ final class SettingsWindowManager: ObservableObject {
             return NSRect(x: x, y: y, width: w, height: h)
         }()
 
-        let wc = makeWindow(instanceKey: instanceKey, frame: frame)
+        let wc = makeWindow(instanceKey: instanceKey, toolID: next.toolID, frame: frame)
         // A first-contact window may have opened while restoring.
         if index == 0, defaultWindow == nil { defaultWindow = wc }
         // Built hidden; the last step shows the whole stack in one frame.
@@ -569,7 +663,8 @@ final class SettingsWindowManager: ObservableObject {
         // `orderFront`, not `show`: `show()` makes each window key in turn,
         // each stealing key status from the last. The tab-group pass below
         // picks the one window that ends up key.
-        for (wc, _) in created { wc.orderFront() }
+        // A pen removed meanwhile has closed its window.
+        for (wc, _) in created where windows.contains(where: { $0 === wc }) { wc.orderFront() }
 
         // Reconstruct tab groups. Collect windows by saved tabGroupID, preserving
         // the order they were saved in (which matches the original tab order).
@@ -616,10 +711,21 @@ final class SettingsWindowManager: ObservableObject {
         let fresh = windows.map { wc in
             WindowDescriptor(
                 id: Self.descriptorID(of: wc),
-                label: Self.displayLabel(forKey: wc.instanceKey, in: tablets))
+                label: toolLabel(of: wc, in: tablets) ?? Self.displayLabel(forKey: wc.instanceKey, in: tablets))
         }
         guard fresh != windowDescriptors else { return }
         windowDescriptors = fresh
+    }
+
+    /// "Pro Pen 2 — Intuos Pro" for a pen's or mouse's window.
+    private func toolLabel(of wc: SettingsWindowController, in tablets: [DeviceRegistry.KnownTablet]) -> String? {
+        guard let name = toolName(wc.toolID, of: wc.instanceKey) else { return nil }
+        return "\(name) — \(Self.displayLabel(forKey: wc.instanceKey, in: tablets))"
+    }
+
+    private func toolName(_ toolID: String?, of key: DeviceInstanceKey?) -> String? {
+        guard let toolID, let key, let tool = DeviceRegistry.shared.tool(toolID, for: key) else { return nil }
+        return DeviceRegistry.shared.distinctName(of: tool, for: key)
     }
 
     /// Brings an already-open window for `productID` forward, without
@@ -635,6 +741,12 @@ final class SettingsWindowManager: ObservableObject {
         guard !isRestoring else { return }
         let key = resolveKey(forProductID: productID)
         guard let wc = window(for: key) else { return }
+        // One of its pens' windows is in use; leave it in front.
+        if let front = windows.first(where: { $0.window?.isKeyWindow == true }), front.toolID != nil,
+            sameDevice(front.instanceKey, key)
+        {
+            return
+        }
         wc.orderFront()
     }
 
@@ -744,6 +856,14 @@ final class SettingsWindowManager: ObservableObject {
         }
     }
 
+    /// Switches the key settings window to `tab`. False when none is key or it
+    /// lacks the tab.
+    func showTabInKeyWindow(_ tab: SettingsWindowController.Tab) -> Bool {
+        guard let key = windows.first(where: { $0.window?.isKeyWindow == true }), key.hasTab(tab) else { return false }
+        key.showTab(tab)
+        return true
+    }
+
     /// Whether the key settings window offers the given tab, or nil when no
     /// settings window is key. Menu validation only — unlike
     /// `frontmostSettingsWindow()`, this must not create a window.
@@ -777,7 +897,13 @@ final class SettingsWindowManager: ObservableObject {
     /// while another app is active, or while Help or a sheet is in front.
     private func frontmostSettingsWindow(with tab: SettingsWindowController.Tab? = nil) -> SettingsWindowController {
         let key = windows.first { $0.window?.isKeyWindow == true }
-        let shown = [key].compactMap { $0 } + visibleWindowsFrontToBack()
+        if let front = key ?? visibleWindowsFrontToBack().first ?? lastKeyWindow, front.toolID != nil,
+            windows.contains(where: { $0 === front }), let window = tabletWindow(of: front)
+        {
+            return window
+        }
+        let windows = windows.filter { $0.toolID == nil }
+        let shown = [key].compactMap { $0 } + visibleWindowsFrontToBack().filter { $0.toolID == nil }
         // Then ones that are minimized, or hidden with the app.
         let last = lastKeyWindow.flatMap { last in windows.first { $0 === last } }
         let others = [last].compactMap { $0 } + (shown.isEmpty ? [] : windows)
@@ -812,13 +938,14 @@ final class SettingsWindowManager: ObservableObject {
     @discardableResult
     private func makeWindow(
         instanceKey: DeviceInstanceKey?,
+        toolID: String? = nil,
         frame: NSRect?
     ) -> SettingsWindowController {
         // Off the main thread while the window builds; released on last close.
         DisplayInfo.prewarmThumbnails()
         let (s, label) = settingsAndLabel(forKey: instanceKey)
         let wc = SettingsWindowController(
-            settings: s, deviceLabel: label, instanceKey: instanceKey)
+            settings: s, deviceLabel: toolName(toolID, of: instanceKey) ?? label, instanceKey: instanceKey, toolID: toolID)
 
         if let frame {
             // Explicit frame passed (from restore or replace operations).
@@ -833,7 +960,7 @@ final class SettingsWindowManager: ObservableObject {
             // Restore this device's last-known size, if any, so the window
             // comes back at the size the user last had.
             // It's a frame size, so it includes the title bar and toolbar.
-            if let lastSize = lastKnownSizes[sizeKey(instanceKey)], let window = wc.window {
+            if let lastSize = lastKnownSizes[sizeKey(instanceKey, toolID: toolID)], let window = wc.window {
                 window.setFrame(NSRect(origin: window.frame.origin, size: lastSize), display: false)
             }
             // Adding the tabs sizes the window to the first tab's preferred
@@ -850,7 +977,7 @@ final class SettingsWindowManager: ObservableObject {
             let windowSize = wc.window?.frame.size ?? NSSize(width: 560, height: 870)
 
             let origin: NSPoint
-            if let lastFrame = windows.last?.window?.frame {
+            if let lastFrame = windows.last(where: { $0.toolID == nil })?.window?.frame {
                 // Cascade: step right and down from the previous window
                 var candidate = NSPoint(x: lastFrame.minX + 20, y: lastFrame.minY - 20)
                 // Wrap horizontally if the window would clip the right edge
@@ -922,7 +1049,7 @@ final class SettingsWindowManager: ObservableObject {
                 guard let self, let wc else { return }
                 // Capture size before removing so re-opening restores it.
                 if let size = wc.window?.frame.size {
-                    self.lastKnownSizes[self.sizeKey(wc.instanceKey)] = size
+                    self.lastKnownSizes[self.sizeKey(wc.instanceKey, toolID: wc.toolID)] = size
                 }
                 self.windows.removeAll(where: { $0 === wc })
                 if self.defaultWindow === wc { self.defaultWindow = nil }

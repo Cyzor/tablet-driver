@@ -87,6 +87,8 @@ struct SettingsPane<Content: View>: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
     var instanceKey: DeviceInstanceKey?
+    /// The pen or mouse this window is for; nil in a tablet's window.
+    var shownTool: DeviceRegistry.KnownTool?
     var overrideKeys: Set<String>?
     /// Restores this pane's fields to their shipped defaults on the Global
     /// layer. Passed through to `AppOverrideBar`'s Global chip context menu;
@@ -100,6 +102,7 @@ struct SettingsPane<Content: View>: View {
          tabletManager: TabletManager,
          registry: DeviceRegistry,
          instanceKey: DeviceInstanceKey?,
+         shownTool: DeviceRegistry.KnownTool? = nil,
          overrideKeys: Set<String>? = nil,
          onResetToDefaults: (() -> Void)? = nil,
          onResetAppOverride: ((String) -> Void)? = nil,
@@ -108,6 +111,7 @@ struct SettingsPane<Content: View>: View {
         self.tabletManager = tabletManager
         self.registry = registry
         self.instanceKey = instanceKey
+        self.shownTool = shownTool
         self.overrideKeys = overrideKeys
         self.onResetToDefaults = onResetToDefaults
         self.onResetAppOverride = onResetAppOverride
@@ -118,7 +122,7 @@ struct SettingsPane<Content: View>: View {
         let _ = BodyCounter.note("SettingsPane")
         PaneShell(
             settings: settings, tabletManager: tabletManager, registry: registry,
-            instanceKey: instanceKey, overrideKeys: overrideKeys,
+            instanceKey: instanceKey, shownTool: shownTool, overrideKeys: overrideKeys,
             onResetToDefaults: onResetToDefaults,
             onResetAppOverride: onResetAppOverride
         ) {
@@ -149,6 +153,7 @@ struct PaneShell<Content: View>: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry: DeviceRegistry
     var instanceKey: DeviceInstanceKey?
+    var shownTool: DeviceRegistry.KnownTool? = nil
     var overrideKeys: Set<String>? = nil
     var onResetToDefaults: (() -> Void)? = nil
     var onResetAppOverride: ((String) -> Void)? = nil
@@ -172,6 +177,7 @@ struct PaneShell<Content: View>: View {
                 AppOverrideBar(
                     settings: settings, domainKeys: overrideKeys,
                     productID: instanceKey?.productID,
+                    shownTool: shownTool.map(settings.toolSettings(for:)),
                     onResetToDefaults: onResetToDefaults,
                     onResetAppOverride: onResetAppOverride,
                     onAppsRemoved: removeFromCompanion)
@@ -183,7 +189,7 @@ struct PaneShell<Content: View>: View {
             content()
             DeviceStatusBar(
                 settings: settings, tabletManager: tabletManager, registry: registry,
-                instanceKey: instanceKey)
+                instanceKey: instanceKey, showsToolInUse: shownTool == nil)
             .layoutPriority(1)
         }
     }

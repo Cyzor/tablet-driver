@@ -65,6 +65,8 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         // conditional, aux-only devices trim most tabs), so a fixed index
         // would point at the wrong pane depending on which window is frontmost.
         guard let tab = SettingsWindowController.Tab(rawValue: sender.tag) else { return }
+        // A pen's own window has a Buttons pane too, which is the one meant here.
+        if SettingsWindowManager.shared.showTabInKeyWindow(tab) { return }
         SettingsWindowManager.shared.showTab(tab)
     }
 

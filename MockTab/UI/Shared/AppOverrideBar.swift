@@ -90,6 +90,9 @@ struct AppOverrideBar: View {
     @ObservedObject var settings: TabletSettings
     let domainKeys: Set<String>
     let productID: Int?
+    /// The pen or mouse this window is for. Dots and resets then go by its own
+    /// settings, not by every pen's.
+    var shownTool: ToolSettings? = nil
     /// Restores this pane's fields to shipped defaults on the Global layer.
     /// It writes to the selected chip's layer, so the Global chip's menu
     /// selects Global before calling it.
@@ -277,7 +280,7 @@ struct AppOverrideBar: View {
             Button(removalVerb(removal), role: .destructive) {
                 perform(removal, fromDeviceDefaults: true)
             }
-            if settings.profileHoldsSettings(forApps: removal.ids, keyScope: removal.keyScope) {
+            if settings.profileHoldsSettings(forApps: removal.ids, keyScope: removal.keyScope, of: removal.tool) {
                 Button(
                     String(
                         localized: "Only in This Profile",
@@ -440,7 +443,7 @@ struct AppOverrideBar: View {
                     icon: appIconCached(bundleID: override.bundleID),
                     bundleID: override.bundleID,
                     isSelected: selectedBundleID == override.bundleID,
-                    domainKeyCount: override.overriddenKeys.intersection(domainKeys).count
+                    domainKeyCount: heldKeyCount(override)
                 )
                 .offset(landingChipID == override.bundleID ? landingOffset : .zero)
                 // While a gap is open the dragged chip gives up its slot, so
@@ -641,6 +644,7 @@ struct AppOverrideBar: View {
                     } label: {
                         Label("Reset Pane to Defaults", systemImage: "arrow.counterclockwise")
                     }
+                    .disabled(!canResetPane(for: bundleID))
                 }
 
                 Divider()
@@ -661,6 +665,18 @@ struct AppOverrideBar: View {
         }
     }
 
+    /// Whether a reset would clear anything. A tablet's window always offers it.
+    private func canResetPane(for app: String) -> Bool {
+        shownTool.map { settings.holdsSettings(forApp: app, domainKeys, of: $0) } ?? true
+    }
+
+    /// How many of this pane's settings an app holds, for its dot.
+    private func heldKeyCount(_ override: TabletSettings.AppOverride) -> Int {
+        let held = override.overriddenKeys.intersection(domainKeys)
+        guard let shownTool, !held.isEmpty else { return held.count }
+        return held.filter { settings.holdsSettings(forApp: override.bundleID, [$0], of: shownTool) }.count
+    }
+
     // MARK: - Removing apps' settings
 
     private enum RemovalKind {
@@ -675,6 +691,7 @@ struct AppOverrideBar: View {
         let kind: RemovalKind
         let ids: [String]
         let keyScope: Set<String>?
+        var tool: ToolSettings? = nil
         /// The profile it was asked for. The menu bar can switch profiles
         /// while the question is up.
         let profile: UUID?
@@ -685,11 +702,11 @@ struct AppOverrideBar: View {
     private func request(_ kind: RemovalKind) {
         let profile = settings.activeProfile?.id
         let removal = switch kind {
-        case .pane(let id, _): Removal(kind: kind, ids: [id], keyScope: domainKeys, profile: profile)
+        case .pane(let id, _): Removal(kind: kind, ids: [id], keyScope: domainKeys, tool: shownTool, profile: profile)
         case .app(let id, _): Removal(kind: kind, ids: [id], keyScope: nil, profile: profile)
         case .all: Removal(kind: kind, ids: settings.appOverrides.map(\.bundleID), keyScope: nil, profile: profile)
         }
-        if settings.appsInDeviceDefaults(removal.ids, keyScope: removal.keyScope).isEmpty {
+        if settings.appsInDeviceDefaults(removal.ids, keyScope: removal.keyScope, of: removal.tool).isEmpty {
             perform(removal, fromDeviceDefaults: true)
         } else {
             pendingRemoval = removal
@@ -701,7 +718,8 @@ struct AppOverrideBar: View {
         guard settings.activeProfile?.id == removal.profile else { return }
         switch removal.kind {
         case .pane(let id, _):
-            settings.removeAppOverride(bundleID: id, keyScope: removal.keyScope, fromDeviceDefaults: fromDeviceDefaults)
+            settings.removeAppOverride(
+                bundleID: id, keyScope: removal.keyScope, of: removal.tool, fromDeviceDefaults: fromDeviceDefaults)
             // A companion has no profiles of the tablet's, so its settings
             // stay when only this one is reset.
             if fromDeviceDefaults { onResetAppOverride?(id) }
@@ -1042,6 +1060,7 @@ struct AppOverrideBar: View {
                     request(.pane(bundleID: override.bundleID, name: override.appName))
                 }
             }
+            .disabled(!optionKeyDown && !canResetPane(for: override.bundleID))
             .appFont(.settingsLabel)
             .appControlSize(.small)
             .help(

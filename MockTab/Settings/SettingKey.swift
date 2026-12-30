@@ -313,6 +313,7 @@ extension SettingKey {
         SettingKey("HelpWindowSelectedSection", .appWide, .string),
         SettingKey("HelpWindowWasOpen", .appWide, .bool),
         SettingKey("MockTab_OpenWindows", .appWide, .array),
+        SettingKey("MockTab_OpenToolWindows", .appWide, .array),
         SettingKey("MockTab_BatteryReporters", .appWide, .array),
         SettingKey("NSQuitAlwaysKeepsWindows", .appWide, .bool),
         SettingKey("checkForUpdatesAutomatically", .appWide, .bool),

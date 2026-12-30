@@ -195,9 +195,17 @@ extension TabletSettings {
     /// the item lists in step with what it writes.
     func configureToolLayers(_ tool: ToolSettings) {
         tool.arrangement = liveArrangement
-        tool.onWritten = { [weak self] key, layer, isFirst in
+        tool.onWritten = { [weak self, weak tool] key, layer, isFirst in
             self?.noteWritten(key, at: layer, isFirst: isFirst)
+            if let tool, !tool.owns(layer) { self?.reloadTools(besides: tool) }
         }
+    }
+
+    /// Reloads the other pens after `writer` changed a value they may read
+    /// too, so a window showing one of them, or the pen in use, follows.
+    private func reloadTools(besides writer: ToolSettings) {
+        if activeTool !== writer { activeTool.reload() }
+        for tool in toolCache.values where tool !== writer && tool !== activeTool { tool.reload() }
     }
 
     // MARK: - Load helpers

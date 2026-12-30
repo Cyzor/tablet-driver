@@ -99,21 +99,30 @@ struct ToolNameLabel: View {
     var instanceKey: DeviceInstanceKey?
     /// The tool whose settings the pane shows, named even while it's away.
     var shownToolID: String? = nil
+    /// The pen or mouse this window is for, named whatever is in use.
+    var shownTool: DeviceRegistry.KnownTool? = nil
 
     var body: some View {
         let _ = BodyCounter.note("ToolName")
         StatusCaptionLabel(
-            name: displayName, isLive: context?.activeToolID != nil, note: supportNote,
+            name: displayName, isLive: isLive, note: supportNote,
             awayText: shownToolID == nil ? nil : String(
                 localized: "Not nearby", comment: "Spoken and tooltip text for a pen whose settings show while it's away"))
     }
-
 
     private var context: DeviceContext? {
         tabletManager.context(forKey: instanceKey)
     }
 
+    private var isLive: Bool {
+        shownTool.map { context?.isInUse($0) == true } ?? (context?.activeToolID != nil)
+    }
+
     private var supportNote: String? {
+        if let shownTool {
+            return instanceKey.map { DeviceRegistry.catalogExcludes(toolCode: shownTool.toolCode, productID: $0.productID) } == true
+                ? Self.unsupportedNote : nil
+        }
         guard let context, context.activeToolID != nil,
               DeviceRegistry.catalogExcludes(toolCode: context.activeToolCode, productID: context.productID)
         else { return nil }
@@ -128,6 +137,7 @@ struct ToolNameLabel: View {
     }
 
     private var displayName: String {
+        if let shownTool { return shownTool.nickname }
         guard let toolID = context?.activeToolID ?? shownToolID else {
             return String(localized: "No pen nearby", comment: "Pen name label when no pen is near the tablet")
         }
@@ -137,6 +147,13 @@ struct ToolNameLabel: View {
             ?? registry.allKnownTools.first(where: { $0.id == toolID })
         { return t.nickname }
         return toolID
+    }
+}
+
+extension DeviceContext {
+    /// Whether either end of `tool` is the one in range.
+    func isInUse(_ tool: DeviceRegistry.KnownTool) -> Bool {
+        activeToolID.map(DeviceRegistry.settingsID(of:)) == DeviceRegistry.settingsID(of: tool.id)
     }
 }
 
@@ -151,6 +168,8 @@ struct DeviceStatusBar: View {
     @ObservedObject var tabletManager: TabletManager
     @ObservedObject var registry:      DeviceRegistry
     let instanceKey: DeviceInstanceKey?
+    /// False in a pen's own window, where another pen's name would mislead.
+    var showsToolInUse = true
 
     var body: some View {
         let _ = BodyCounter.note("StatusBar")
@@ -180,7 +199,7 @@ struct DeviceStatusBar: View {
                     statusItem(symbol: sym, text: label, tint: companionBatteryTint)
                 }
                 // Remotes and Quick Keys have no pen.
-                if !isAuxOnly {
+                if !isAuxOnly, showsToolInUse {
                     Divider().frame(height: 12)
                     statusItem(symbol: "pencil.tip.crop.circle", text: toolName, isName: true)
                 }

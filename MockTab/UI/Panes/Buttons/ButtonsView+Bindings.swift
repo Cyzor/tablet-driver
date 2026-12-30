@@ -15,7 +15,7 @@ extension ButtonsView {
         Binding(
             get: { tool.penButton1Binding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.penButton1Binding
                 t.penButton1Binding = newValue
                 self.settings.objectWillChange.send()
@@ -30,7 +30,7 @@ extension ButtonsView {
         Binding(
             get: { tool.penButton2Binding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.penButton2Binding
                 t.penButton2Binding = newValue
                 self.settings.objectWillChange.send()
@@ -45,7 +45,7 @@ extension ButtonsView {
         Binding(
             get: { tool.penButton3Binding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.penButton3Binding
                 t.penButton3Binding = newValue
                 self.settings.objectWillChange.send()
@@ -60,7 +60,7 @@ extension ButtonsView {
         Binding(
             get: { tool.penButton4Binding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.penButton4Binding
                 t.penButton4Binding = newValue
                 self.settings.objectWillChange.send()
@@ -75,7 +75,7 @@ extension ButtonsView {
         Binding(
             get: { tool.penButton5Binding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.penButton5Binding
                 t.penButton5Binding = newValue
                 self.settings.objectWillChange.send()
@@ -90,7 +90,7 @@ extension ButtonsView {
         Binding(
             get: { tool.tipBinding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.tipBinding
                 t.tipBinding = newValue
                 self.settings.objectWillChange.send()
@@ -105,7 +105,7 @@ extension ButtonsView {
         Binding(
             get: { tool.eraserBinding },
             set: { newValue in
-                let t = self.settings.activeTool
+                let t = self.tool
                 let oldValue = t.eraserBinding
                 t.eraserBinding = newValue
                 self.settings.objectWillChange.send()

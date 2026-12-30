@@ -135,19 +135,33 @@ extension TabletSettings {
 
     /// The apps among `ids` whose own settings the tablet holds outside the
     /// profile in use, limited to `keyScope` when given. Removing the
-    /// profile's settings for them leaves these in effect.
-    func appsInDeviceDefaults(_ ids: [String], keyScope: Set<String>? = nil) -> [String] {
+    /// profile's settings for them leaves these in effect. With `tool`, only
+    /// that pen's or mouse's own settings count, here and below.
+    func appsInDeviceDefaults(_ ids: [String], keyScope: Set<String>? = nil, of tool: ToolSettings? = nil) -> [String] {
         guard activeProfile != nil else { return [] }
-        return ids.filter { holdsSettings(for: $0, in: devicePrefix, keyScope) }
+        return ids.filter { holdsSettings(for: $0, in: devicePrefix, keyScope, of: tool) }
     }
 
     /// Whether the profile in use has its own settings for any app in `ids`.
-    func profileHoldsSettings(forApps ids: [String], keyScope: Set<String>? = nil) -> Bool {
+    func profileHoldsSettings(forApps ids: [String], keyScope: Set<String>? = nil, of tool: ToolSettings? = nil) -> Bool {
         guard let profile = activeProfile else { return false }
-        return ids.contains { holdsSettings(for: $0, in: profileKeyPrefix(profile), keyScope) }
+        return ids.contains { holdsSettings(for: $0, in: profileKeyPrefix(profile), keyScope, of: tool) }
     }
 
-    private func holdsSettings(for app: String, in layer: String, _ keyScope: Set<String>?) -> Bool {
+    /// Whether `tool` has settings of its own among `keys` for `app`, in the
+    /// profile in use or the tablet's own.
+    func holdsSettings(forApp app: String, _ keys: Set<String>, of tool: ToolSettings) -> Bool {
+        holdsSettings(for: app, in: devicePrefix, keys, of: tool)
+            || profileHoldsSettings(forApps: [app], keyScope: keys, of: tool)
+    }
+
+    private func holdsSettings(
+        for app: String, in layer: String, _ keyScope: Set<String>?, of tool: ToolSettings? = nil
+    ) -> Bool {
+        if let tool, let keyScope {
+            let prefix = Arrangement.overridePrefix(in: layer, app: app)
+            return keyScope.contains { ud.object(forKey: tool.storedKey($0, in: prefix)) != nil }
+        }
         let held = storedKeyNames(
             under: Arrangement.overridePrefix(in: layer, app: app), in: overrideValues(for: app, in: layer))
         return keyScope.map { !held.isDisjoint(with: $0) } ?? !held.isEmpty
@@ -163,12 +177,14 @@ extension TabletSettings {
     }
 
     /// Removes the current arrangement's settings for `bundleID`, limited to
-    /// `keyScope` when given. Under a profile the chip stays while the
-    /// tablet's own settings hold the app, unless `fromDeviceDefaults` removes
-    /// those too. One Undo.
-    func removeAppOverride(bundleID: String, keyScope: Set<String>? = nil, fromDeviceDefaults: Bool = false) {
+    /// `keyScope` when given, and within it to `tool`'s own. Under a profile
+    /// the chip stays while the tablet's own settings hold the app, unless
+    /// `fromDeviceDefaults` removes those too. One Undo.
+    func removeAppOverride(
+        bundleID: String, keyScope: Set<String>? = nil, of tool: ToolSettings? = nil, fromDeviceDefaults: Bool = false
+    ) {
         removeAppOverrides(
-            [bundleID], keyScope: keyScope, fromDeviceDefaults: fromDeviceDefaults,
+            [bundleID], keyScope: keyScope, of: tool, fromDeviceDefaults: fromDeviceDefaults,
             actionName: String(localized: "Remove App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar"))
     }
 
@@ -211,7 +227,8 @@ extension TabletSettings {
     }
 
     private func removeAppOverrides(
-        _ requested: [String], keyScope: Set<String>?, fromDeviceDefaults: Bool, actionName: String
+        _ requested: [String], keyScope: Set<String>?, of tool: ToolSettings? = nil, fromDeviceDefaults: Bool,
+        actionName: String
     ) {
         let ids = requested.filter { id in appOverrides.contains { $0.bundleID == id } }
         guard !ids.isEmpty else { return }
@@ -221,8 +238,10 @@ extension TabletSettings {
         func clear(_ app: String, in layer: String) -> Bool {
             let prefix = Arrangement.overridePrefix(in: layer, app: app)
             let stored = overrideValues(for: app, in: layer)
+            let own = tool.map { tool in Set((keyScope ?? []).map { tool.storedKey($0, in: prefix) }) }
             let matching = stored.filter { full in
-                keyScope.map { scope in storedKeyNames(under: prefix, in: [full.key: full.value]).isSubset(of: scope) } ?? true
+                if let own { return own.contains(full.key) }
+                return keyScope.map { scope in storedKeyNames(under: prefix, in: [full.key: full.value]).isSubset(of: scope) } ?? true
             }
             for key in matching.keys { ud.removeObject(forKey: key) }
             removed.merge(matching) { a, _ in a }
@@ -247,7 +266,7 @@ extension TabletSettings {
             self.reloadAll()
             self.record(actionName) { [weak self] in
                 self?.removeAppOverrides(
-                    ids, keyScope: keyScope, fromDeviceDefaults: fromDeviceDefaults, actionName: actionName)
+                    ids, keyScope: keyScope, of: tool, fromDeviceDefaults: fromDeviceDefaults, actionName: actionName)
             }
         }
     }

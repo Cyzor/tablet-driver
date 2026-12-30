@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows {
-            SettingsWindowManager.shared.show()
+            SettingsWindowManager.shared.reopen()
         }
         NSApp.activate(ignoringOtherApps: true)
         return true

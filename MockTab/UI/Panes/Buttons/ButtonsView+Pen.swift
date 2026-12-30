@@ -12,8 +12,8 @@ extension ButtonsView {
     @ViewBuilder
     func penButtonsSection(lb: LiveButtonState) -> some View {
         let toolSpec = activeToolSpec
-        let isMouse = toolSpec?.toolType == .mouse
-        let btnCount = Self.penButtonCount(tool: toolSpec, device: spec)
+        let isMouse = shownTool?.isMouse ?? (toolSpec?.toolType == .mouse)
+        let btnCount = isMouse ? 5 : Self.penButtonCount(tool: toolSpec, device: spec)
 
         Section {
             // Diagram row first, like the other panes' previews; every pen
@@ -147,7 +147,7 @@ extension ButtonsView {
             PaneSectionHeader(isMouse ? "Mouse Buttons" : "Pen Buttons") {
                 ToolNameLabel(
                     tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
-                    shownToolID: settings.activeTool.toolID)
+                    shownToolID: tool.toolID, shownTool: shownTool)
             }
         }
         .alignsButtonLabels()

@@ -15,6 +15,9 @@ struct ButtonsView: View {
     /// Ring mode names, passed down from here, can name a file.
     @ObservedObject private var openTargetNames = OpenTargetNames.shared
     let instanceKey: DeviceInstanceKey?
+    /// The pen or mouse this window is for, shown without the tablet's own
+    /// controls; nil follows the one in use.
+    var shownTool: DeviceRegistry.KnownTool? = nil
     /// Sections only, for an ExpressKey Remote folded into its tablet's pane.
     var isEmbeddedRemote = false
     /// Model axis of the bound unit — spec/catalog lookups key on this.
@@ -55,24 +58,34 @@ struct ButtonsView: View {
     }
 
     private var liveSource: DeviceContext? {
+        if let shownTool {
+            return tabletManager.context(forKey: instanceKey).flatMap { $0.isConnected && $0.isInUse(shownTool) ? $0 : nil }
+        }
         if let own = tabletManager.context(forKey: instanceKey), own.isConnected { return own }
         return tabletManager.activeContext
     }
 
     var liveInputMuffled: Bool {
-        instanceKey != nil && liveSource !== tabletManager.context(forKey: instanceKey)
+        shownTool == nil && instanceKey != nil && liveSource !== tabletManager.context(forKey: instanceKey)
     }
 
     // Not private: read from the ButtonsView extension in
     // ButtonsView+Bindings.swift.
-    var tool: ToolSettings { settings.activeTool }
+    var tool: ToolSettings { shownTool.map(settings.toolSettings(for:)) ?? settings.activeTool }
 
     var spec: TabletSpec? {
         guard let pid = productID else { return nil }
         return Self.layoutSpec(productID: pid, context: tabletManager.context(forKey: instanceKey))
     }
 
+    /// A listed tool's catalog entry; an eraser end gives its pen's.
+    static func spec(of tool: DeviceRegistry.KnownTool) -> ToolSpec? {
+        guard let spec = tool.toolCode.flatMap({ ToolCatalog.spec(forToolCode: $0) }) else { return nil }
+        return spec.toolType == .eraser ? pen(forEraser: spec) ?? spec : spec
+    }
+
     var activeToolSpec: ToolSpec? {
+        if let shownTool { return Self.spec(of: shownTool) }
         guard let ctx = tabletManager.context(forKey: instanceKey) else { return nil }
         // Use the last-known tool, not just the currently-in-proximity one:
         // otherwise the button layout reverts to a generic default every
@@ -221,12 +234,21 @@ struct ButtonsView: View {
         .environment(\.liveInputMuffled, liveInputMuffled)
     }
 
+    /// The settings this pane shows; in a pen's or mouse's window, only its own.
+    private var overrideKeys: Set<String> {
+        guard let shownTool else { return AppOverrideBar.buttonKeys }
+        return AppOverrideBar.buttonKeys.filter {
+            SettingKey.named($0)?.group == .pen
+                && !(shownTool.isMouse && [SettingKey.tipBinding.name, SettingKey.eraserBinding.name].contains($0))
+        }
+    }
+
     private var pane: some View {
         SettingsPane(
             settings: settings, tabletManager: tabletManager, registry: registry,
-            instanceKey: instanceKey, overrideKeys: AppOverrideBar.buttonKeys,
+            instanceKey: instanceKey, shownTool: shownTool, overrideKeys: overrideKeys,
             onResetToDefaults: resetToDefaults,
-            onResetAppOverride: { bundleID in
+            onResetAppOverride: shownTool != nil ? nil : { bundleID in
                 companionContext?.settings.removeAppOverride(
                     bundleID: bundleID, keyScope: AppOverrideBar.buttonKeys, fromDeviceDefaults: true)
                 followChipSelection()
@@ -239,7 +261,9 @@ struct ButtonsView: View {
             // a tablet's window, just fed from this window's own settings and
             // live state. One component, identical look and behavior (LED
             // color wells included) wherever the puck's controls appear.
-            if spec?.format == .xencelabs && spec?.maxX == 0 {
+            if shownTool != nil {
+                penButtonsSection(lb: liveButtons)
+            } else if spec?.format == .xencelabs && spec?.maxX == 0 {
                 QuickKeysSectionView(
                     settings: settings, spec: spec, liveButtons: liveButtons,
                     dialTurning: dialsTurning[0],
@@ -272,7 +296,7 @@ struct ButtonsView: View {
         // it up front so the section renders (editable, with a "Not
         // connected" header hint) instead of disappearing.
         .onAppear {
-            if let pid = productID {
+            if let pid = productID, shownTool == nil {
                 tabletManager.ensureCompanionStubs(forOwnerProductID: pid)
             }
             followChipSelection()
@@ -293,6 +317,7 @@ struct ButtonsView: View {
     /// The companion keeps its own per-app overrides. Its section here shows
     /// the one for the app chosen in this window's chip bar.
     private func followChipSelection() {
+        guard shownTool == nil else { return }
         let selected = settings.activeAppOverride
         companionContext?.settings.followAppOverride(
             bundleID: selected?.bundleID, appName: selected?.appName)
@@ -310,6 +335,9 @@ struct ButtonsView: View {
     )
 
     private func resetToDefaults() {
+        guard shownTool == nil else {
+            return applyButtonToolReset(.init(), undoTo: tool.storedBindings, on: tool)
+        }
         // The Global chip selects Global just before this; the companion
         // would otherwise follow only after the pane redraws.
         followChipSelection()
