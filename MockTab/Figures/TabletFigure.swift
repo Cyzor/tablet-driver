@@ -697,6 +697,9 @@ extension TabletFigure {
                 ? snap(middle) : nil
             let grid = pixels(0)  // One grid step: the least `pixels` gives.
             func evenPixels(_ mm: Double) -> Double { max((mm * unit / grid / 2).rounded(), 1) * 2 * grid }
+            // Rounding can draw a run longer than planned, so the parts beside
+            // the middle one keep their three steps from its drawn edge.
+            let clear = pivot == nil ? 0 : placed[mid].drawnLength(pixels: evenPixels) / 2 + 3 * grid
             for (k, item) in placed.enumerated() {
                 // Whole-pixel shapes, centered on where the part belongs.
                 let partPixels = pivot != nil && k == mid ? evenPixels : pixels
@@ -707,9 +710,9 @@ extension TabletFigure {
                     if k == mid {
                         start = pivot - length / 2
                     } else if k < mid {
-                        start = pivot - snap(middle - (center + length / 2)) - length
+                        start = pivot - max(snap(middle - (center + length / 2)), k == mid - 1 ? clear : 0) - length
                     } else {
-                        start = pivot + snap(center - length / 2 - middle)
+                        start = pivot + max(snap(center - length / 2 - middle), k == mid + 1 ? clear : 0)
                     }
                 }
                 shapes += item.shapes(

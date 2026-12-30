@@ -281,6 +281,10 @@ for scale in [1.0, 2.0] {
                 let keys = shapes.filter { $0.kind == .key }.map(\.rect)
                 let sides = keys.map { min($0.width, $0.height) }
                 expect(sides.allSatisfy { $0 >= 3 * line }, "\(name): keys are big enough to click (\(sides.min() ?? 0))")
+                for round in shapes.filter({ $0.kind == .ring || $0.kind == .dial }).map(\.rect) {
+                    let apart = keys.map { max($0.minX - round.maxX, round.minX - $0.maxX, $0.minY - round.maxY, round.minY - $0.maxY) }.min() ?? 99
+                    expect(apart >= 2 * line, "\(name): a ring or dial keeps clear of the keys (\(apart))")
+                }
                 let strips = shapes.filter { $0.kind == .strip && !$0.isBehind }.map(\.rect)
                 for strip in strips {
                     let apart = keys.map { max($0.minX - strip.maxX, strip.minX - $0.maxX, $0.minY - strip.maxY, strip.minY - $0.maxY) }.min() ?? 99
