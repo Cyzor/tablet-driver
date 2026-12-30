@@ -290,9 +290,6 @@ final class SettingsWindowController: NSWindowController {
         let dr = DeviceRegistry.shared
         let um = docUndoManager
         let target = importTarget
-        let showTool: (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void = { [weak self] tool, key in
-            SettingsWindowManager.shared.openToolWindow(for: tool, of: key, beside: self?.window)
-        }
 
         if let toolID, let instanceKey {
             addToolTabs(toolID, instanceKey)
@@ -347,8 +344,7 @@ final class SettingsWindowController: NSWindowController {
         ) {
             DevicesView(
                 settings: s, tabletManager: tm, registry: dr, instanceKey: instanceKey,
-                undoManager: um,
-                showTool: showTool)
+                undoManager: um)
         }
         if !isAuxOnly {
             addTab(
@@ -692,12 +688,15 @@ final class SettingsWindowController: NSWindowController {
             forTabLabeled: label)
 
         weak var lazyRef: LazyHostingViewController?
-        let lazy = LazyHostingViewController {
+        let lazy = LazyHostingViewController { [weak self] in
             let aligned = content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             let rooted = aligned.withAppearance()
                 .environment(\.reportPaneMinimumWidth) { [weak lazyRef] width in
                     lazyRef?.contentMinimumWidth = width
+                }
+                .environment(\.showTool) { [weak self] tool, key in
+                    SettingsWindowManager.shared.openToolWindow(for: tool, of: key, beside: self?.window)
                 }
             let hosting = NSHostingController(rootView: rooted)
             // Read back through the tab rather than capturing `title`: a rename

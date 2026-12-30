@@ -29344,6 +29344,41 @@
         }
       }
     },
+    "Show Settings" : {
+      "comment" : "Pen or mouse menu in the Devices pane: open its settings window. Also the right-click menu on a pen's name, where it holds a submenu of pens and mice",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les réglages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra impostazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を表示"
+          }
+        }
+      }
+    },
     "Show Tab Bar" : {
       "comment" : "View menu: show the window tab bar",
       "localizations" : {

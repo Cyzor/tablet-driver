@@ -654,6 +654,16 @@ final class DeviceRegistry: ObservableObject {
         return list.first { $0.id == settingsID } ?? list.first { Self.settingsID(of: $0.id) == settingsID }
     }
 
+    /// Hides eraser entries whose pen tip is also in the list, so each
+    /// physical pen shows once. An orphaned eraser (tip never seen)
+    /// still shows on its own.
+    static func foldingErasers(_ list: [KnownTool]) -> [KnownTool] {
+        list.filter { tool in
+            guard let tipID = tipSiblingID(of: tool.id) else { return true }
+            return !list.contains { $0.id == tipID }
+        }
+    }
+
     /// `tool`'s name, with its serial when another of the tablet's tools has
     /// the same one, as two new pens of one kind do.
     func distinctName(of tool: KnownTool, for key: DeviceInstanceKey) -> String {

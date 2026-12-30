@@ -29,8 +29,7 @@ struct DevicesView: View {
     /// Model axis of the bound unit — spec/catalog lookups key on this.
     private var productID: Int? { instanceKey?.productID }
     var undoManager: UndoManager?
-    /// Opens a pen or mouse of a listed tablet in its own window.
-    var showTool: (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void = { _, _ in }
+    @Environment(\.showTool) private var showTool
 
     @State private var editingTabletID: String? = nil
     @State private var editingToolID: String? = nil
@@ -439,18 +438,6 @@ struct DevicesView: View {
 
     static func eraserSiblingID(of id: String) -> String? { DeviceRegistry.eraserSiblingID(of: id) }
 
-    static func tipSiblingID(of id: String) -> String? { DeviceRegistry.tipSiblingID(of: id) }
-
-    /// Hides eraser entries whose pen tip is also in the list, so each
-    /// physical pen gets one row. An orphaned eraser (tip never seen)
-    /// still shows on its own.
-    private func displayTools(_ list: [DeviceRegistry.KnownTool]) -> [DeviceRegistry.KnownTool] {
-        list.filter { tool in
-            guard let tipID = Self.tipSiblingID(of: tool.id) else { return true }
-            return !list.contains { $0.id == tipID }
-        }
-    }
-
     private var toolsSection: some View {
         Section {
             if effectiveTabletIsAuxOnly {
@@ -461,7 +448,7 @@ struct DevicesView: View {
             } else if registry.knownTools.isEmpty {
                 emptyState(String(localized: "No pens yet.\nHold a pen over the tablet to add it.", comment: "Empty state message in pens list — singular tablet"))
             } else {
-                ForEach(displayTools(registry.knownTools)) { tool in
+                ForEach(DeviceRegistry.foldingErasers(registry.knownTools)) { tool in
                     toolRow(tool, forDevice: effectiveTabletID)
                 }
             }
@@ -568,7 +555,7 @@ struct DevicesView: View {
         // Settings belong to a pen on one tablet, which the list of all pens
         // doesn't name.
         if let key = deviceID.flatMap(DeviceInstanceKey.init(stringValue:)) {
-            Button("Show in New Window") { showTool(tool, key) }
+            Button("Show Settings") { showTool(tool, key) }
                 .disabled(TabletManager.shared.isDongleRawProductID(key.productID))
         }
         Divider()
@@ -585,7 +572,7 @@ struct DevicesView: View {
             if registry.allKnownTools.isEmpty {
                 emptyState(String(localized: "No pens yet.\nHold a pen over a tablet to add it.", comment: "Empty state message in pens list — multiple tablets"))
             } else {
-                ForEach(displayTools(registry.allKnownTools)) { tool in
+                ForEach(DeviceRegistry.foldingErasers(registry.allKnownTools)) { tool in
                     toolRow(tool, forDevice: nil)
                 }
             }

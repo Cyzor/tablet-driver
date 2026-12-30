@@ -101,6 +101,7 @@ struct ToolNameLabel: View {
     var shownToolID: String? = nil
     /// The pen or mouse this window is for, named whatever is in use.
     var shownTool: DeviceRegistry.KnownTool? = nil
+    @Environment(\.showTool) private var showTool
 
     var body: some View {
         let _ = BodyCounter.note("ToolName")
@@ -108,6 +109,10 @@ struct ToolNameLabel: View {
             name: displayName, isLive: isLive, note: supportNote,
             awayText: shownToolID == nil ? nil : String(
                 localized: "Not nearby", comment: "Spoken and tooltip text for a pen whose settings show while it's away"))
+        // The whole line takes the right-click, not only the name.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .contextMenu { ShowToolMenu(registry: registry, instanceKey: instanceKey, shownTool: shownTool, showTool: showTool) }
     }
 
     private var context: DeviceContext? {
@@ -147,6 +152,40 @@ struct ToolNameLabel: View {
             ?? registry.allKnownTools.first(where: { $0.id == toolID })
         { return t.nickname }
         return toolID
+    }
+}
+
+/// The tablet's pens and mice, each opening its own window. A pen's own window
+/// grays out that pen.
+private struct ShowToolMenu: View {
+    @ObservedObject var registry: DeviceRegistry
+    let instanceKey: DeviceInstanceKey?
+    let shownTool: DeviceRegistry.KnownTool?
+    let showTool: (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void
+
+    var body: some View {
+        let tools = instanceKey.map { DeviceRegistry.foldingErasers(registry.tools(for: $0)) } ?? []
+        Menu("Show Settings") {
+            if let instanceKey {
+                ForEach(tools) { tool in
+                    Button(registry.distinctName(of: tool, for: instanceKey)) { showTool(tool, instanceKey) }
+                        .disabled(shownTool.map { DeviceRegistry.settingsID(of: $0.id) } == DeviceRegistry.settingsID(of: tool.id))
+                }
+            }
+        }
+        .disabled(tools.isEmpty)
+    }
+}
+
+private struct ShowToolKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void = { _, _ in }
+}
+
+extension EnvironmentValues {
+    /// Opens a pen or mouse of a tablet in its own window, beside this one.
+    var showTool: @MainActor @Sendable (DeviceRegistry.KnownTool, DeviceInstanceKey) -> Void {
+        get { self[ShowToolKey.self] }
+        set { self[ShowToolKey.self] = newValue }
     }
 }
 
