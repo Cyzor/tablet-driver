@@ -97,8 +97,9 @@ extension TabletSettings {
         }
         saveAppOverrides()
         activeAppOverride = appOverrides.first { $0.bundleID == bundleID }
-        configureToolLayers(activeTool)
-        // No reloadAll needed — the override is empty; values are unchanged.
+        // Every pen writes to the new app from here on, and values shown for
+        // an app selected until now aren't its own.
+        reloadAll()
         record(String(localized: "Add App Override", comment: "Undo action name for an app-override list change on the Devices/pane app-override bar")) { [weak self] in
             self?.removeAppOverride(bundleID: bundleID)
         }

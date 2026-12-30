@@ -755,6 +755,20 @@ MainActor.assumeIsolated {
         expect(upright.expressKeys == TabletSettings.defaultExpressKeyBindings() && upright.sharedSlots == ControlSlot.defaults
                 && upright.activeSlot == 0 && !upright.reverseDirection, "an unturned tablet gets them as shipped")
     }
+
+    // 17. An app added while another is selected shows its own values, and
+    // every pen's edits go to it.
+    do {
+        let s = fresh(), other = s.toolSettings(forID: "0xB")
+        s.activeTool = s.toolSettings(forID: "0xA")
+        s.addAppOverride(bundleID: app, appName: "Paint")
+        s.dragThreshold = 9
+        s.addAppOverride(bundleID: "com.example.draw", appName: "Draw")
+        expectEqual(s.dragThreshold, SettingKey.dragThreshold.defaultDouble, "the added app doesn't show the last one's value")
+        other.dragThreshold = 3
+        expectEqual(stored(s, nil, app: "com.example.draw", pen: "0xB"), 3, "a pen not in use edits the added app")
+        expectEqual(stored(s, nil, app: app, pen: "0xB"), nil, "and not the one selected before")
+    }
 }
 
 ud.removePersistentDomain(forName: domain)
