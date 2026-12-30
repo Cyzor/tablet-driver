@@ -47,33 +47,17 @@ Turning the tablet moves each assignment to the key now in its place, in every p
 
 Each pen keeps its own settings.
 
-## Pressure Curve
+## Pressure
 
 Pull the curve up to make light strokes heavier, or down to need more force. Linear, Soft, and Firm are presets.
 
 On macOS 14 and later, click the curve and use the arrow keys to move the handle joined to the light end, or hold **⌥** to move the other one. **⇧** takes bigger steps.
 
-## Pressure Smoothing
-
-Evens out line width in slow, light strokes.
-
-## Steadiness
-
-Reduces cursor wobble from hand tremor, at the cost of some lag.
-
-## Click Behavior
-
-**Require Contact** – Checked side-button actions wait for the tip to touch. Unchecked click actions also work while hovering, including drags.
-
-**Tip-up Assist** – Keeps fast strokes from breaking when the tip briefly lifts.
-
-**Drag Threshold** – Keeps a tap from turning into a small drag.
-
-## Double-Click Distance
-
-How close two taps must land to count as a double-click.
+**Smoothing** – Evens out line width in slow, light strokes.
 
 ## Movement
+
+**Steadiness** – Reduces cursor wobble from hand tremor, at the cost of some lag.
 
 **Invert Rotation Direction** – Change barrel rotation to produce clockwise or counter-clockwise motion.
 
@@ -84,6 +68,16 @@ How close two taps must land to count as a double-click.
 ## Pan View
 
 **Speed**, **Reverse Direction**, and **Momentum Scrolling** set how content moves while you hold a Pan View button. Assign Pan View in the Buttons pane.
+
+## Click Behavior
+
+**Double-Click Distance** – How close two taps must land to count as a double-click.
+
+**Tip-up Assist** – Keeps fast strokes from breaking when the tip briefly lifts.
+
+**Drag Threshold** – Keeps a tap from turning into a small drag.
+
+**Require Contact** – Checked side-button actions wait for the tip to touch. Unchecked click actions also work while hovering, including drags.
 
 [buttons]
 

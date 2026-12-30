@@ -11475,47 +11475,6 @@
         }
       }
     },
-    "Distance" : {
-      "comment" : "Slider label — double-click distance",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abstand"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Distance"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distancia"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distance"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distanza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "距離"
-          }
-        }
-      }
-    },
     "Do whatever your tablet supports, then click Done:" : {
       "comment" : "Instruction text for device data collection",
       "localizations" : {
@@ -12974,6 +12933,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esc"
+          }
+        }
+      }
+    },
+    "Evens out slow, light strokes." : {
+      "comment" : "Description under the Smoothing slider in the Pressure section; keep it to one short line",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleicht langsame, leichte Striche aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniforma los trazos lentos y suaves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Égalise les tracés lents et légers."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniforma i tratti lenti e leggeri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゆっくりとした軽いストロークを整えます。"
           }
         }
       }
@@ -25336,36 +25330,37 @@
         }
       }
     },
-    "Reduces line-width variation from sensor noise at light pressure." : {
+    "Reduces line-width variation from sensor noise at light pressure. Firm pressure passes through unchanged." : {
+      "comment" : "Tooltip on the Smoothing slider in the Pressure section",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reduziert Schwankungen der Strichbreite durch Sensorrauschen bei leichtem Druck."
+            "value" : "Reduziert Schwankungen der Strichbreite durch Sensorrauschen bei leichtem Druck. Fester Druck bleibt unverändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uniforma el grosor del trazo con poca presión."
+            "value" : "Uniforma el grosor del trazo con poca presión. La presión firme pasa sin cambios."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uniformise l’épaisseur du trait à faible pression."
+            "value" : "Uniformise l’épaisseur du trait à faible pression. Les pressions fortes restent inchangées."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uniforma lo spessore del tratto a pressione leggera."
+            "value" : "Uniforma lo spessore del tratto a pressione leggera. Le pressioni forti restano invariate."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "軽い筆圧時のセンサーノイズによる線幅のばらつきを軽減します。"
+            "value" : "軽い筆圧時のセンサーノイズによる線幅のばらつきを軽減します。強い筆圧はそのまま通ります。"
           }
         }
       }
@@ -29496,41 +29491,6 @@
         }
       }
     },
-    "Shows most in slow, light strokes. Firm pressure passes through unchanged." : {
-      "comment" : "Tooltip on the Pressure Smoothing strength slider",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wirkt vor allem bei langsamen, leichten Strichen. Fester Druck bleibt unverändert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se nota sobre todo en trazos lentos y suaves. La presión firme pasa sin cambios."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Surtout visible sur les tracés lents et légers. Les pressions fortes restent inchangées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si nota soprattutto nei tratti lenti e leggeri. Le pressioni forti restano invariate."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ゆっくりとした軽いストロークで最も効果があります。強い筆圧はそのまま通ります。"
-          }
-        }
-      }
-    },
     "Side button" : {
       "comment" : "Pen button row label: single side button",
       "localizations" : {
@@ -29989,6 +29949,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小"
+          }
+        }
+      }
+    },
+    "Smoothing" : {
+      "comment" : "Slider label in the Pressure section: pressure smoothing strength",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glättung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suavizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lissage"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smussatura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スムージング"
           }
         }
       }
@@ -30916,47 +30911,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ログイン時に MockTab が自動的に起動しないようにします。"
-          }
-        }
-      }
-    },
-    "Strength" : {
-      "comment" : "Slider label — stabilization strength",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stärke"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Strength"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intensidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intensité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intensità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "強度"
           }
         }
       }

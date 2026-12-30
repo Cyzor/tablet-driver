@@ -47,33 +47,17 @@ Mit **Zeiger-Versatz** gleichst du einen kleinen verbleibenden Versatz aus, etwa
 
 Jeder Stift behält seine eigenen Einstellungen.
 
-## Druckkurve
+## Druck
 
 Ziehst du die Kurve nach oben, wirken leichte Striche kräftiger; nach unten brauchst du mehr Kraft. Linear, Weich und Fest sind Voreinstellungen.
 
 Ab macOS 14 klickst du auf die Kurve und verschiebst mit den Pfeiltasten den Griff am leichten Ende, mit **⌥** den anderen. Mit **⇧** werden die Schritte größer.
 
-## Druckglättung
-
-Gleicht die Strichbreite bei langsamen, leichten Strichen aus.
-
-## Stabilisierung
-
-Dämpft das Zittern des Cursors durch unruhige Hände, kostet aber etwas Verzögerung.
-
-## Klickverhalten
-
-**Nur bei Kontakt** – Markierte Aktionen der Seitentasten warten, bis die Spitze aufsetzt. Nicht markierte Klickaktionen wirken auch beim Schweben, auch zum Ziehen.
-
-**Abhebehilfe** – Verhindert, dass schnelle Striche abreißen, wenn die Spitze kurz abhebt.
-
-**Ziehschwelle** – Verhindert, dass ein Tippen zu einem kleinen Ziehen wird.
-
-## Doppelklick-Abstand
-
-Wie nah zwei Tipper beieinander landen müssen, um als Doppelklick zu zählen.
+**Glättung** – Gleicht die Strichbreite bei langsamen, leichten Strichen aus.
 
 ## Bewegung
+
+**Stabilisierung** – Dämpft das Zittern des Cursors durch unruhige Hände, kostet aber etwas Verzögerung.
 
 **Drehrichtung umkehren** – Legt fest, ob das Drehen des Schafts eine Bewegung im oder gegen den Uhrzeigersinn ergibt.
 
@@ -84,6 +68,16 @@ Wie nah zwei Tipper beieinander landen müssen, um als Doppelklick zu zählen.
 ## Ansicht schwenken
 
 **Geschwindigkeit**, **Richtung umkehren** und **Scrollen mit Nachlauf** legen fest, wie sich der Inhalt bewegt, solange du eine Taste für „Ansicht schwenken“ hältst. Weise „Ansicht schwenken“ im Tasten-Bereich zu.
+
+## Klickverhalten
+
+**Doppelklick-Abstand** – Wie nah zwei Tipper beieinander landen müssen, um als Doppelklick zu zählen.
+
+**Abhebehilfe** – Verhindert, dass schnelle Striche abreißen, wenn die Spitze kurz abhebt.
+
+**Ziehschwelle** – Verhindert, dass ein Tippen zu einem kleinen Ziehen wird.
+
+**Nur bei Kontakt** – Markierte Aktionen der Seitentasten warten, bis die Spitze aufsetzt. Nicht markierte Klickaktionen wirken auch beim Schweben, auch zum Ziehen.
 
 [buttons]
 

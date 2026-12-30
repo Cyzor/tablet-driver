@@ -47,33 +47,17 @@ Al girar la tableta, cada asignación pasa a la tecla que ahora ocupa su lugar, 
 
 Cada lápiz conserva sus propios ajustes.
 
-## Curva de presión
+## Presión
 
 Sube la curva para que los trazos suaves cuenten más, o bájala para necesitar más fuerza. Lineal, Suave y Firme son preajustes.
 
 En macOS 14 o posterior, haz clic en la curva y mueve con las flechas el tirador del lado de presión ligera, o mantén **⌥** para mover el otro. Con **⇧**, los pasos son más grandes.
 
-## Suavizado de presión
-
-Iguala el grosor de línea en trazos lentos y suaves.
-
-## Estabilización
-
-Reduce el temblor del cursor causado por el pulso, a cambio de algo de retraso.
-
-## Comportamiento del clic
-
-**Requerir contacto** – Las acciones marcadas de los botones laterales esperan a que la punta toque. Las acciones de clic sin marcar también funcionan en proximidad, incluso para arrastrar.
-
-**Ayuda al levantar** – Evita que los trazos rápidos se corten cuando la punta se levanta un instante.
-
-**Umbral de arrastre** – Evita que un toque se convierta en un pequeño arrastre.
-
-## Distancia de doble clic
-
-Lo cerca que deben caer dos toques para contar como doble clic.
+**Suavizado** – Iguala el grosor de línea en trazos lentos y suaves.
 
 ## Movimiento
+
+**Estabilización** – Reduce el temblor del cursor causado por el pulso, a cambio de algo de retraso.
 
 **Invertir dirección de rotación** – Cambia si girar el cuerpo del lápiz produce un giro en el sentido de las agujas del reloj o en el contrario.
 
@@ -84,6 +68,16 @@ Lo cerca que deben caer dos toques para contar como doble clic.
 ## Desplazar vista
 
 **Velocidad**, **Invertir dirección** y **Desplazamiento con inercia** definen cómo se mueve el contenido mientras mantienes pulsado un botón de Desplazar vista. Asigna Desplazar vista en el panel Botones.
+
+## Comportamiento de clic
+
+**Distancia de doble clic** – Lo cerca que deben caer dos toques para contar como doble clic.
+
+**Ayuda al levantar** – Evita que los trazos rápidos se corten cuando la punta se levanta un instante.
+
+**Umbral de arrastre** – Evita que un toque se convierta en un pequeño arrastre.
+
+**Requerir contacto** – Las acciones marcadas de los botones laterales esperan a que la punta toque. Las acciones de clic sin marcar también funcionan en proximidad, incluso para arrastrar.
 
 [buttons]
 

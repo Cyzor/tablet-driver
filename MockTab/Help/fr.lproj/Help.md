@@ -47,33 +47,17 @@ Tourner la tablette déplace chaque affectation vers la touche qui occupe désor
 
 Chaque stylet conserve ses propres réglages.
 
-## Courbe de pression
+## Pression
 
 Montez la courbe pour que les tracés légers comptent davantage, ou descendez-la pour exiger plus de force. Linéaire, Souple et Ferme sont des préréglages.
 
 Sous macOS 14 ou ultérieur, cliquez sur la courbe et déplacez avec les touches fléchées la poignée côté pression légère, ou maintenez **⌥** pour déplacer l’autre. Avec **⇧**, les pas sont plus grands.
 
-## Lissage de la pression
-
-Égalise l’épaisseur du trait sur les tracés lents et légers.
-
-## Stabilisation
-
-Réduit le tremblement du curseur dû à la main, au prix d’un léger retard.
-
-## Comportement du clic
-
-**Exiger le contact** – Les actions cochées des boutons latéraux attendent que la pointe se pose. Les actions de clic non cochées fonctionnent aussi en survol, glissements compris.
-
-**Aide au lever** – Évite que les tracés rapides se coupent quand la pointe se lève un instant.
-
-**Seuil de glissement** – Évite qu’un toucher se transforme en petit glissement.
-
-## Distance de double-clic
-
-Distance maximale entre deux touchers pour compter comme un double-clic.
+**Lissage** – Égalise l’épaisseur du trait sur les tracés lents et légers.
 
 ## Mouvement
+
+**Stabilisation** – Réduit le tremblement du curseur dû à la main, au prix d’un léger retard.
 
 **Inverser le sens de rotation** – Choisissez si la rotation du corps du stylet produit un mouvement horaire ou antihoraire.
 
@@ -84,6 +68,16 @@ Distance maximale entre deux touchers pour compter comme un double-clic.
 ## Déplacer la vue
 
 **Vitesse**, **Inverser le sens** et **Défilement avec inertie** règlent le déplacement du contenu tant que vous maintenez un bouton Déplacer la vue. Attribuez Déplacer la vue dans la sous-fenêtre Boutons.
+
+## Comportement du clic
+
+**Distance de double-clic** – Distance maximale entre deux touchers pour compter comme un double-clic.
+
+**Aide au lever** – Évite que les tracés rapides se coupent quand la pointe se lève un instant.
+
+**Seuil de glissement** – Évite qu’un toucher se transforme en petit glissement.
+
+**Exiger le contact** – Les actions cochées des boutons latéraux attendent que la pointe se pose. Les actions de clic non cochées fonctionnent aussi en survol, glissements compris.
 
 [buttons]
 

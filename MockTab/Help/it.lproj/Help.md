@@ -47,33 +47,17 @@ Ruotando la tavoletta, ogni assegnazione passa al tasto che ora ne occupa il pos
 
 Ogni penna mantiene le proprie impostazioni.
 
-## Curva di pressione
+## Pressione
 
 Alza la curva perché i tratti leggeri risultino più marcati, o abbassala per richiedere più forza. Lineare, Morbida e Rigida sono preimpostazioni.
 
 Su macOS 14 o versioni successive, fai clic sulla curva e sposta con i tasti freccia la maniglia dal lato della pressione leggera, oppure tieni premuto **⌥** per spostare l’altra. Con **⇧** i passi sono più ampi.
 
-## Smussatura della pressione
-
-Uniforma lo spessore nei tratti lenti e leggeri.
-
-## Stabilizzazione
-
-Riduce il tremolio del cursore dovuto alla mano, al prezzo di un po’ di ritardo.
-
-## Comportamento del clic
-
-**Richiedi contatto** – Le azioni selezionate dei pulsanti laterali aspettano che la punta tocchi. Le azioni di clic non selezionate funzionano anche in prossimità, trascinamenti compresi.
-
-**Assistenza al sollevamento** – Evita che i tratti rapidi si interrompano quando la punta si solleva per un attimo.
-
-**Soglia di trascinamento** – Evita che un tocco diventi un piccolo trascinamento.
-
-## Distanza del doppio clic
-
-Quanto vicini devono cadere due tocchi per contare come doppio clic.
+**Smussatura** – Uniforma lo spessore nei tratti lenti e leggeri.
 
 ## Movimento
+
+**Stabilizzazione** – Riduce il tremolio del cursore dovuto alla mano, al prezzo di un po’ di ritardo.
 
 **Inverti direzione di rotazione** – Scegli se ruotare il corpo della penna produce un movimento orario o antiorario.
 
@@ -84,6 +68,16 @@ Quanto vicini devono cadere due tocchi per contare come doppio clic.
 ## Sposta vista
 
 **Velocità**, **Inverti direzione** e **Scorrimento con inerzia** stabiliscono come si muove il contenuto mentre tieni premuto un pulsante Sposta vista. Assegna Sposta vista nel pannello Pulsanti.
+
+## Comportamento del clic
+
+**Distanza del doppio clic** – Quanto vicini devono cadere due tocchi per contare come doppio clic.
+
+**Assistenza al sollevamento** – Evita che i tratti rapidi si interrompano quando la punta si solleva per un attimo.
+
+**Soglia di trascinamento** – Evita che un tocco diventi un piccolo trascinamento.
+
+**Richiedi contatto** – Le azioni selezionate dei pulsanti laterali aspettano che la punta tocchi. Le azioni di clic non selezionate funzionano anche in prossimità, trascinamenti compresi.
 
 [buttons]
 

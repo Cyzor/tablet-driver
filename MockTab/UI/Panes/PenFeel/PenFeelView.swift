@@ -62,21 +62,9 @@ struct PenFeelView: View {
         ) {
             pressureCurveSection
 
-            Section(heading: "Pressure Smoothing") {
+            Section(heading: "Movement") {
                 SettingSliderRow(
-                    "Strength",
-                    value: pressureSmoothingBinding,
-                    in: 0...1,
-                    valueText: pressureSmoothingLabel,
-                    caption: "Reduces line-width variation from sensor noise at light pressure."
-                )
-                .help(
-                    "Shows most in slow, light strokes. Firm pressure passes through unchanged.")
-            }
-
-            Section(heading: "Steadiness") {
-                SettingSliderRow(
-                    "Strength",
+                    "Steadiness",
                     value: smoothingBinding,
                     in: 0...1,
                     valueText: smoothingLabel,
@@ -84,53 +72,7 @@ struct PenFeelView: View {
                 )
                 .help(
                     "Steadies the cursor, clicks, and taps.")
-            }
 
-            Section(heading: "Click Behavior") {
-                requireContactRow
-                    .help(
-                        "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
-
-                SettingSliderRow(
-                    "Tip-up Assist",
-                    value: tipUpAssistBinding,
-                    in: 0...200,
-                    step: 10,
-                    valueText: Self.tipUpAssistLabel(tool.tipUpAssistDelay),
-                    caption:
-                        "Prevents accidental stroke movement when lifting pen."
-                )
-                .help(
-                    "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
-
-                SettingSliderRow(
-                    "Drag Threshold",
-                    value: dragThresholdBinding,
-                    in: 0...15,
-                    step: 1,
-                    valueText: Self.dragThresholdLabel(tool.dragThreshold),
-                    caption:
-                        "Movement before a tap becomes a drag."
-                )
-                .help(
-                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
-            }
-
-            Section(heading: "Double-Click Distance") {
-                SettingSliderRow(
-                    "Distance",
-                    value: doubleClickBinding,
-                    in: 0...Double(SettingKey.doubleClickTravelStops.count - 1),
-                    step: 1,
-                    valueText: doubleClickLabel,
-                    caption:
-                        "Radius for reliable double-clicks."
-                )
-                .help(
-                    "How close a second tap must land to the first to count as a double-click.")
-            }
-
-            Section(heading: "Movement") {
                 // In use, another pen may turn; in its own window this one won't.
                 if tabletDecodesRotation, shownTool == nil || penTurns {
                     DescribedToggle(
@@ -196,6 +138,48 @@ struct PenFeelView: View {
                     isOn: panScrollMomentumBinding,
                     description: "Inertia scrolling. Compatibility varies by app.",
                     help: "Pan View keeps coasting after you let go. Turn it on only for apps where it works, with the override bar above.")
+            }
+
+            Section(heading: "Click Behavior") {
+                SettingSliderRow(
+                    "Double-Click Distance",
+                    value: doubleClickBinding,
+                    in: 0...Double(SettingKey.doubleClickTravelStops.count - 1),
+                    step: 1,
+                    valueText: doubleClickLabel,
+                    caption:
+                        "Radius for reliable double-clicks."
+                )
+                .help(
+                    "How close a second tap must land to the first to count as a double-click.")
+
+                SettingSliderRow(
+                    "Tip-up Assist",
+                    value: tipUpAssistBinding,
+                    in: 0...200,
+                    step: 10,
+                    valueText: Self.tipUpAssistLabel(tool.tipUpAssistDelay),
+                    caption:
+                        "Prevents accidental stroke movement when lifting pen."
+                )
+                .help(
+                    "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
+
+                SettingSliderRow(
+                    "Drag Threshold",
+                    value: dragThresholdBinding,
+                    in: 0...15,
+                    step: 1,
+                    valueText: Self.dragThresholdLabel(tool.dragThreshold),
+                    caption:
+                        "Movement before a tap becomes a drag."
+                )
+                .help(
+                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
+
+                requireContactRow
+                    .help(
+                        "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
             }
         }
     }
@@ -276,7 +260,7 @@ struct PenFeelView: View {
         Section {
             HStack(alignment: .top, spacing: 16) {
                 PressureCurveCanvas(settings: settings, tool: tool)
-                    .frame(width: 168, height: 140)
+                    .frame(width: 168, height: 168)
                     .background {
                         // The same well as the configuration file's in Profiles.
                         let well = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -296,6 +280,16 @@ struct PenFeelView: View {
                     )
                     .help(
                         "Sets how much pressure the tip needs before it counts as contact. It works like sensitivity, but for the point where contact starts rather than the response curve. Raise it for a firmer, more deliberate click, or lower it for the lightest possible touch. At Off, the tip registers from the sensor's own floor.")
+                    Spacer(minLength: 12)
+                    SettingSliderRow(
+                        "Smoothing",
+                        value: pressureSmoothingBinding,
+                        in: 0...1,
+                        valueText: pressureSmoothingLabel,
+                        caption: "Evens out slow, light strokes."
+                    )
+                    .help(
+                        "Reduces line-width variation from sensor noise at light pressure. Firm pressure passes through unchanged.")
                 }
             }
             .padding(.vertical, 4)
