@@ -9,7 +9,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 
 swift_test tablet-position-tests --kit \
     "$ROOT/MockTab/Figures/TabletFigure.swift" "$ROOT/MockTab/Figures/TabletLayoutTable.swift" "$ROOT/MockTab/Figures/TabletLayoutIdentity.swift" \
-    "$ROOT/MockTab/Figures/TabletControlMap.swift" "$ROOT/MockTab/Settings/Model/TabletOrientation.swift" "$ROOT/MockTab/Settings/Model/TurnCarry.swift" \
+    "$ROOT/MockTab/Figures/TabletControlMap.swift" "$ROOT/MockTab/Figures/RemoteFigure.swift" "$ROOT/MockTab/Settings/Model/TabletOrientation.swift" "$ROOT/MockTab/Settings/Model/TurnCarry.swift" \
     "$ROOT/MockTab/Settings/Model/ButtonBinding.swift" "$ROOT/MockTab/Settings/Model/ControlSlot.swift" "$ROOT/MockTab/Settings/Model/RotaryConfig.swift" \
     "$ROOT/MockTab/Settings/Model/BezierCurve.swift" "$ROOT/MockTab/Settings/Serialization/UnknownFieldsCodec.swift" \
     "$DIR/main.swift"

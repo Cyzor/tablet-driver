@@ -33,6 +33,9 @@ struct PenRecipe: Equatable {
     var buttons: Buttons
     var seamY = 186.54
     var bottom = 381.43
+    /// The width of the outline and of every gap. The diagram sets it to the
+    /// shared line's width at its scale.
+    var line = 1.9
 
     enum Buttons: Equatable {
         case none
@@ -51,12 +54,10 @@ struct PenRecipe: Equatable {
     /// Clickable parts, matching the pane's binding rows.
     enum Part: Hashable { case tip, eraser, button(Int) }
 
-    /// The gap between the body and the tip or eraser.
-    static let partGap = 1.88
     /// Every cone ends here, so a longer body means a shorter cone.
     static let coneBottom = 399.85, coneBottomHalf = 4.225
-    /// From the cone's end: the gap to the nib, and the nib's length.
-    static let nibGap = 1.97, nibLength = 7.97, nibHalf = 2.07
+    /// Every nib ends here too, starting a line past the cone.
+    static let nibBottom = 409.79, nibHalf = 2.07
     static let buttonCenter = 299.2, buttonHalf = 5.025, buttonRadius = 4.0
     static let eraserHalf = 5.7, eraserHeight = 11.16
     /// Every pen fits this box, so each draws at the same scale.
@@ -156,22 +157,22 @@ extension PenRecipe {
         return Self.rounded(right + left, radius: 2)
     }
 
-    var coneTop: Double { bottom + Self.partGap }
+    var coneTop: Double { bottom + line }
 
     var tip: CGPath {
         let cone = Self.rounded([
             CGPoint(x: -tipHalf, y: coneTop), CGPoint(x: tipHalf, y: coneTop),
             CGPoint(x: Self.coneBottomHalf, y: Self.coneBottom), CGPoint(x: -Self.coneBottomHalf, y: Self.coneBottom),
         ], radius: 0.5)
-        let h = Self.nibHalf, nibTop = Self.coneBottom + Self.nibGap
-        let nib = Self.slot(CGRect(x: -h, y: nibTop - h, width: 2 * h, height: Self.nibLength + h),
-                            keep: CGRect(x: -h, y: nibTop, width: 2 * h, height: Self.nibLength))
+        let h = Self.nibHalf, nibTop = Self.coneBottom + line
+        let nib = Self.slot(CGRect(x: -h, y: nibTop - h, width: 2 * h, height: Self.nibBottom - nibTop + h),
+                            keep: CGRect(x: -h, y: nibTop, width: 2 * h, height: Self.nibBottom - nibTop))
         return cone.union(nib)
     }
 
     var eraserCap: CGPath? {
         guard eraser else { return nil }
-        let h = Self.eraserHalf, height = Self.eraserHeight, y = top - Self.partGap - height
+        let h = Self.eraserHalf, height = Self.eraserHeight, y = top - line - height
         return Self.slot(CGRect(x: -h, y: y, width: 2 * h, height: height + h),
                          keep: CGRect(x: -h, y: y, width: 2 * h, height: height))
     }
@@ -228,12 +229,12 @@ extension PenRecipe {
     }
 
     /// The parts that take a tone of their own, in drawing order. A button
-    /// shows its face, one unit inside its slot.
+    /// shows its face, half a line inside its slot.
     var parts: [(part: Part, path: CGPath)] {
         var parts: [(part: Part, path: CGPath)] = [(.tip, tip)]
         if let eraserCap { parts.append((.eraser, eraserCap)) }
         // Normalized, or the rocker's lower half loses an edge.
-        parts += buttonShapes.map { (.button($0.number), $0.path.subtracting(Self.stroke($0.path, 2).normalized())) }
+        parts += buttonShapes.map { (.button($0.number), $0.path.subtracting(Self.stroke($0.path, line).normalized())) }
         return parts
     }
 
@@ -241,16 +242,16 @@ extension PenRecipe {
         path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
     }
 
-    /// The outline: a band from two to four units outside every part.
+    /// The outline: a line around every part, one line away.
     var outline: CGPath {
         let all = parts.map(\.path).reduce(body) { $0.union($1) }
-        return all.union(Self.stroke(all, 8)).subtracting(all.union(Self.stroke(all, 4)))
+        return all.union(Self.stroke(all, 4 * line)).subtracting(all.union(Self.stroke(all, 2 * line)))
     }
 
-    /// The body, cut one unit clear of each slot; with the face's inset, a
-    /// two-unit gap rings each button.
+    /// The body, cut half a line clear of each slot; with the face's inset, a
+    /// whole line's gap rings each button.
     var bodyFill: CGPath {
-        buttonShapes.reduce(body) { $0.subtracting($1.path.union(Self.stroke($1.path, 2))) }
+        buttonShapes.reduce(body) { $0.subtracting($1.path.union(Self.stroke($1.path, line))) }
     }
 
     /// The part under `point`, padded so slim parts are easy to hit.

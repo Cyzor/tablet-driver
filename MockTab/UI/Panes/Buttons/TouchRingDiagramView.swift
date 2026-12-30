@@ -50,8 +50,6 @@ struct TouchRingDiagramView: View, Equatable {
     // MARK: - Pre-parsed paths (quarters)
 
     // swiftlint:disable line_length
-    private static let outlineQ = Path(svgData:
-        "M68.81,2c36.84,0,66.81,29.97,66.81,66.81s-29.97,66.81-66.81,66.81S2,105.66,2,68.81,31.97,2,68.81,2M68.81,0C30.87,0,0,30.87,0,68.81s30.87,68.81,68.81,68.81,68.81-30.87,68.81-68.81S106.76,0,68.81,0h0Z")
     private static let centerQ = Path(svgData:
         "M68.81,96.05c7.54,0,14.32-3.04,19.26-7.98,4.94-4.95,7.98-11.72,7.98-19.26,0-7.54-3.04-14.32-7.98-19.26-4.95-4.94-11.72-7.98-19.26-7.98-7.54,0-14.32,3.04-19.26,7.98-4.94,4.95-7.98,11.72-7.98,19.26,0,7.54,3.04,14.32,7.98,19.26,4.95,4.94,11.72,7.98,19.26,7.98Z")
     // Quarter slots, indexed 0..3 → top-left, top-right, bottom-right, bottom-left
@@ -113,7 +111,10 @@ struct TouchRingDiagramView: View, Equatable {
             let slotPaths = useThirds ? Self.slotsT : Self.slotsQ
             let centerPath = useThirds ? Self.centerT : Self.centerQ
 
-            draw(Self.outlineQ, fill: bodyFill, stroke: strokeDim)
+            let line = DiagramLine.width(scale: context.environment.displayScale)
+            context.stroke(
+                Path(ellipseIn: CGRect(x: tx, y: ty, width: drawn, height: drawn).insetBy(dx: line / 2, dy: line / 2)),
+                with: .color(bodyFill), lineWidth: line)
             for (idx, path) in slotPaths.enumerated() {
                 let isActive = idx == activeSlotIndex
                 draw(path,

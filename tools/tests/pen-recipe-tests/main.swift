@@ -36,10 +36,10 @@ private func testArtwork() {
         expect(PenRecipe.frame.contains(recipe.outline.boundingBoxOfPath), "\(name): outline fits the shared frame")
         // The tip and eraser sit the same gap from the body.
         let tip = recipe.tip.boundingBoxOfPath
-        expect(near(tip.minY - box.maxY, PenRecipe.partGap, 0.05), "\(name): tip one gap below the body")
+        expect(near(tip.minY - box.maxY, recipe.line, 0.05), "\(name): tip one gap below the body")
         expect(near(tip.maxY, 409.8, 0.05), "\(name): nib ends with every other pen's")
         if let e = recipe.eraserCap?.boundingBoxOfPath {
-            expect(near(box.minY - e.maxY, PenRecipe.partGap, 0.05), "\(name): eraser one gap above the body")
+            expect(near(box.minY - e.maxY, recipe.line, 0.05), "\(name): eraser one gap above the body")
         }
     }
     expect(PenRecipe.classic.eraserCap != nil && PenRecipe.slim.eraserCap == nil, "classic has an eraser, slim doesn't")
@@ -48,6 +48,32 @@ private func testArtwork() {
     expect(near(cTip.height - xTip.height, 3.01, 0.05), "xencelabs: tip three units shorter")
     if let e = PenRecipe.xencelabs.eraserCap?.boundingBoxOfPath {
         expect(near(e.width, 11.4, 0.05) && near(e.minY, 31.52, 0.05), "xencelabs: eraser size and place (\(e))")
+    }
+}
+
+// MARK: - Line width
+
+/// The outline and the gap inside it are both exactly as wide as `line`,
+/// measured across the barrel, and everything still fits the frame.
+private func testLine() {
+    for (name, barrel) in [("classic", PenRecipe.classic), ("slim", .slim), ("straight", .straight), ("xencelabs", .xencelabs),
+                           ("artPen2", .artPen2), ("fat", .straight.girth(1.3))] {
+        for line in [1.3, 1.6, 1.9, 2.2] {
+            var r = barrel
+            r.line = line
+            let outline = r.outline, y = 150.0
+            func edge(_ path: CGPath, from start: Double, inside: Bool) -> Double {
+                var x = start
+                while path.contains(CGPoint(x: x, y: y)) != inside, x < 60 { x += 0.01 }
+                return x
+            }
+            let body = edge(r.body, from: 0, inside: false)
+            let inner = edge(outline, from: body, inside: true), outer = edge(outline, from: inner + 0.05, inside: false)
+            expect(near(inner - body, line, 0.05) && near(outer - inner, line, 0.05),
+                   "\(name): a \(line) line draws a \(outer - inner) outline and a \(inner - body) gap")
+            expect(near(r.tip.boundingBoxOfPath.minY - r.body.boundingBoxOfPath.maxY, line, 0.05), "\(name): tip one line below the body")
+            expect(PenRecipe.frame.contains(outline.boundingBoxOfPath), "\(name): a \(line) line fits the shared frame")
+        }
     }
 }
 
@@ -98,13 +124,13 @@ private func testVariants() {
             if case let .button(n) = part { return (n, path.boundingBoxOfPath) } else { return nil }
         })
         for (n, slot) in r.buttonShapes {
-            let face = faces[n] ?? .null, s = slot.boundingBoxOfPath.insetBy(dx: 1, dy: 1)
+            let face = faces[n] ?? .null, s = slot.boundingBoxOfPath.insetBy(dx: r.line / 2, dy: r.line / 2)
             expect(near(face.minX, s.minX, 0.05) && near(face.maxX, s.maxX, 0.05) && near(face.minY, s.minY, 0.05)
                    && near(face.maxY, s.maxY, 0.05), "\(name): button \(n) face inset from its slot")
             // Filled everywhere but the rim: a lost edge shows as a gap well inside.
             let path = r.parts.first { $0.part == .button(n) }!.path, box = slot.boundingBoxOfPath
-            let deep = slot.copy(strokingWithWidth: 2.4, lineCap: .round, lineJoin: .round, miterLimit: 4)
-            let rim = slot.copy(strokingWithWidth: 1.6, lineCap: .round, lineJoin: .round, miterLimit: 4)
+            let deep = slot.copy(strokingWithWidth: r.line + 0.4, lineCap: .round, lineJoin: .round, miterLimit: 4)
+            let rim = slot.copy(strokingWithWidth: r.line - 0.4, lineCap: .round, lineJoin: .round, miterLimit: 4)
             var missing = 0, spilled = 0
             for i in 0..<24 {
                 for j in 0..<48 {
@@ -130,5 +156,6 @@ private func testVariants() {
 
 testArtwork()
 testVariants()
+testLine()
 
 finish()

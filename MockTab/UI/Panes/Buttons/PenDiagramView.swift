@@ -148,6 +148,8 @@ private struct PenDiagramCore: View, Equatable {
         CGCanvas { context, size in
             let t = Self.transform(for: size)
             func view(_ path: CGPath) -> Path { Path(path).applying(t) }
+            var recipe = recipe
+            recipe.line = DiagramLine.width(scale: context.environment.displayScale) / hypot(t.a, t.b)
 
             // Light mode swaps the fills: a darker body under lighter
             // buttons keeps the highlighted part leading.
@@ -295,8 +297,8 @@ private struct MouseDiagramCore: View, Equatable {
                                              y: (size.height - frame.height * scale) / 2))
     }
 
-    /// The outline's path and the body inside its gap.
-    static let shell: (outer: Path, body: Path) = {
+    /// The outline's inner edge.
+    static let shell: Path = {
         var outer = Path()
         outer.move(to: CGPoint(x: 56.74, y: 159.34))
         outer.addCurve(to: CGPoint(x: 12.74, y: 115.34), control1: CGPoint(x: 32.48, y: 159.34), control2: CGPoint(x: 12.74, y: 139.6))
@@ -307,21 +309,10 @@ private struct MouseDiagramCore: View, Equatable {
         outer.addLine(to: CGPoint(x: 100.74, y: 115.33))
         outer.addCurve(to: CGPoint(x: 56.74, y: 159.33), control1: CGPoint(x: 100.74, y: 139.59), control2: CGPoint(x: 81, y: 159.33))
         outer.closeSubpath()
-
-        var body = Path()
-        body.move(to: CGPoint(x: 56.74, y: 157.34))
-        body.addCurve(to: CGPoint(x: 14.74, y: 115.34), control1: CGPoint(x: 33.58, y: 157.34), control2: CGPoint(x: 14.74, y: 138.5))
-        body.addLine(to: CGPoint(x: 14.74, y: 48.66))
-        body.addCurve(to: CGPoint(x: 48.74, y: 14.66), control1: CGPoint(x: 14.74, y: 29.91), control2: CGPoint(x: 29.99, y: 14.66))
-        body.addLine(to: CGPoint(x: 64.74, y: 14.66))
-        body.addCurve(to: CGPoint(x: 98.74, y: 48.66), control1: CGPoint(x: 83.49, y: 14.66), control2: CGPoint(x: 98.74, y: 29.91))
-        body.addLine(to: CGPoint(x: 98.74, y: 115.33))
-        body.addCurve(to: CGPoint(x: 56.74, y: 157.33), control1: CGPoint(x: 98.74, y: 138.49), control2: CGPoint(x: 79.9, y: 157.33))
-        body.closeSubpath()
-        return (outer, body)
+        return outer
     }()
 
-    /// Each button's slot, in drawing space; its face sits a border's width
+    /// Each button's slot, in drawing space; its face sits a line's width
     /// inside. Without side buttons the middle column keeps only its middle key.
     static func parts(hasSideButtons: Bool) -> [(part: MouseDiagramView.Part, path: Path)] {
         var left = Path()
@@ -371,18 +362,20 @@ private struct MouseDiagramCore: View, Equatable {
             let parts = Self.parts(hasSideButtons: hasSideButtons)
             // A thin outline ring, a cleared gap, then the body with each
             // button cut out of it, as the pen's are.
+            let line = DiagramLine.width(scale: context.environment.displayScale)
+            let shell = Self.shell.applying(t)
             context.drawLayer { layer in
-                let outer = Self.shell.outer.applying(t)
-                layer.stroke(outer, with: .color(bodyFill), lineWidth: 4 * hypot(t.a, t.b))
+                layer.stroke(shell, with: .color(bodyFill), lineWidth: 2 * line)
                 layer.blendMode = .destinationOut
-                layer.fill(outer, with: .color(.black))
-                layer.blendMode = .normal
-                layer.fill(Self.shell.body.applying(t), with: .color(bodyFill))
+                layer.fill(shell, with: .color(.black))
+            }
+            context.drawLayer { layer in
+                layer.fill(shell, with: .color(bodyFill))
                 layer.blendMode = .destinationOut
+                layer.stroke(shell, with: .color(.black), lineWidth: 2 * line)
                 for (_, path) in parts { layer.fill(path.applying(t), with: .color(.black)) }
             }
-            // Each face a unit inside its slot, leaving a border like the pen's.
-            let border = 2 * hypot(t.a, t.b)
+            // Each face a line inside its slot.
             for (part, path) in parts {
                 let p = path.applying(t)
                 let isDown = down.contains(part)
@@ -390,7 +383,7 @@ private struct MouseDiagramCore: View, Equatable {
                     layer.fill(p, with: .color(isDown && !muffled ? accent : passive))
                     if pressedPart == part { layer.fill(p, with: .color(.primary.opacity(0.15))) }
                     layer.blendMode = .destinationOut
-                    layer.stroke(p, with: .color(.black), lineWidth: border)
+                    layer.stroke(p, with: .color(.black), lineWidth: 2 * line)
                 }
                 if isDown && muffled { context.stroke(p, with: .color(.primary), lineWidth: 1) }
             }

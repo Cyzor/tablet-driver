@@ -262,5 +262,76 @@ do {
            "without a trade, a pair stays as stored")
 }
 
+// MARK: - One line width
+
+// Every tablet and remote draws with the shared line, at any size, turned any way.
+for scale in [1.0, 2.0] {
+    let line = DiagramLine.width(scale: scale)
+    expect((line * scale).rounded() == line * scale, "\(Int(scale))x: the line is whole pixels")
+    for id in ids {
+        guard let base = figure(id) else { continue }
+        for orientation in TabletOrientation.allCases {
+            let height = orientation == .landscape || orientation == .landscapeFlipped ? 196.0 : 296
+            for width in [420.0, 560] {
+                let d = base.oriented(orientation).drawing(.bezel, in: CGRect(x: 2, y: 2, width: width, height: height), scale: scale)
+                let name = "\(hex(id)) \(orientation) \(Int(width)) wide @\(Int(scale))x"
+                expect(d.grid == line, "\(name): draws with the shared line, not \(d.grid)")
+                let shapes = d.shapes.filter { $0.kind != .mark }
+                expect(shapes.allSatisfy { d.body.contains($0.rect) }, "\(name): controls stay inside the body")
+                let keys = shapes.filter { $0.kind == .key }.map(\.rect)
+                let sides = keys.map { min($0.width, $0.height) }
+                expect(sides.allSatisfy { $0 >= 3 * line }, "\(name): keys are big enough to click (\(sides.min() ?? 0))")
+                let strips = shapes.filter { $0.kind == .strip && !$0.isBehind }.map(\.rect)
+                for strip in strips {
+                    let apart = keys.map { max($0.minX - strip.maxX, strip.minX - $0.maxX, $0.minY - strip.maxY, strip.minY - $0.maxY) }.min() ?? 99
+                    expect(apart >= 2 * line, "\(name): a strip keeps clear of the keys (\(apart))")
+                }
+                for (i, a) in keys.enumerated() {
+                    expect(!keys.dropFirst(i + 1).contains { $0.insetBy(dx: 0.1, dy: 0.1).intersects(a) }, "\(name): keys don't overlap")
+                }
+            }
+        }
+    }
+    for remote in [RemoteFigure.quickKeys, .expressKeyRemote] {
+        for height in [80.0, 126, 180] {
+            let d = remote.drawing(in: CGRect(x: 2, y: 2, width: 560, height: height), scale: scale)
+            expect(d.line == line, "\(remote) \(height) high @\(Int(scale))x: draws with the shared line, not \(d.line)")
+        }
+    }
+}
+
+// MARK: - Mode buttons beside a ring
+
+// A Cintiq 24HD's three buttons center on their ring, evenly spaced and all
+// one size, and the group keeps clear of the express keys.
+for id in [0x00F4, 0x00F8] {
+    guard let base = figure(id) else { expect(false, "\(hex(id)) has a figure"); continue }
+    for scale in [1.0, 2.0] {
+        for orientation in TabletOrientation.allCases {
+            let upright = orientation == .landscape || orientation == .landscapeFlipped
+            let d = base.oriented(orientation).drawing(.bezel, in: CGRect(x: 2, y: 2, width: 560, height: upright ? 196 : 296), scale: scale)
+            let line = DiagramLine.width(scale: scale), name = "\(hex(id)) \(orientation) @\(Int(scale))x"
+            func along(_ r: CGRect) -> CGFloat { upright ? r.midY : r.midX }
+            func across(_ r: CGRect) -> CGFloat { upright ? r.midX : r.midY }
+            for (ring, slots) in [(0, [0, 1, 2]), (1, [8, 9, 10])] {
+                guard let ring = d.shapes.first(where: { $0.target == .ring(ring) })?.rect else { expect(false, "\(name): ring drawn"); continue }
+                let buttons = slots.compactMap { slot in d.shapes.first { $0.target == .expressKey(slot) }?.rect }.sorted { along($0) < along($1) }
+                guard buttons.count == 3 else { expect(false, "\(name): three mode buttons, not \(buttons.count)"); continue }
+                expect(abs(along(buttons[1]) - along(ring)) < 0.01, "\(name): the middle button lines up with the ring's center")
+                expect(abs((along(buttons[1]) - along(buttons[0])) - (along(buttons[2]) - along(buttons[1]))) < 0.01, "\(name): the outer buttons are equally far away")
+                expect(Set(buttons.map { [$0.width, $0.height] }).count == 1, "\(name): the buttons are one size")
+                expect(Set(buttons.map(across)).count == 1, "\(name): the buttons share a column")
+                let modeKeys = [0, 1, 2, 8, 9, 10].map { ControlTarget.expressKey($0) }
+                let others = d.shapes.filter { $0.kind == .key && !modeKeys.contains($0.target ?? .ring(0)) }.map(\.rect)
+                let short = Set(others.map { upright ? $0.height : $0.width }).filter { $0 < 20 }
+                expect(short.count == 1, "\(name): the small express keys are one size (\(short))")
+                let group = buttons.reduce(ring) { $0.union($1) }
+                let apart = others.map { max($0.minX - group.maxX, group.minX - $0.maxX, $0.minY - group.maxY, group.minY - $0.maxY) }.min() ?? 99
+                expect(apart >= 5 * line, "\(name): the group keeps clear of the express keys (\(apart))")
+            }
+        }
+    }
+}
+
 print("tablet-position-tests: \(models) models line up in every orientation (\(readOutOfOrder) read out of numbering order)")
 finish()

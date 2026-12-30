@@ -5,6 +5,22 @@
 import CoreGraphics
 import Foundation
 
+// MARK: - DiagramLine
+
+/// The one line every Buttons pane diagram draws with, for its outline, the
+/// gap inside it, and the gap around each control: pens, mice, tablets, and
+/// remotes. The ring in a mode list takes its outline from it too. A
+/// drawing's size never changes it.
+enum DiagramLine {
+    /// About 1.5 points in whole pixels, so it stays crisp: 3 pixels on a
+    /// Retina display, and 2 on a standard one, where 1 is too faint to
+    /// separate two controls.
+    static func width(scale: CGFloat) -> CGFloat {
+        let scale = max(scale, 1)
+        return (1.5 * scale).rounded() / scale
+    }
+}
+
 // MARK: - TabletFigure
 
 /// A tablet drawn from a kit of parts: a body, its active surface, and the
@@ -383,6 +399,8 @@ extension TabletFigure {
         var short: Double
         var square: Double
         var long: Double
+        /// The least a key's side may measure. Zero without controls.
+        var leastKey = 0.0
     }
 
     /// Share of a ring's diameter its hole takes, as `TabletBezelView` draws it.
@@ -445,7 +463,7 @@ extension TabletFigure {
             // deep as a band of keys, and its controls keep clear of the edge.
             let bare = isPenDisplay ? max(margin, Self.fingerBand) : margin
             return Metrics(
-                margin: bare, inset: isPenDisplay ? max(bare / 3, band * 0.2) : margin / 2, band: band, wideBand: band * 1.45, chin: margin * 1.2,
+                margin: bare, inset: isPenDisplay ? max(bare / 3, band * 0.2) : margin / 2, band: band, wideBand: band * 1.6, chin: margin * 1.2,
                 gutter: margin / 2, keyDepth: key, keyGap: key * 0.2, partGap: key * 0.35, round: band * 0.6,
                 stripDepth: band * 0.15, short: key * 0.75, square: key, long: key * 2.2)
         }
@@ -466,6 +484,9 @@ extension TabletFigure {
     static let leastRound = 26.0
     /// The same for a round key, which needs less.
     static let leastButton = 13.0
+    /// The same for any other key, and for a strip's depth. Keys crowded into
+    /// a short stretch of a long edge spread past it instead.
+    static let leastKeySide = 9.0, leastStrip = 4.5
     /// A round key's diameter, as a share of its band.
     static let buttonShare = 0.42
     /// The panes' standard row, landscape, where those floors apply.
@@ -481,13 +502,14 @@ extension TabletFigure {
         var m = metrics(band: band)
         let hasRound = parts.contains { $0.control == .ring || $0.control == .dial } || hasPads
         let hasButtons = parts.indices.contains { parts[$0].control.isRoundKeys && !isAdded($0) }
-        guard hasRound || hasButtons else { return m }
         let row = Self.referenceRow
         // Deeper bands shrink the scale, so settle the two together.
         for _ in 0..<8 {
             let size = bodyMM(m)
             let unit = min(row.width / max(size.width, size.height), row.height / min(size.width, size.height))
             guard unit > 0, unit.isFinite else { break }
+            m.leastKey = Self.leastKeySide / unit
+            m.stripDepth = max(m.stripDepth, Self.leastStrip / unit)
             let needed = max(Self.fingerBand, hasRound ? Self.leastRound / 0.6 / unit : 0,
                              hasButtons ? Self.leastButton / Self.buttonShare / unit : 0)
             if abs(needed - band) < 0.05 { break }
@@ -559,11 +581,9 @@ extension TabletFigure {
         // Layout can propose nothing at first; draw nothing until it doesn't.
         guard unit > 0, unit.isFinite else { return .empty }
         let scale = max(scale, 1)
-        // A diagram lays out on a grid of whole pixels, about 1.5 points across
-        // a landscape row, so every gap, rim, and corner matches. Measured on
-        // the body's short side, so a turned figure keeps its look.
-        let shortSide = min(size.width, size.height) * unit
-        let grid = controls == nil ? 1 / scale : max(1 / scale, (shortSide / 120 * scale).rounded() / scale)
+        // A diagram lays out on a grid of the shared line's width, so every
+        // gap, rim, and corner matches, on every model and either way up.
+        let grid = controls == nil ? 1 / scale : DiagramLine.width(scale: scale)
         func snap(_ v: Double) -> Double { (v / grid).rounded() * grid }
         /// A length in millimeters as whole grid steps, never less than one.
         func pixels(_ mm: Double) -> Double { max((mm * unit / grid).rounded(), 1) * grid }
@@ -711,11 +731,19 @@ extension TabletFigure {
         var controls: PartControls? = nil
         /// A ring or dial's diameter, in millimeters, when keys sit beside it.
         var round = 0.0
+        /// Extra room it keeps from its neighbors, in millimeters.
+        var clearance = 0.0
         /// Where it starts along the edge, in millimeters, once placed.
         var position = 0.0
 
         /// Length along the edge in whole pixels, as `shapes` draws it.
         func drawnLength(pixels: (Double) -> Double) -> Double {
+            if case let .cluster(grid)? = controls?.entry, part.control == .cluster,
+               TabletFigure.pad(grid) == nil, TabletFigure.split(grid) == nil {
+                // Whole steps for every row, so its keys come out alike.
+                let step = pixels(0), rows = Double(grid.rows.count), gaps = (rows - 1) * step
+                return rows * max(((pixels(length) - gaps) / rows / step).rounded(), 1) * step + gaps
+            }
             guard case .keys = part.control else { return pixels(length) }
             let total = Double(keyCount) * pixels(keyLength) + Double(keyCount - 1) * pixels(keyGap)
             guard case .run? = controls?.entry, case .keys(_, shape: let shape) = part.control, shape != .round
@@ -739,7 +767,7 @@ extension TabletFigure {
             }
             var keyDepth = pixels(min(m.keyDepth, laneDepth * 0.8))
             // Long keys stay longer than deep where their span cuts them short.
-            if case .keys(_, .long) = part.control { keyDepth = min(keyDepth, pixels(keyLength * 0.6)) }
+            if case .keys(_, .long) = part.control { keyDepth = min(keyDepth, pixels(max(keyLength * 0.6, m.leastKey))) }
             switch (part.control, controls?.entry) {
             case let (.keys(_, shape: .round), entry):
                 // Each its own circle, where the layout spaces it.
@@ -776,7 +804,7 @@ extension TabletFigure {
                 }
             case let (.cluster, .cluster(grid)?):
                 let columns = grid.rows.first?.count ?? 1
-                let depth = pixels(min(laneDepth * 0.8, m.keyDepth * Double(columns)))
+                let depth = pixels(min(laneDepth * 0.8, max(m.keyDepth, m.leastKey) * Double(columns)))
                 // A column of several short keys needs more width than one tall key.
                 let weights = (0..<columns).map { c -> Double in
                     var letters = Set<Character>()
@@ -784,14 +812,14 @@ extension TabletFigure {
                     return 1 + 0.3 * Double(max(letters.count - 1, 0))
                 }
                 let sum = weights.reduce(0, +)
-                return gridShapes(grid, start: start, length: pixels(length), widths: weights.map { depth * $0 / sum },
+                return gridShapes(grid, start: start, length: drawnLength(pixels: pixels), widths: weights.map { depth * $0 / sum },
                                   room: laneDepth * unit * 0.86, side: side, laneCenter: laneCenter,
                                   metrics: m, pixels: pixels, snap: snap)
             case (.cluster, _):
                 return [Shape(kind: .cluster, rect: rect(from: start, length: pixels(length), depth: keyDepth))]
             case let (.ring, .ring(_, .beside(grid))?), let (.dial, .dial(_, .beside(grid))?):
                 // Keys in their own columns, the ring or dial in the rest.
-                let key = pixels(m.keyDepth * 0.6), d = pixels(round)
+                let key = pixels(max(m.keyDepth * 0.6, m.leastKey)), d = pixels(round)
                 let widths = (0..<(grid.rows.first?.count ?? 0)).map { c in
                     grid.rows.contains { $0[c] == .body } ? d : key
                 }
@@ -917,7 +945,18 @@ extension TabletFigure {
                 // Cells that a key spans merge across the gaps between them. Keys
                 // beside a ring are its mode buttons: small, centered in their cell.
                 let face = ringBeside ? r.insetBy(dx: r.width * 0.2, dy: r.height * 0.2) : r
-                shapes.append(Shape(kind: .key, rect: snapped(face), target: controls?.keys[letter]))
+                var rect = snapped(face)
+                if ringBeside, controls != nil, let ring = shapes.first?.rect {
+                    // Matching squares, placed by whole steps from the ring's
+                    // center, so the row stays even and centered on it.
+                    let size = Self.centered(pixels(m.leastKey * 0.8), in: ring.width, grid: pixels(0))
+                    let pitch = rowLength + gap
+                    let rows = ((vertical ? r.midY - body.midY : r.midX - body.midX) / pitch * 2).rounded() / 2
+                    let along = (vertical ? ring.midY : ring.midX) - size / 2 + (rows < 0 ? -1 : 1) * snap(abs(rows) * pitch)
+                    let across = snap((vertical ? r.midX : r.midY) - size / 2)
+                    rect = CGRect(x: vertical ? across : along, y: vertical ? along : across, width: size, height: size)
+                }
+                shapes.append(Shape(kind: .key, rect: rect, target: controls?.keys[letter]))
             }
             return shapes
         }
@@ -928,8 +967,8 @@ extension TabletFigure {
         var item = size(part, keepEveryKey: controls != nil, edgeLength: edgeLength, laneDepth: laneDepth, metrics: m)
         item.controls = controls
         if self.controls != nil, controls?.isAdded ?? true, part.control.isRoundKeys {
-            // An added button draws as small as a ring's mode key.
-            item.keyLength = m.keyDepth * 0.6
+            // An added button draws as small as a key may.
+            item.keyLength = max(m.keyDepth * 0.6, m.leastKey)
             item.keyGap = max(item.keyGap, item.keyLength * 0.6)
             item.length = Double(item.keyCount) * item.keyLength + Double(item.keyCount - 1) * item.keyGap
         }
@@ -941,10 +980,13 @@ extension TabletFigure {
         case let (.ring, .ring(_, .beside(grid))?), let (.dial, .dial(_, .beside(grid))?):
             // The ring shrinks to leave room for its keys' columns.
             let keyColumns = (grid.rows.first?.indices ?? 0..<0).filter { c in !grid.rows.contains { $0[c] == .body } }.count
-            item.round = max(min(m.round, laneDepth * 0.92 - Double(keyColumns) * (m.keyDepth * 0.6 + m.keyGap * 0.6)),
-                             m.keyDepth * 0.6)
-            item.length = max(item.round, Double(grid.rows.count) * m.keyDepth * 0.6
-                              + Double(grid.rows.count - 1) * m.keyGap * 0.6)
+            let key = max(m.keyDepth * 0.6, m.leastKey)
+            item.round = max(min(m.round, laneDepth * 0.92 - Double(keyColumns) * (key + m.keyGap * 0.6)), key)
+            // Its keys reach past the ring, so the group needs air of its own.
+            item.clearance = m.leastKey * 0.5
+            item.length = max(item.round, Double(grid.rows.count) * key + Double(grid.rows.count - 1) * max(m.keyGap, key * 0.4))
+        case let (.cluster, .cluster(grid)?):
+            item.length = max(item.length, Double(grid.rows.count) * (m.leastKey + m.keyGap) - m.keyGap)
         default: break
         }
         return item
@@ -962,7 +1004,7 @@ extension TabletFigure {
             case .long: longest = m.long
             }
             // Keys spread across their span, no longer than their shape allows.
-            let shortest = m.keyDepth * 0.3
+            let shortest = max(m.keyDepth * 0.3, m.leastKey)
             // A diagram keeps every key, so each lines up with its target.
             var shown = count
             while !keepEveryKey, shown > 1, Double(shown) * shortest + Double(shown - 1) * m.keyGap > span { shown -= 1 }
@@ -1040,7 +1082,9 @@ extension TabletFigure {
     private func arrange(_ items: [Item], lo: Double, hi: Double, edgeLength: Double, metrics m: Metrics) -> [Item] {
         guard !items.isEmpty else { return [] }
         var items = items
-        let gaps = Double(items.count - 1) * m.partGap
+        /// Between an item and the one before it.
+        func gap(before i: Int) -> Double { m.partGap + max(items[i].clearance, items[i - 1].clearance) }
+        let gaps = items.indices.dropFirst().map(gap(before:)).reduce(0, +)
         let content = items.map(\.length).reduce(0, +)
         if content + gaps > hi - lo, content > 0 {
             // Too long for the band: shrink every part in proportion.
@@ -1056,11 +1100,11 @@ extension TabletFigure {
         }
         // Push apart forward, then pull back from the far end.
         for i in items.indices {
-            let floor = i == 0 ? lo : items[i - 1].position + items[i - 1].length + m.partGap
+            let floor = i == 0 ? lo : items[i - 1].position + items[i - 1].length + gap(before: i)
             items[i].position = max(items[i].position, floor)
         }
         for i in items.indices.reversed() {
-            let ceiling = i == items.count - 1 ? hi : items[i + 1].position - m.partGap
+            let ceiling = i == items.count - 1 ? hi : items[i + 1].position - gap(before: i + 1)
             items[i].position = max(min(items[i].position, ceiling - items[i].length), lo)
         }
         return items

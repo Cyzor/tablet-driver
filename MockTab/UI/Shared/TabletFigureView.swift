@@ -203,9 +203,9 @@ enum TabletDiagramInk {
         }
     }
 
-    /// One grid step: the drawing's own, or 1.5 pt in whole pixels.
+    /// One grid step: the drawing's own, or the shared line's width.
     private static func unit(_ d: TabletFigure.Drawing, scale: CGFloat) -> CGFloat {
-        d.grid > 0 ? d.grid : max((1.5 * scale).rounded(), 1) / scale
+        d.grid > 0 ? d.grid : DiagramLine.width(scale: scale)
     }
 
     /// The surface opening's corner radius.

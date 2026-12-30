@@ -157,7 +157,7 @@ private struct Plot {
         self.scale = scale
         // Everything below is in pixels until stored.
         let unit = min(rect.width / Self.height, rect.height / Self.width) * scale
-        let line = max((2 * unit).rounded(), 1)
+        let line = (DiagramLine.width(scale: scale) * scale).rounded()
         half = line.truncatingRemainder(dividingBy: 2) == 0 ? 0 : 0.5
         axis = (rect.midY * scale - half).rounded(.down) + half
         let reach = (Self.width / 2 * unit - half).rounded(.down) + half
