@@ -45,7 +45,7 @@ Tourner la tablette déplace chaque affectation vers la touche qui occupe désor
 
 [penFeel]
 
-Chaque stylet conserve ses propres réglages.
+Chaque stylet conserve ses propres réglages. Une souris de tablette n’affiche que ceux qui la concernent.
 
 ## Pression
 

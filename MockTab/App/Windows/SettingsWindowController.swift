@@ -111,6 +111,8 @@ final class SettingsWindowController: NSWindowController {
     /// For a pen's or mouse's own window, the ID its settings are kept under;
     /// nil for a tablet's window.
     let toolID: String?
+    /// Whether that tool is a mouse, whose Pen Feel tab is Mouse Feel.
+    private let isMouseWindow: Bool
     /// Model axis of the bound device — what spec lookups and the panes
     /// (which predate instance identity) consume.
     var productID: Int? { instanceKey?.productID }
@@ -170,6 +172,7 @@ final class SettingsWindowController: NSWindowController {
         self.deviceLabel = deviceLabel
         self.instanceKey = instanceKey
         self.toolID = toolID
+        isMouseWindow = toolID.flatMap { id in instanceKey.flatMap { DeviceRegistry.shared.tool(id, for: $0) } }?.isMouse == true
         let productID = instanceKey?.productID
 
         tabVC.tabStyle = .toolbar
@@ -379,7 +382,9 @@ final class SettingsWindowController: NSWindowController {
     /// showing that tool whatever is in use.
     private func addToolTabs(_ toolID: String, _ key: DeviceInstanceKey) {
         let s = settings, tm = TabletManager.shared, dr = DeviceRegistry.shared
-        addTab(label: Self.tabLabels[Tab.penFeel.rawValue], symbol: "scribble.variable", height: 480) {
+        addTab(
+            label: label(of: .penFeel), symbol: isMouseWindow ? "computermouse" : "scribble.variable", height: 480
+        ) {
             ToolPane(registry: dr, instanceKey: key, toolID: toolID) {
                 PenFeelView(settings: s, tabletManager: tm, registry: dr, instanceKey: key, shownTool: $0)
             }
@@ -473,8 +478,14 @@ final class SettingsWindowController: NSWindowController {
         tabVC.selectedTabViewItemIndex = index
     }
 
+    private func label(of tab: Tab) -> String {
+        tab == .penFeel && isMouseWindow
+            ? String(localized: "Mouse Feel", comment: "Tab name in a mouse's own window: cursor movement, Pan View, and double-click settings")
+            : Self.tabLabels[tab.rawValue]
+    }
+
     func showTab(_ tab: Tab) {
-        let label = Self.tabLabels[tab.rawValue]
+        let label = label(of: tab)
         if let index = tabVC.tabViewItems.firstIndex(where: { $0.label == label }) {
             showTab(at: index)
         }
@@ -484,7 +495,7 @@ final class SettingsWindowController: NSWindowController {
     /// per device (Touch is conditional, aux-only devices trim most tabs), so
     /// menu validation asks rather than assuming.
     func hasTab(_ tab: Tab) -> Bool {
-        let label = Self.tabLabels[tab.rawValue]
+        let label = label(of: tab)
         return tabVC.tabViewItems.contains { $0.label == label }
     }
     //

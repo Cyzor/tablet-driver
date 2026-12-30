@@ -45,7 +45,7 @@ Mit **Zeiger-Versatz** gleichst du einen kleinen verbleibenden Versatz aus, etwa
 
 [penFeel]
 
-Jeder Stift behält seine eigenen Einstellungen.
+Jeder Stift behält seine eigenen Einstellungen. Eine Tablett-Maus zeigt nur die, die sie betreffen.
 
 ## Druck
 

@@ -45,7 +45,7 @@ Ruotando la tavoletta, ogni assegnazione passa al tasto che ora ne occupa il pos
 
 [penFeel]
 
-Ogni penna mantiene le proprie impostazioni.
+Ogni penna mantiene le proprie impostazioni. Un mouse per tavoletta mostra solo quelle che lo riguardano.
 
 ## Pressione
 

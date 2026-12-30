@@ -1071,8 +1071,9 @@ private struct ConfigurationSummaryView: View {
                 lines.append(Self.item(name, value.displayLabel))
             }
         }
-        binding(Label.tip, t.tipBinding, .tip)
+        // Leaves out what a mouse can inherit but never uses.
         if !isMouse {
+            binding(Label.tip, t.tipBinding, .tip)
             binding(Label.eraser, t.eraserBinding, .eraser)
         }
         let count = ButtonsView.penButtonCount(tool: spec, device: nil)
@@ -1080,17 +1081,17 @@ private struct ConfigurationSummaryView: View {
         for n in 1...min(count, buttons.count) {
             binding(ButtonsView.penButtonLabel(n, count: count, isMouse: isMouse), buttons[n - 1], .button(n))
         }
-        if t.pressureCurve != .linear {
+        if !isMouse, t.pressureCurve != .linear {
             lines.append(Self.item(Label.pressureCurve, Self.curveName(t.pressureCurve)))
         }
         let thresholdDefault = ToolSettings.deviceDefaultPressureThreshold(prefix: deviceSettings.devicePrefix)
-        if abs(t.pressureThreshold - thresholdDefault) >= 0.005 {
+        if !isMouse, abs(t.pressureThreshold - thresholdDefault) >= 0.005 {
             lines.append(Self.item(Label.clickThreshold, PenFeelView.pressureThresholdLabel(t.pressureThreshold)))
         }
         if t.smoothingStrength > 0 {
             lines.append(Self.item(Label.steadiness, PenFeelView.steadinessLabel(t.smoothingStrength)))
         }
-        if t.pressureSmoothingStrength > 0 {
+        if !isMouse, t.pressureSmoothingStrength > 0 {
             lines.append(Self.item(Label.pressureSmoothing, PenFeelView.pressureSmoothingLabel(t.pressureSmoothingStrength)))
         }
         if isMouse {
@@ -1106,18 +1107,18 @@ private struct ConfigurationSummaryView: View {
         if !pan.isEmpty {
             lines.append(Self.item(Label.panView, pan.joined(separator: Self.separator)))
         }
-        if t.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
+        if !isMouse, t.invertRotation { lines.append(Self.item(Label.invertRotation, Self.onOff(true))) }
         if !isMouse, t.relativeCursorMovement { lines.append(Self.item(Label.relative, Self.onOff(true))) }
         if t.doubleClickTravel != SettingKey.doubleClickTravel.defaultDouble {
             lines.append(Self.item(Label.doubleClick, PenFeelView.doubleClickLabel(t.doubleClickTravel)))
         }
-        if t.tipUpAssistDelay != 0 {
+        if !isMouse, t.tipUpAssistDelay != 0 {
             lines.append(Self.item(Label.tipUpAssist, PenFeelView.tipUpAssistLabel(t.tipUpAssistDelay)))
         }
-        if t.dragThreshold != TouchdownGuard.defaultRadius {
+        if !isMouse, t.dragThreshold != TouchdownGuard.defaultRadius {
             lines.append(Self.item(Label.dragThreshold, PenFeelView.dragThresholdLabel(t.dragThreshold)))
         }
-        if !t.requireContact.isEmpty {
+        if !isMouse, !t.requireContact.isEmpty {
             lines.append(Self.item(Label.requireContact, Self.requireContactName(t.requireContact)))
         }
         return lines

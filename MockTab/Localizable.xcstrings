@@ -4000,6 +4000,41 @@
         }
       }
     },
+    "At 1.00, content moves as far as the mouse. Assign Pan View to a button in the Buttons pane." : {
+      "comment" : "Tooltip on the Pan View speed slider for a mouse",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei 1,00 bewegt sich der Inhalt so weit wie die Maus. Weise „Ansicht schwenken“ im Tasten-Bereich einer Taste zu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con 1,00, el contenido se mueve lo mismo que el ratón. Asigna Desplazar vista a un botón en el panel Botones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À 1,00, le contenu se déplace autant que la souris. Attribuez Déplacer la vue à un bouton dans la sous-fenêtre Boutons."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A 1,00 il contenuto si sposta quanto il mouse. Assegna Sposta vista a un pulsante nel pannello Pulsanti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1.00 では、コンテンツがマウスと同じだけ動きます。「ビューをパン」は「ボタン」パネルでボタンに割り当てます。"
+          }
+        }
+      }
+    },
     "At 1.00, content moves as far as the pen. Assign Pan View to a button in the Buttons pane." : {
       "comment" : "Tooltip on the Pan View speed slider",
       "localizations" : {
@@ -7794,6 +7829,41 @@
         }
       }
     },
+    "Content follows the mouse." : {
+      "comment" : "Pan View direction for a mouse, in the Pen Feel pane",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhalt folgt der Maus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El contenido sigue al ratón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le contenu suit la souris."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il contenuto segue il mouse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテンツがマウスの動きに追従します。"
+          }
+        }
+      }
+    },
     "Content follows the pen." : {
       "localizations" : {
         "de" : {
@@ -7858,6 +7928,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コンテンツが指の動きに追従します。"
+          }
+        }
+      }
+    },
+    "Content moves opposite the mouse." : {
+      "comment" : "Pan View direction for a mouse, in the Pen Feel pane",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhalt bewegt sich entgegen der Mausbewegung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El contenido va en sentido contrario al ratón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le contenu se déplace à l’opposé de la souris."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il contenuto si muove in senso opposto al mouse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテンツがマウスの動きと逆方向に動きます。"
           }
         }
       }
@@ -15351,6 +15456,41 @@
         }
       }
     },
+    "How close a second click must be to the first to count as a double-click." : {
+      "comment" : "Tooltip on the Double-Click Distance slider for a mouse",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie nah ein zweiter Klick am ersten liegen muss, um als Doppelklick zu gelten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué tan cerca debe estar un segundo clic del primero para contar como doble clic."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance maximale entre deux clics pour qu’ils comptent comme un double-clic."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto vicino al primo deve essere il secondo clic per valere come doppio clic."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2回目のクリックが1回目からどれだけ近ければダブルクリックとみなすか。"
+          }
+        }
+      }
+    },
     "How close a second tap must land to the first to count as a double-click." : {
       "comment" : "A description of the slider that determines how close a second tap must be to the first to be counted as a double-click.",
       "isCommentAutoGenerated" : true,
@@ -19880,6 +20020,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "マウスボタン"
+          }
+        }
+      }
+    },
+    "Mouse Feel" : {
+      "comment" : "Tab name in a mouse's own window: cursor movement, Pan View, and double-click settings",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauseigenschaften"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta del ratón"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensation de la souris"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risposta mouse"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウスの感度"
           }
         }
       }

@@ -1203,7 +1203,8 @@ extension InputInjector {
         }
         let btn = activeButton
 
-        if snap.activeTool.tipUpAssistDelay > 0
+        // Pen Feel doesn't offer it for a mouse, which can still inherit a value.
+        if !pen.toolIsMouse && snap.activeTool.tipUpAssistDelay > 0
             && smoother.recentVelocity > Self.tipUpAssistVelocityThreshold {
             // Defer the release so fast strokes aren't cut short. HIDThread
             // timer: on time under main-thread load, and no race on cancel.

@@ -45,7 +45,7 @@ Turning the tablet moves each assignment to the key now in its place, in every p
 
 [penFeel]
 
-Each pen keeps its own settings.
+Each pen keeps its own settings. A tablet mouse shows only the ones that affect it.
 
 ## Pressure
 

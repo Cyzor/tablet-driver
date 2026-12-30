@@ -45,7 +45,7 @@ Al girar la tableta, cada asignación pasa a la tecla que ahora ocupa su lugar, 
 
 [penFeel]
 
-Cada lápiz conserva sus propios ajustes.
+Cada lápiz conserva sus propios ajustes. Un ratón de tableta muestra solo los que le afectan.
 
 ## Presión
 

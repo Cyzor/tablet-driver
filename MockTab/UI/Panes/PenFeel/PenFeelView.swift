@@ -43,13 +43,17 @@ struct PenFeelView: View {
     }
 
     /// The settings this pane shows. A pen's or mouse's window leaves out the
-    /// other kind's movement, which can share a layer with its own.
+    /// other kind's, which can share a layer with its own.
     private var overrideKeys: Set<String> {
         guard let shownTool else { return AppOverrideBar.pressureKeys }
-        let others: [SettingKey] = shownTool.isMouse
-            ? [.relativeCursorMovement, .invertRotation] : [.mouseRelativeMovement, .mouseSpeed]
-        return AppOverrideBar.pressureKeys.subtracting(others.map(\.name))
+        return AppOverrideBar.pressureKeys.subtracting(shownTool.isMouse ? Self.penOnlyKeys : Self.mouseOnlyKeys)
     }
+
+    private static let penOnlyKeys = [
+        SettingKey.pressureCurve, .pressureThreshold, .pressureSmoothingStrength, .invertRotation,
+        .relativeCursorMovement, .tipUpAssistDelay, .dragThreshold, .requireContact,
+    ].map(\.name)
+    private static let mouseOnlyKeys = [SettingKey.mouseRelativeMovement, .mouseSpeed].map(\.name)
 
     // MARK: - Body
 
@@ -60,21 +64,14 @@ struct PenFeelView: View {
             instanceKey: instanceKey, shownTool: shownTool, overrideKeys: overrideKeys,
             onResetToDefaults: resetToDefaults
         ) {
-            pressureCurveSection
+            // A mouse shows only what reaches it.
+            if !tool.isMouse { pressureCurveSection }
 
-            Section(heading: "Movement") {
-                SettingSliderRow(
-                    "Steadiness",
-                    value: smoothingBinding,
-                    in: 0...1,
-                    valueText: smoothingLabel,
-                    caption: "Higher values add lag and reduce precision during fast motion."
-                )
-                .help(
-                    "Steadies the cursor, clicks, and taps.")
+            Section {
+                if !tool.isMouse { steadinessRow }
 
                 // In use, another pen may turn; in its own window this one won't.
-                if tabletDecodesRotation, shownTool == nil || penTurns {
+                if tabletDecodesRotation, !tool.isMouse, shownTool == nil || penTurns {
                     DescribedToggle(
                         "Invert Rotation Direction",
                         isOn: invertRotationBinding,
@@ -108,7 +105,12 @@ struct PenFeelView: View {
                     .disabled(!isRelative)
                     .opacity(isRelative ? 1 : 0.5)
                     .help("Quick movements carry the cursor farther than slow ones at any speed. Needs Relative Cursor Movement.")
+
+                    steadinessRow
                 }
+            } header: {
+                // A mouse has no pressure, so its name goes here.
+                if tool.isMouse { PaneSectionHeader("Movement") { toolNameLabel } } else { SectionHeading("Movement") }
             }
 
             Section(heading: "Pan View") {
@@ -123,14 +125,16 @@ struct PenFeelView: View {
                         "How fast content pans while pressing a Pan View button."
                 )
                 .help(
-                    "At 1.00, content moves as far as the pen. Assign Pan View to a button in the Buttons pane.")
+                    tool.isMouse
+                        ? "At 1.00, content moves as far as the mouse. Assign Pan View to a button in the Buttons pane."
+                        : "At 1.00, content moves as far as the pen. Assign Pan View to a button in the Buttons pane.")
 
                 DescribedToggle(
                     "Reverse Direction",
                     isOn: panScrollReverseBinding,
-                    description: tool.panScrollReverse
-                        ? "Content moves opposite the pen."
-                        : "Content follows the pen.",
+                    description: tool.isMouse
+                        ? (tool.panScrollReverse ? "Content moves opposite the mouse." : "Content follows the mouse.")
+                        : (tool.panScrollReverse ? "Content moves opposite the pen." : "Content follows the pen."),
                     help: "Like a classic mouse wheel.")
 
                 DescribedToggle(
@@ -151,37 +155,59 @@ struct PenFeelView: View {
                         "Radius for reliable double-clicks."
                 )
                 .help(
-                    "How close a second tap must land to the first to count as a double-click.")
+                    tool.isMouse
+                        ? "How close a second click must be to the first to count as a double-click."
+                        : "How close a second tap must land to the first to count as a double-click.")
 
-                SettingSliderRow(
-                    "Tip-up Assist",
-                    value: tipUpAssistBinding,
-                    in: 0...200,
-                    step: 10,
-                    valueText: Self.tipUpAssistLabel(tool.tipUpAssistDelay),
-                    caption:
-                        "Prevents accidental stroke movement when lifting pen."
-                )
-                .help(
-                    "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
-
-                SettingSliderRow(
-                    "Drag Threshold",
-                    value: dragThresholdBinding,
-                    in: 0...15,
-                    step: 1,
-                    valueText: Self.dragThresholdLabel(tool.dragThreshold),
-                    caption:
-                        "Movement before a tap becomes a drag."
-                )
-                .help(
-                    "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
-
-                requireContactRow
+                if !tool.isMouse {
+                    SettingSliderRow(
+                        "Tip-up Assist",
+                        value: tipUpAssistBinding,
+                        in: 0...200,
+                        step: 10,
+                        valueText: Self.tipUpAssistLabel(tool.tipUpAssistDelay),
+                        caption:
+                            "Prevents accidental stroke movement when lifting pen."
+                    )
                     .help(
-                        "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
+                        "Holds the click this long after the tip lifts during fast strokes, so they don't break. Drag to Off to disable.")
+
+                    SettingSliderRow(
+                        "Drag Threshold",
+                        value: dragThresholdBinding,
+                        in: 0...15,
+                        step: 1,
+                        valueText: Self.dragThresholdLabel(tool.dragThreshold),
+                        caption:
+                            "Movement before a tap becomes a drag."
+                    )
+                    .help(
+                        "Absorbs tremor and pressure jitter as the tip touches down. Grows when a small tablet is mapped to a large display. Drag to Off to disable.")
+
+                    requireContactRow
+                        .help(
+                            "Checked actions wait for the tip to touch and end when it lifts. Others act as soon as you press the button.")
+                }
             }
         }
+    }
+
+    private var toolNameLabel: some View {
+        ToolNameLabel(
+            tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
+            shownToolID: tool.toolID, shownTool: shownTool)
+    }
+
+    private var steadinessRow: some View {
+        SettingSliderRow(
+            "Steadiness",
+            value: smoothingBinding,
+            in: 0...1,
+            valueText: smoothingLabel,
+            caption: "Higher values add lag and reduce precision during fast motion."
+        )
+        .help(
+            "Steadies the cursor, clicks, and taps.")
     }
 
     // MARK: - Require Contact row
@@ -294,11 +320,7 @@ struct PenFeelView: View {
             }
             .padding(.vertical, 4)
         } header: {
-            PaneSectionHeader("Pressure") {
-                ToolNameLabel(
-                    tabletManager: tabletManager, registry: registry, instanceKey: instanceKey,
-                    shownToolID: tool.toolID, shownTool: shownTool)
-            }
+            PaneSectionHeader("Pressure") { toolNameLabel }
         }
     }
 
@@ -339,16 +361,18 @@ struct PenFeelView: View {
 
     /// Self-recursive so "Reset to Defaults" can also be redone.
     private func applyReset(_ new: ResetState, undoTo old: ResetState, on tool: ToolSettings) {
-        (tool.pressureCurve, tool.smoothingStrength, tool.pressureSmoothingStrength, tool.pressureThreshold,
-         tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse,
-         tool.doubleClickTravel, tool.invertRotation,
-         tool.tipUpAssistDelay, tool.dragThreshold, tool.requireContact, _, _) = new
+        (tool.smoothingStrength, tool.panScrollSpeed, tool.panScrollMomentum, tool.panScrollReverse, tool.doubleClickTravel) =
+            (new.smoothing, new.panSpeed, new.panMomentum, new.panReverse, new.doubleClick)
         // A mouse and a pen without serials share one layer, so each resets
-        // only the movement it shows.
+        // only what it shows.
         if tool.isMouse {
             (tool.mouseRelativeMovement, tool.mouseSpeed) = (new.relative, new.mouseSpeed)
         } else {
-            tool.relativeCursorMovement = new.relative
+            (tool.pressureCurve, tool.pressureSmoothingStrength, tool.pressureThreshold) =
+                (new.curve, new.pressureSmoothing, new.pressureThreshold)
+            (tool.invertRotation, tool.relativeCursorMovement) = (new.invertRotation, new.relative)
+            (tool.tipUpAssistDelay, tool.dragThreshold, tool.requireContact) =
+                (new.tipUpAssist, new.dragThreshold, new.requireContact)
         }
         settings.objectWillChange.send()  // the pane watches the tablet's settings, not the pen's
         settings.record(String(localized: "Reset to Defaults", comment: "Undo action name: restoring a pane's controls to their defaults")) {
