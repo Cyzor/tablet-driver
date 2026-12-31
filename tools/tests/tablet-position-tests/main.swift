@@ -320,6 +320,18 @@ for id in [0x033B, 0x033C, 0x033D, 0x033E] {
            "\(hex(id)): keys read \(found.map { $0.map(describe) ?? "none" }) from left to right")
 }
 
+// MARK: - 2013 Intuos
+
+// Keys 1 and 2 run down the left corner, and 3 and 4 down the right. A CTH-680
+// owner gave the order; libwacom has the left pair the other way up.
+for id in [0x0302, 0x0303, 0x030E, 0x0323] {
+    let d = figure(id)?.drawing(.bezel, in: CGRect(x: 0, y: 0, width: 516, height: 196), scale: 2)
+    let keys = (0..<4).compactMap { slot in d?.shapes.first { $0.target == .expressKey(slot) }?.rect }
+    guard keys.count == 4 else { expect(false, "\(hex(id)): four keys drawn, not \(keys.count)"); continue }
+    expect(keys[0].midY < keys[1].midY && keys[2].midY < keys[3].midY, "\(hex(id)): keys 1 and 3 are above 2 and 4")
+    expect(max(keys[0].midX, keys[1].midX) < min(keys[2].midX, keys[3].midX), "\(hex(id)): keys 1 and 2 are on the left")
+}
+
 // MARK: - Mode buttons beside a ring
 
 // A Cintiq 24HD's three buttons center on their ring, evenly spaced and all
