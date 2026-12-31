@@ -571,11 +571,12 @@ final class SettingsWindowManager: ObservableObject {
                     instance: $0.instance)
             }
         }
-        // A companion's own window shouldn't be restored alongside its
-        // owning tablet's — mirrors the live-connect suppression below.
+        // A Quick Keys' own window shouldn't be restored alongside its
+        // owning tablet's — mirrors the live-connect suppression above.
         // Resolved against the saved set itself since actual connection
-        // state isn't known yet at launch, so a remote that was away and had
-        // a window of its own beside its tablet's doesn't get it back.
+        // state isn't known yet at launch. An ExpressKey Remote's window was
+        // saved only if the remote or its tablet was away, so it comes back;
+        // it closes again once both are here.
         let savedProductIDs = entries.compactMap { savedKey($0)?.productID }
         // Restore at most one window per physical unit (claim-normalized, so
         // a pre-merge or pre-instance save holding two faces of what is now
@@ -597,7 +598,7 @@ final class SettingsWindowManager: ObservableObject {
             if let key = instanceKey {
                 let normalized = DeviceRegistry.shared.normalizedKey(key)
                 if restoredKeys.contains(normalized) { continue }
-                if DeviceCompanions.isConnectedCompanion(
+                if VendorDeviceRegistry.isConnectedCompanion(
                     productID: key.productID, connectedProductIDs: savedProductIDs)
                     || TabletManager.shared.isDongleRawProductID(key.productID)
                 {
@@ -658,13 +659,23 @@ final class SettingsWindowManager: ObservableObject {
     }
 
     private func regroupRestoredWindows(
-        _ created: [(wc: SettingsWindowController, entry: [String: Any])]
+        _ restored: [(wc: SettingsWindowController, entry: [String: Any])]
     ) {
+        // A remote that connected before its window was built still has one:
+        // only a later connection would close it.
+        let connected = TabletManager.shared.connectedProductIDs
+        for (wc, _) in restored where wc.toolID == nil {
+            if let pid = wc.productID, DeviceCompanions.isConnectedCompanion(productID: pid, connectedProductIDs: connected) {
+                wc.window?.close()
+            }
+        }
+        // A pen removed meanwhile, or a remote that connected, has closed its
+        // window; tabbing it below would show it again.
+        let created = restored.filter { item in windows.contains { $0 === item.wc } }
         // `orderFront`, not `show`: `show()` makes each window key in turn,
         // each stealing key status from the last. The tab-group pass below
         // picks the one window that ends up key.
-        // A pen removed meanwhile has closed its window.
-        for (wc, _) in created where windows.contains(where: { $0 === wc }) { wc.orderFront() }
+        for (wc, _) in created { wc.orderFront() }
 
         // Reconstruct tab groups. Collect windows by saved tabGroupID, preserving
         // the order they were saved in (which matches the original tab order).
