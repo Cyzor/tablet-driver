@@ -178,7 +178,7 @@ final class SettingsWindowController: NSWindowController {
         tabVC.tabStyle = .toolbar
 
         // Starts at the floor; a pane that needs more widens it (see `paneNeeds`).
-        let window = ResizableWindow(
+        let window = NSWindow(
             contentRect: NSRect(
                 x: 0, y: 0, width: ResizableTabViewController.minimumPaneWidth, height: 790),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],

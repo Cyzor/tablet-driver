@@ -113,5 +113,6 @@ final class CalibrationOverlayWindow: NSWindow {
     }
 
     // Keep the window key so it receives keyboard events.
-    override var canBecomeKey: Bool { true }
+    // Nonisolated, since AppKit can ask off the main thread.
+    nonisolated override var canBecomeKey: Bool { true }
 }

@@ -107,5 +107,6 @@ final class ScreenAreaOverlayWindow: NSWindow {
         finish(with: nil)
     }
 
-    override var canBecomeKey: Bool { true }
+    // Nonisolated, since AppKit can ask off the main thread.
+    nonisolated override var canBecomeKey: Bool { true }
 }

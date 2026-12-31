@@ -31,21 +31,6 @@ extension NSWindow {
     }
 }
 
-// MARK: - ResizableWindow
-
-final class ResizableWindow: NSWindow {
-
-    @objc dynamic override var styleMask: NSWindow.StyleMask {
-        get { super.styleMask }
-        set { super.styleMask = newValue.union(.resizable) }
-    }
-
-    @objc dynamic override var maxSize: NSSize {
-        get { NSSize(width: super.maxSize.width, height: .greatestFiniteMagnitude) }
-        set { super.maxSize = NSSize(width: newValue.width, height: .greatestFiniteMagnitude) }
-    }
-}
-
 // MARK: - ResizableTabViewController
 
 final class ResizableTabViewController: NSTabViewController {
@@ -126,6 +111,7 @@ final class ResizableTabViewController: NSTabViewController {
         // `applyDefaultSize`'s `!userHasResized` guard already keeps a
         // user-sized window as it is.
         super.tabView(tabView, didSelect: tabViewItem)
+        keepWindowResizable()
         applyDefaultSize(for: tabViewItem)
         onTabSelected?(tabViewItem?.label)
         updateWindowTitle(for: tabViewItem)
@@ -147,6 +133,17 @@ final class ResizableTabViewController: NSTabViewController {
     @objc private func windowDidResize(_ notification: Notification) {
         guard !isProgrammaticResize else { return }
         userHasResized = true
+    }
+
+    /// Undoes any limit a pane switch put on the window. Not an `NSWindow`
+    /// subclass overriding `styleMask`: AppKit reads that on a background
+    /// queue, where a main-actor override traps.
+    private func keepWindowResizable() {
+        guard let window = view.window else { return }
+        if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
+        // AppKit's own "no limit".
+        let unlimited = CGFloat(Float.greatestFiniteMagnitude)
+        if window.maxSize.height < unlimited { window.maxSize.height = unlimited }
     }
 
     private func applyDefaultSize(for item: NSTabViewItem?) {
