@@ -328,7 +328,7 @@ struct DocumentText: NSViewRepresentable {
 
     /// The system accent, darkened in light mode where pale accents
     /// (yellow, orange) would be unreadable as text.
-    private static let headingColor = NSColor(name: nil) { appearance in
+    private static let headingColor = NSColor(name: nil) { @Sendable appearance in
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
         guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua else { return accent }
         return accent.blended(withFraction: 0.45, of: .black) ?? accent
