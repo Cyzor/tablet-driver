@@ -463,6 +463,12 @@ final class DeviceRegistry: ObservableObject {
         return ToolRemovalSnapshot(tool: tool, originDeviceID: "", perDeviceBlobs: blobs)
     }
 
+    /// Reverses removals made one after another, a pen's two ends for example.
+    /// The latest goes first: each snapshot holds the whole list as it was.
+    func restoreTools(_ snapshots: [ToolRemovalSnapshot]) {
+        snapshots.reversed().forEach(restoreTool)
+    }
+
     /// Reverses a prior `forgetTool` or `forgetToolEverywhere`.
     func restoreTool(_ snapshot: ToolRemovalSnapshot) {
         for (deviceID, blob) in snapshot.perDeviceBlobs {

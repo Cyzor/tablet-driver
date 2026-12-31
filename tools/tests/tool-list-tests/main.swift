@@ -42,6 +42,15 @@ private func run() {
     forgotten.map(registry.restoreTool)
     expectEqual(ids(large), [gripID], "undo lists it again")
 
+    // Both ends of a pen, removed together as its one row is.
+    let gripEraser = ToolIdentity(serial: grip.serial, toolCode: 0x080A, isEraser: true, isMouse: false)
+    let eraserID = registry.recordTool(identity: gripEraser, forDevice: large)
+    let ends = [gripID, eraserID].compactMap { registry.forgetTool(id: $0, forDevice: large.stringValue) }
+    expect(ends.count == 2 && ids(large).isEmpty, "removing a pen removes both ends")
+    registry.restoreTools(ends)
+    expectEqual(ids(large), [gripID, eraserID], "undo brings back both ends")
+    _ = registry.forgetTool(id: eraserID, forDevice: large.stringValue)
+
     let removed = registry.removeTablet(id: medium.stringValue)
     expect(ids(medium).isEmpty && ids(large) == [gripID], "removing a tablet leaves the other's list alone")
     removed.map(registry.restoreTablet)

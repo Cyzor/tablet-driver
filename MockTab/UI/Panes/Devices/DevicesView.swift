@@ -810,7 +810,7 @@ struct DevicesView: View {
     /// vs. everywhere, per snapshot) and re-registers.
     private func registerToolRemovalUndo(_ snapshots: [DeviceRegistry.ToolRemovalSnapshot]) {
         undoManager?.registerUndo(withTarget: registry) { target in
-            for snapshot in snapshots { target.restoreTool(snapshot) }
+            target.restoreTools(snapshots)
             self.registerToolRemovalRedo(snapshots)
         }
         undoManager?.setActionName(Self.removeActionName(snapshots.map(\.tool)))
