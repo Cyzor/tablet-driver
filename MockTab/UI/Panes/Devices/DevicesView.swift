@@ -460,7 +460,13 @@ struct DevicesView: View {
     private func toolRow(_ tool: DeviceRegistry.KnownTool, forDevice deviceID: String?) -> some View {
         // The merged row also lights up when the folded-in eraser end is
         // the one in proximity.
-        let activeID = tabletManager.activeContext.flatMap { $0.penIsNear ? $0.activeToolID : nil }
+        let activeID = tabletManager.activeContext.flatMap { context -> String? in
+            guard context.penIsNear else { return nil }
+            // Pens without a serial share an ID across tablets.
+            if let key = deviceID.flatMap(DeviceInstanceKey.init(stringValue:)),
+               registry.normalizedKey(key) != registry.normalizedKey(context.instanceKey) { return nil }
+            return context.activeToolID
+        }
         let isInProximity =
             activeID == tool.id
             || (activeID != nil && activeID == Self.eraserSiblingID(of: tool.id))
