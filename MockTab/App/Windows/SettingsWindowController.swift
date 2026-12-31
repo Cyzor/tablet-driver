@@ -188,7 +188,9 @@ final class SettingsWindowController: NSWindowController {
         window.contentViewController = tabVC
         window.title = "MockTab"
         window.isReleasedWhenClosed = false
-        window.collectionBehavior = [.managed, .fullScreenAllowsTiling]
+        // Nothing here fills a screen, so the green button zooms. The window
+        // can still share a Split View with a painting app.
+        window.collectionBehavior = [.managed, .fullScreenNone, .fullScreenAllowsTiling]
         // Tool windows exist to be seen side by side.
         window.tabbingMode = toolID == nil ? .automatic : .disallowed
         window.tabbingIdentifier = toolID == nil ? "MockTabSettings" : "MockTabTool"

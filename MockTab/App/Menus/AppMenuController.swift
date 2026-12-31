@@ -325,7 +325,6 @@ final class AppMenuController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
             addItem(String(localized: "Minimize",           comment: "Window menu"), action: #selector(NSWindow.performMiniaturize(_:)), key: "m")
             addItem(String(localized: "Window.Zoom", defaultValue: "Zoom", comment: "Window menu: zoom the window (the green button's action)"), action: #selector(NSWindow.performZoom(_:)),        key: "", modifiers: [])
-            addItem(String(localized: "Full Screen",        comment: "Window menu"), action: #selector(NSWindow.toggleFullScreen(_:)),   key: "f", modifiers: [.control, .command])
             menu.addItem(.separator())
             addItem(String(localized: "Merge All Windows", comment: "Window menu: merge all open windows into one tabbed window"), action: #selector(NSWindow.mergeAllWindows(_:)), key: "", modifiers: [])
             menu.addItem(.separator())
