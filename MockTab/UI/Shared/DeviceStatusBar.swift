@@ -138,7 +138,8 @@ struct ToolNameLabel: View {
     }
 
     private var isLive: Bool {
-        shownTool.map { context?.isInUse($0) == true } ?? (context?.activeToolID != nil)
+        guard let context, context.penIsNear else { return false }
+        return shownTool.map(context.isInUse) ?? (context.activeToolID != nil)
     }
 
     private var supportNote: String? {
@@ -164,12 +165,7 @@ struct ToolNameLabel: View {
         guard let toolID = context?.activeToolID ?? shownToolID else {
             return String(localized: "No pen nearby", comment: "Pen name label when no pen is near the tablet")
         }
-        // `knownTools` holds the tablet the UI loaded last, which needn't be
-        // this window's while it's disconnected.
-        if let t = registry.knownTools.first(where: { $0.id == toolID })
-            ?? registry.allKnownTools.first(where: { $0.id == toolID })
-        { return t.nickname }
-        return toolID
+        return registry.listedTool(toolID, for: instanceKey)?.nickname ?? toolID
     }
 }
 
@@ -437,9 +433,7 @@ struct DeviceStatusBar: View {
             return String(localized: "\(name) in use", comment: "Status bar tool slot when another tablet, not this window's, is connected and in use")
         }
         if let context = context, let toolID = context.activeToolID {
-            // Same lookup as `ToolNameLabel`: `knownTools` may hold another tablet.
-            let name = (registry.knownTools.first(where: { $0.id == toolID })
-                ?? registry.allKnownTools.first(where: { $0.id == toolID }))?.nickname ?? toolID
+            let name = registry.listedTool(toolID, for: instanceKey)?.nickname ?? toolID
             guard DeviceRegistry.catalogExcludes(toolCode: context.activeToolCode, productID: context.productID)
             else { return name }
             return String(

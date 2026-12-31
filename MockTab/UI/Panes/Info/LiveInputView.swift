@@ -69,6 +69,7 @@ struct LiveInputSectionContent: View {
             liveButtons: deviceContext?.liveButtons ?? LiveButtonState(),
             dialsTurning: spec?.hasMechanicalDial == true ? deviceContext?.dialsTurning : nil,
             activeToolID: deviceContext?.activeToolID,
+            instanceKey: deviceContext?.instanceKey,
             registry: DeviceRegistry.shared,
             hasRing: spec?.hasTouchRing == true || spec?.hasMechanicalDial == true,
             hasDualRings: spec?.hasDualRings == true,
@@ -143,6 +144,7 @@ private struct LiveInputView: View {
     /// Each mechanical dial, true while it turns; nil for touch rings.
     var dialsTurning: [Bool]?
     let activeToolID: String?
+    let instanceKey: DeviceInstanceKey?
     let registry: DeviceRegistry
     /// False for a device with neither a touch ring nor a dial, which shows
     /// no ring gauge.
@@ -316,9 +318,7 @@ private struct LiveInputView: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                 let tool: DeviceRegistry.KnownTool? = {
                     guard let id = activeToolID else { return nil }
-                    // `knownTools` holds one tablet's pens, maybe another's.
-                    return registry.knownTools.first(where: { $0.id == id })
-                        ?? registry.allKnownTools.first(where: { $0.id == id })
+                    return registry.listedTool(id, for: instanceKey)
                 }()
 
                 penRow(label: String(localized: "Pen Name", comment: "Live Input table row label"), value: tool?.nickname ?? "—")

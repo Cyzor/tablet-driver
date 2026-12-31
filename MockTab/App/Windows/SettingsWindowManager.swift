@@ -444,7 +444,7 @@ final class SettingsWindowManager: ObservableObject {
     func openToolWindow(for tool: DeviceRegistry.KnownTool, of key: DeviceInstanceKey, beside source: NSWindow?) {
         guard !TabletManager.shared.isDongleRawProductID(key.productID) else { return }
         let toolID = DeviceRegistry.settingsID(of: tool.id)
-        // Another tablet's Devices pane can have replaced the list the row is from.
+        // The pen can have been removed while its menu was open.
         guard DeviceRegistry.shared.tool(toolID, for: key) != nil else { return NSSound.beep() }
         if let existing = window(for: key, toolID: toolID) { return existing.show() }
         let wc = makeWindow(instanceKey: key, toolID: toolID, frame: nil)

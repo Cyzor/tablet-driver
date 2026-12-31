@@ -12,8 +12,7 @@ private let logger = Logger(subsystem: "com.cyzor.mocktab", category: "registry"
 /// Persistent registry of tablets and tools the user has ever connected.
 ///
 /// Tablets are stored globally (one entry per physical unit).
-/// Tools are stored per-device under the device-scoped UserDefaults namespace,
-/// and are loaded/swapped when the active device changes.
+/// Tools are stored per-device under the device-scoped UserDefaults namespace.
 ///
 /// Called by TabletManager on device connection and on each tool-enter event.
 @MainActor
@@ -89,9 +88,9 @@ final class DeviceRegistry: ObservableObject {
     }
 
     @Published var knownTablets: [KnownTablet] = []
-    @Published var knownTools: [KnownTool] = []
-    /// The tablet whose tools `knownTools` holds, set by `loadTools`.
-    private var knownToolsKey: DeviceInstanceKey?
+    /// Each tablet's tools by `toolsKey`, for the panes: every window can show
+    /// a different tablet's. `allKnownTools` announces each change.
+    private var toolLists: [String: [KnownTool]] = [:]
     /// All tools seen across every known tablet, deduplicated by tool ID.
     /// A pen used on multiple tablets appears once (first tablet wins for
     /// nickname if the user has renamed it differently per device).
@@ -199,7 +198,7 @@ final class DeviceRegistry: ObservableObject {
     // MARK: - Recording
 
     /// Called when a tablet connects.  Adds it to the global tablet list if
-    /// it has not been seen before, then loads the per-device tool list.
+    /// it has not been seen before, then updates its tools' names.
     /// `usbSerial` is the firmware-reported USB serial number (may be nil).
     func recordTablet(
         instanceKey: DeviceInstanceKey, usbSerial: String?,
@@ -251,7 +250,8 @@ final class DeviceRegistry: ObservableObject {
             // app having ignored the tablet.
             firstContact.send(instanceKey)
         }
-        loadTools(for: instanceKey)
+        refreshTools(for: instanceKey)
+        rebuildAllTools()
     }
 
     /// Last-known vendor ID for a previously-connected product, or nil if
@@ -289,8 +289,6 @@ final class DeviceRegistry: ObservableObject {
             kind = Self.penName(forProductID: deviceID, isEraser: identity.isEraser)
         }
 
-        // This tablet's own list; `knownTools` holds whichever tablet the UI
-        // loaded last.
         var list = tools(for: key)
         let known = list
         let family = WacomDeviceRegistry.spec(for: deviceID)?.family
@@ -368,14 +366,10 @@ final class DeviceRegistry: ObservableObject {
         return toolID
     }
 
-    /// Saves `list` as `key`'s tools, writing only when it changed, and
-    /// mirrors it into `knownTools` when that tablet is the one loaded.
+    /// Saves `list` as `key`'s tools, writing only when it changed.
     private func commitTools(_ list: [KnownTool], for key: DeviceInstanceKey) {
         guard list != tools(for: key) else { return }
         storeTools(list, for: key)
-        // A live key carries the unit's serial and its row's key doesn't;
-        // both name the same stored list.
-        if let loaded = knownToolsKey, toolsKey(loaded) == toolsKey(key) { knownTools = list }
         rebuildAllTools()
     }
 
@@ -421,9 +415,6 @@ final class DeviceRegistry: ObservableObject {
             list[idx].nickname = name
             storeTools(list, for: tablet.instanceKey)
         }
-        if let idx = knownTools.firstIndex(where: { $0.id == id }) {
-            knownTools[idx].nickname = name
-        }
         rebuildAllTools()
     }
 
@@ -467,7 +458,6 @@ final class DeviceRegistry: ObservableObject {
             blobs[tablet.id] = data  // pre-removal blob
             storeTools(list, for: tablet.instanceKey)
         }
-        knownTools.removeAll { $0.id == id }
         rebuildAllTools()
         guard let tool, !blobs.isEmpty else { return nil }
         return ToolRemovalSnapshot(tool: tool, originDeviceID: "", perDeviceBlobs: blobs)
@@ -479,8 +469,6 @@ final class DeviceRegistry: ObservableObject {
             guard let key = DeviceInstanceKey(stringValue: deviceID) else { continue }
             ud.set(blob, forKey: toolsKey(key))
         }
-        // Refresh the list on screen, whichever tablet's it is.
-        if let key = knownToolsKey { loadTools(for: key) }
         rebuildAllTools()
     }
 
@@ -522,11 +510,6 @@ final class DeviceRegistry: ObservableObject {
         // Remove device-scoped keys
         for k in kv.keys { ud.removeObject(forKey: k) }
 
-        // Clear in-memory tool list if it was showing this device
-        if let shown = knownToolsKey, toolsKey(shown) == toolsKey(tablet.instanceKey) {
-            knownTools.removeAll()
-            knownToolsKey = nil
-        }
         rebuildAllTools()
 
         return TabletRemovalSnapshot(
@@ -554,72 +537,49 @@ final class DeviceRegistry: ObservableObject {
         rebuildAllTools()
     }
 
-    // MARK: - Device switch
+    // MARK: - Names
 
-    /// Loads the tool list for `deviceID` into `knownTools`.
-    /// The `kind` field is refreshed on load so that improved model names
-    /// are picked up automatically.  Called by `recordTablet` and when the
-    /// user selects a different tablet in DevicesView.
-    func loadTools(for key: DeviceInstanceKey) {
-        let deviceID = key.productID  // model identity: pen names, family
-        knownToolsKey = key
-        guard let data = ud.data(forKey: toolsKey(key)),
-            var list = try? JSONDecoder().decode([KnownTool].self, from: data)
-        else {
-            knownTools = []
-            return
-        }
-
-        var changed = false
-        let deviceSpec = WacomDeviceRegistry.spec(for: deviceID)
-        let family = deviceSpec?.family
+    /// Brings `key`'s saved tools up to date with the name table and catalog,
+    /// which can have improved since. The caller rebuilds the lists.
+    private func refreshTools(for key: DeviceInstanceKey) {
+        var list = tools(for: key)
+        let before = list
+        let family = WacomDeviceRegistry.spec(for: key.productID)?.family
         for i in list.indices {
             let freshKind: String
             if let tc = list[i].toolCode {
                 freshKind = Self.penName(forToolCode: tc)
             } else {
                 let isEraser = list[i].id == "eraser" || list[i].id.hasPrefix("eraser-")
-                freshKind = Self.penName(forProductID: deviceID, isEraser: isEraser)
+                freshKind = Self.penName(forProductID: key.productID, isEraser: isEraser)
             }
             if list[i].kind != freshKind {
                 // A nickname still equal to the old kind is a default, as in
                 // `recordTool`; keep anything the user typed.
                 if list[i].nickname == list[i].kind { list[i].nickname = freshKind }
                 list[i].kind = freshKind
-                changed = true
             }
-            // Refresh support status
             if let tc = list[i].toolCode {
-                let caps = ToolCatalog.capabilities(forToolCode: tc, family: family)
-                if list[i].isSupported != caps.isSupported {
-                    list[i].isSupported = caps.isSupported
-                    changed = true
-                }
+                list[i].isSupported = ToolCatalog.capabilities(forToolCode: tc, family: family).isSupported
             }
         }
-        knownTools = list
-        if changed { storeTools(list, for: key) }
-        rebuildAllTools()
-    }
-
-    /// Row-id string variant for UI callers holding a `KnownTablet.id`.
-    func loadTools(forDevice id: String) {
-        guard let key = DeviceInstanceKey(stringValue: id) else { return }
-        loadTools(for: key)
+        if list != before { storeTools(list, for: key) }
     }
 
     // MARK: - Helpers
 
-    /// Rebuilds `allKnownTools` by reading every per-tablet tool list from
-    /// UserDefaults and merging them in tablet order, skipping duplicate IDs.
+    /// Rereads every tablet's tool list from UserDefaults, and merges them
+    /// into `allKnownTools` in tablet order, skipping duplicate IDs.
     private func rebuildAllTools() {
         var seen = Set<String>()
         var merged = [KnownTool]()
+        var lists: [String: [KnownTool]] = [:]
         for tablet in knownTablets {
-            for tool in tools(for: tablet.instanceKey) where seen.insert(tool.id).inserted {
-                merged.append(tool)
-            }
+            let list = tools(for: tablet.instanceKey)
+            lists[toolsKey(tablet.instanceKey)] = list
+            merged += list.filter { seen.insert($0.id).inserted }
         }
+        toolLists = lists
         allKnownTools = merged
     }
 
@@ -635,8 +595,17 @@ final class DeviceRegistry: ObservableObject {
         return !spec.isSupported(onFamily: family)
     }
 
-    /// Returns the saved tool list for `productID` without mutating `knownTools`.
-    /// Safe to call for any known or unknown device — returns empty array if not found.
+    /// `key`'s tools as last read, for views, which ask on every redraw.
+    /// Empty for a tablet that isn't listed.
+    func listedTools(for key: DeviceInstanceKey) -> [KnownTool] { toolLists[toolsKey(key)] ?? [] }
+
+    /// The tool with this ID on `key`'s list, where it may have a name of its
+    /// own, else on any tablet's.
+    func listedTool(_ id: String, for key: DeviceInstanceKey?) -> KnownTool? {
+        key.flatMap { listedTools(for: $0).first { $0.id == id } } ?? allKnownTools.first { $0.id == id }
+    }
+
+    /// Reads `key`'s saved tool list. Empty for an unknown tablet.
     func tools(for key: DeviceInstanceKey) -> [KnownTool] {
         guard let data = ud.data(forKey: toolsKey(key)),
             let list = try? JSONDecoder().decode([KnownTool].self, from: data)
@@ -682,7 +651,7 @@ final class DeviceRegistry: ObservableObject {
     /// Bluetooth Classic reports (PTH-660/860 BT) never carry a per-pen
     /// serial — `identity.serial` is always 0 — but they do carry a real
     /// per-model tool code (e.g. 0x0804 Art Pen vs 0x0802 Grip Pen). Folding toolCode into the id here lets distinct
-    /// BT tools coexist in knownTools instead of all collapsing onto a
+    /// BT tools coexist in one list instead of all collapsing onto a
     /// single "stylus"/"eraser" entry. Two physically different but
     /// identical-model pens still collide — BT Classic has no signal that
     /// distinguishes those — but that's a hardware ceiling, not this bug.
@@ -738,15 +707,16 @@ final class DeviceRegistry: ObservableObject {
     /// Reads the known-tablet list again after an import wrote it.
     func reloadKnownTablets() {
         loadTablets()
-        if let key = knownToolsKey { loadTools(for: key) }
     }
 
     private func loadTablets() {
-        guard let data = ud.data(forKey: tabletsKey),
-            let list = try? JSONDecoder().decode([KnownTablet].self, from: data)
-        else { return }
+        // Nothing saved is an empty list, as after undoing a first import.
+        // An unreadable one leaves things as they are.
+        let data = ud.data(forKey: tabletsKey) ?? Data("[]".utf8)
+        guard let list = try? JSONDecoder().decode([KnownTablet].self, from: data) else { return }
         knownTablets = list
         removeSavedMisreads()
+        for tablet in list { refreshTools(for: tablet.instanceKey) }
         rebuildAllTools()
     }
 

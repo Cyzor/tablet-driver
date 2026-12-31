@@ -359,8 +359,18 @@ final class InputInjector: @unchecked Sendable {
 
     var lastProximity: Bool {
         get { pen.inRange }
-        set { pen.setInRange(newValue); _proximityForMain.withLock { $0 = newValue } }
+        set {
+            pen.setInRange(newValue)
+            let changed = _proximityForMain.withLock { near in
+                defer { near = newValue }
+                return near != newValue
+            }
+            if changed { proximityChanged?() }
+        }
     }
+    /// Called on the pen thread when a pen or mouse comes into range or
+    /// leaves. Set once, before the tablet connects.
+    var proximityChanged: (@Sendable () -> Void)?
     /// `lastProximity` for main, which reads it on every proximity exit and
     /// shouldn't wait on the pen thread to do so.
     private let _proximityForMain = OSAllocatedUnfairLock<Bool>(initialState: false)

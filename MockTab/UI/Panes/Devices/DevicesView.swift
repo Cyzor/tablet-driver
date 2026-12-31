@@ -120,21 +120,12 @@ struct DevicesView: View {
             commitTabletRename()
             commitToolRename()
         }
-        .onAppear { syncTools() }
         .onChange(of: focusedTabletID) { id in
             // The rename field focusing inside its own row reports here too;
             // selecting would commit the rename the moment it opens.
             guard id != editingTabletID,
                 let tablet = registry.knownTablets.first(where: { $0.id == id }) else { return }
             selectTablet(tablet)
-        }
-        .onChange(of: tabletManager.connectedProductIDs) { _ in
-            // Watch the whole connected set, not just the `connectedProductID`
-            // scalar — a USB blip that changes which devices are present must
-            // reload the tool list even when the scalar happens not to change.
-            // The list can also hold another tablet's pens by now, since one
-            // that connects loads its own.
-            syncTools()
         }
         .alert(
             String(localized: "Remove \"\(pendingForgetTool?.nickname ?? "")\"?", comment: "Confirmation alert when removing a tool"),
@@ -186,7 +177,6 @@ struct DevicesView: View {
                     registerTabletRemovalUndo(snapshot)
                     Self.reloadSettings(of: snapshot)
                     if selectedTabletID == tablet.id { selectedTabletID = nil }
-                    syncTools()
                 }
                 pendingRemoveTablet = nil
             }
@@ -346,15 +336,7 @@ struct DevicesView: View {
     private func selectTablet(_ tablet: DeviceRegistry.KnownTablet) {
         commitTabletRename()
         commitToolRename()
-        // Skip the reload when this row is already selected: `loadTools`
-        // publishes unconditionally, so on an already-selected row both taps
-        // of a double-click would each trigger a body re-render — the second
-        // one landing right as the rename field requests focus, restarting
-        // its identity and losing the focus/select-all race. A fresh
-        // selection still needs the reload to pick up that tablet's tools.
-        guard selectedTabletID != tablet.id else { return }
         selectedTabletID = tablet.id
-        registry.loadTools(forDevice: tablet.id)
     }
 
     /// Shared entries for the row's "…" flyout and right-click context menu.
@@ -438,6 +420,11 @@ struct DevicesView: View {
 
     static func eraserSiblingID(of id: String) -> String? { DeviceRegistry.eraserSiblingID(of: id) }
 
+    /// The selected tablet's pens and mice.
+    private var shownTools: [DeviceRegistry.KnownTool] {
+        effectiveTabletID.flatMap(DeviceInstanceKey.init(stringValue:)).map(registry.listedTools(for:)) ?? []
+    }
+
     private var toolsSection: some View {
         Section {
             if effectiveTabletIsAuxOnly {
@@ -445,10 +432,10 @@ struct DevicesView: View {
                 // no pen ever belongs to them. Its pens live under the paired
                 // Pen Display and in Tools (All Tablets).
                 emptyState(String(localized: "This device has no pens.\nSet up its buttons in the Buttons pane.", comment: "Empty state shown in the pens list for an aux-only device like the Quick Keys puck"))
-            } else if registry.knownTools.isEmpty {
+            } else if shownTools.isEmpty {
                 emptyState(String(localized: "No pens yet.\nHold a pen over the tablet to add it.", comment: "Empty state message in pens list — singular tablet"))
             } else {
-                ForEach(DeviceRegistry.foldingErasers(registry.knownTools)) { tool in
+                ForEach(DeviceRegistry.foldingErasers(shownTools)) { tool in
                     toolRow(tool, forDevice: effectiveTabletID)
                 }
             }
@@ -473,7 +460,7 @@ struct DevicesView: View {
     private func toolRow(_ tool: DeviceRegistry.KnownTool, forDevice deviceID: String?) -> some View {
         // The merged row also lights up when the folded-in eraser end is
         // the one in proximity.
-        let activeID = tabletManager.activeContext?.activeToolID
+        let activeID = tabletManager.activeContext.flatMap { $0.penIsNear ? $0.activeToolID : nil }
         let isInProximity =
             activeID == tool.id
             || (activeID != nil && activeID == Self.eraserSiblingID(of: tool.id))
@@ -706,7 +693,7 @@ struct DevicesView: View {
     private func commitToolRename() {
         guard let toolID = editingToolID else { return }
         // End the edit unconditionally: a failed lookup below must not leave
-        // the row stuck in edit mode (all-tablets tools aren't in `knownTools`).
+        // the row stuck in edit mode (all-tablets tools aren't in `shownTools`).
         editingToolID = nil
         let trimmed = String(editingName.prefix(Self.maxNicknameLength))
             .trimmingCharacters(in: .whitespaces)
@@ -743,7 +730,7 @@ struct DevicesView: View {
         }
 
         guard let deviceID = effectiveTabletID,
-            let tool = registry.knownTools.first(where: { $0.id == toolID })
+            let tool = shownTools.first(where: { $0.id == toolID })
         else { return }
         // Empty or unchanged names end the edit and keep the old name.
         guard !trimmed.isEmpty, trimmed != tool.nickname else { return }
@@ -757,7 +744,7 @@ struct DevicesView: View {
         // Carry the new name to the folded-in eraser entry — see the
         // all-tablets branch above.
         if let eraserID = Self.eraserSiblingID(of: toolID),
-            let eraser = registry.knownTools.first(where: { $0.id == eraserID })
+            let eraser = shownTools.first(where: { $0.id == eraserID })
         {
             let oldEraserName = eraser.nickname
             let newEraserName = DeviceRegistry.eraserName(trimmed)
@@ -841,7 +828,6 @@ struct DevicesView: View {
         undoManager?.registerUndo(withTarget: registry) { target in
             target.restoreTablet(snapshot)
             Self.reloadSettings(of: snapshot)
-            self.syncTools()
             self.registerTabletRemovalRedo(snapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))
@@ -857,15 +843,9 @@ struct DevicesView: View {
             else { return NSSound.beep() }
             Self.reloadSettings(of: newSnapshot)
             if self.selectedTabletID == newSnapshot.tablet.id { self.selectedTabletID = nil }
-            self.syncTools()
             self.registerTabletRemovalUndo(newSnapshot)
         }
         undoManager?.setActionName(String(localized: "Remove Tablet", comment: "Undo action name when removing a tablet"))
-    }
-
-    private func syncTools() {
-        guard let id = effectiveTabletID else { return }
-        registry.loadTools(forDevice: id)
     }
 
     /// Focuses the rename text field and selects its full contents so the user

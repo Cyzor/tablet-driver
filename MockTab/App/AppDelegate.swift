@@ -147,12 +147,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             selector: #selector(appDidResignActive),
             name: NSApplication.willResignActiveNotification,
             object: nil)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(syncPensInRange),
+            name: NSWindow.didChangeOcclusionStateNotification,
+            object: nil)
 
     }
 
     @objc
     private func appDidBecomeActive() {
         TabletManager.shared.appIsFrontmost = true
+        syncPensInRange()
         // Input Monitoring granted in System Settings since the last look:
         // open the tablets now, whichever window is showing.
         if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted {
@@ -160,6 +166,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         TabletManager.shared.recheckFreshAnswer()
         TabletManager.shared.refreshPermissionState()
+    }
+
+    /// A pen can have come or gone while no window was in view.
+    @objc
+    private func syncPensInRange() {
+        for context in TabletManager.shared.deviceContexts.values { context.syncPenIsNear() }
     }
 
     @objc

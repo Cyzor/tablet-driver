@@ -380,6 +380,17 @@ final class DeviceContext: ObservableObject, Identifiable {
     /// Serial ID (as hex string) of the tool currently in proximity, or nil.
     @Published var activeToolID: String? = nil
 
+    /// Whether the pen or mouse in `activeToolID` is in range and in use: false
+    /// for one resting on this tablet while another drives the pointer. That
+    /// ID can outlast its pen while no live pane shows; this follows the pen
+    /// whenever a window can show it.
+    @Published private(set) var penIsNear = false
+
+    func syncPenIsNear() {
+        let near = isConnected && injector.proximityForMain
+        if penIsNear != near { penIsNear = near }
+    }
+
     /// Last-seen pen/stylus point at tablet coordinates. Deliberately not
     /// @Published: TabletManager forwards every context.objectWillChange up
     /// to its own objectWillChange, which every SwiftUI view holding
@@ -728,6 +739,18 @@ final class DeviceContext: ObservableObject, Identifiable {
         // Before the tablet connects too: its settings can be edited while
         // it's away, and two rings' modes are stored apart.
         applyRotaryHardware()
+        injector.proximityChanged = { [weak self] in
+            Task { @MainActor in
+                // Nothing to redraw while drawing in another app, unless a
+                // window sits in view beside it.
+                guard TabletManager.shared.appIsFrontmost
+                    || NSApp.windows.contains(where: {
+                        $0.styleMask.contains(.titled) && $0.isVisible && $0.occlusionState.contains(.visible)
+                    })
+                else { return }
+                self?.syncPenIsNear()
+            }
+        }
     }
 
     /// Model-only construction: window-restore stubs and callers that predate

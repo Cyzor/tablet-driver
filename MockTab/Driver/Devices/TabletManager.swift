@@ -874,6 +874,7 @@ final class TabletManager: ObservableObject {
         context.teardownDriverLifecycleObservers()
         context.hasWiredDriverLifecycle = false
         context.isConnected = false
+        context.syncPenIsNear()
         context.connectionErrorMessage = nil
         context.transport = "—"
         context.batteryPercent = nil
