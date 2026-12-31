@@ -677,7 +677,7 @@ private final class GlidingMarkLayerView: NSView {
 
     // Unflipped, so the layer draws y-up and `apply` flips the mark once.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func isAccessibilityElement() -> Bool { false }
+    nonisolated override func isAccessibilityElement() -> Bool { false }
 
     /// Glides to `next` over `glide` seconds, so each glide ends about as
     /// the next mark arrives; zero places it at once.

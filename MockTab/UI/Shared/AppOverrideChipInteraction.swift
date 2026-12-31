@@ -149,7 +149,7 @@ struct ChipInteractionProxy: NSViewRepresentable {
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-        override var acceptsFirstResponder: Bool { false }
+        nonisolated override var acceptsFirstResponder: Bool { false }
 
         override func mouseDown(with event: NSEvent) {
             sawMouseDown = true
@@ -240,7 +240,7 @@ struct ChipInteractionProxy: NSViewRepresentable {
             beginDraggingSession(with: [item], event: event, source: self)
         }
 
-        func draggingSession(
+        nonisolated func draggingSession(
             _ session: NSDraggingSession,
             sourceOperationMaskFor context: NSDraggingContext
         ) -> NSDragOperation {
@@ -336,7 +336,7 @@ struct ChipRowDropZone: NSViewRepresentable {
 
         // Top-down, like the SwiftUI chip frames. Bottom-up only matched
         // while the chips sat centered; a visible scroll bar shifted them.
-        override var isFlipped: Bool { true }
+        nonisolated override var isFlipped: Bool { true }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
             // Never intercept clicks — this overlay exists only for drags.
@@ -452,7 +452,7 @@ struct ChipKeyboardProxy: NSViewRepresentable {
     class KeyView: NSView {
         var onLeft: (() -> Void)?
         var onRight: (() -> Void)?
-        override var acceptsFirstResponder: Bool { true }
+        nonisolated override var acceptsFirstResponder: Bool { true }
         // Tab reaches the bar, and its ring shows, only with keyboard
         // navigation on, as for any other control.
         override var canBecomeKeyView: Bool { NSApp.isFullKeyboardAccessEnabled }

@@ -124,13 +124,14 @@ final class ScratchpadNSView: NSView {
             CGAffineTransform(translationX: contentOffset.x, y: contentOffset.y))
     }
 
-    override var isOpaque: Bool { false }
-    override var acceptsFirstResponder: Bool { true }
+    // Constant answers, so AppKit may ask from any thread.
+    nonisolated override var isOpaque: Bool { false }
+    nonisolated override var acceptsFirstResponder: Bool { true }
 
     // Ring cursor: white halo + black stroke for visibility on any background color.
     private static let ringCursor: NSCursor = {
         let size: CGFloat = 20
-        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { @Sendable _ in
             let center = NSPoint(x: size / 2, y: size / 2)
             let path = NSBezierPath()
             path.appendArc(withCenter: center, radius: 7, startAngle: 0, endAngle: 360)
@@ -547,7 +548,7 @@ final class ScratchpadNSView: NSView {
 
     private func drawStroke(_ stroke: Stroke) {
         let points = stroke.points
-        let inkColor: NSColor = NSColor(name: nil) { appearance in
+        let inkColor: NSColor = NSColor(name: nil) { @Sendable appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return isDark ? .white : .black
         }

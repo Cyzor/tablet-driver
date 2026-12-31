@@ -113,7 +113,7 @@ struct CGCanvas: View {
     final class DrawingView: NSView {
         var draw: ((inout CGCanvas.Context, CGSize) -> Void)?
 
-        override var isFlipped: Bool { true }
+        nonisolated override var isFlipped: Bool { true }
 
         // A switch between light and dark, to a screen of another scale,
         // or to another accent color redraws.

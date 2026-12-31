@@ -86,7 +86,7 @@ final class PanIndicator {
     /// and backing scale, cached by NSImage.
     private static func moveGlyph(_ style: Style) -> NSImage {
         let size = baseSize * style.scale
-        return NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { @Sendable _ in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
             // One arm (up), then the inner corner to its right; rotated four
             // times clockwise to close the outline.

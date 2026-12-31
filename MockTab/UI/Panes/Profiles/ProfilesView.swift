@@ -1182,16 +1182,18 @@ private struct BackupFileDragSource: NSViewRepresentable {
                   let rep = content.bitmapImageRepForCachingDisplay(in: convert(bounds, to: content))
             else { return NSWorkspace.shared.icon(for: .json) }
             content.cacheDisplay(in: convert(bounds, to: content), to: rep)
-            return NSImage(size: bounds.size, flipped: false) { rect in
+            // Drawn whenever the drag needs it, on whichever thread that is.
+            nonisolated(unsafe) let picture = rep
+            return NSImage(size: bounds.size, flipped: false) { @Sendable rect in
                 guard let context = NSGraphicsContext.current?.cgContext else { return false }
                 context.addPath(backupTileShape.path(in: rect).cgPath)
                 context.clip()
-                rep.draw(in: rect)
+                picture.draw(in: rect)
                 return true
             }
         }
 
-        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        nonisolated func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
             .copy
         }
 
