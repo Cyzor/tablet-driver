@@ -78,7 +78,7 @@ enum ConfigurationImport {
             throw Failure(errorDescription: message(e))
         }
         let date = file.created ?? Date()
-        let connected = Set(manager.contexts.values.filter(\.isConnected).map(\.settings.devicePrefix))
+        let connected = Set(manager.deviceContexts.values.filter(\.isConnected).map(\.settings.devicePrefix))
         return PreparedImport(
             file: file,
             rows: ConfigurationArchive.plan(file, domain: settings, canonical: canonicalProductID),
@@ -148,7 +148,7 @@ enum ConfigurationImport {
     /// Reads every tablet's settings and lists again after they changed underneath.
     static func reload(_ manager: TabletManager) {
         DeviceRegistry.shared.reloadKnownTablets()
-        for context in manager.contexts.values {
+        for context in manager.deviceContexts.values {
             context.settings.reloadFromStore()
         }
     }
