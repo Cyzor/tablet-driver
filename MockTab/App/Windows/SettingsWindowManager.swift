@@ -117,32 +117,12 @@ final class SettingsWindowManager: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] ids, deviceContexts in
                 guard let self else { return }
-                // Close any open window whose device has just become a
-                // claimed companion — devices enumerate one at a time, so a
-                // puck/dongle that arrived before its owning tablet got a
-                // window while momentarily unowned, and a remembered remote
-                // can have one while it's away. The owner's window, which
-                // shows the companion's settings, takes its place. An
-                // ACK-40401 dongle window (only ever from an older build's
-                // saved state) is closed outright.
+                // While windows are being restored, the last step does this.
+                if !self.isRestoring { self.replaceCompanionWindows(connected: ids) }
+                // An ACK-40401 dongle window only ever comes from an older
+                // build's saved state.
                 for wc in self.windows {
-                    guard let pid = wc.productID else { continue }
-                    if let owner = DeviceCompanions.connectedCompanionOwner(
-                        forProductID: pid, connectedProductIDs: ids)
-                    {
-                        let frame = wc.window?.frame, ownerKey = self.resolveKey(forProductID: owner)
-                        wc.window?.close()
-                        // Nothing opens in between the windows being restored.
-                        guard !self.isRestoring else { continue }
-                        if self.window(for: ownerKey) == nil {
-                            let new = self.makeWindow(instanceKey: ownerKey, frame: frame)
-                            new.prepareTab(at: SettingsWindowController.Tab.buttons.rawValue)
-                            self.saveWindowState()
-                        }
-                        self.frontExistingWindow(forProductID: owner)
-                    } else if TabletManager.shared.isDongleRawProductID(pid) {
-                        wc.window?.close()
-                    }
+                    if let pid = wc.productID, TabletManager.shared.isDongleRawProductID(pid) { wc.window?.close() }
                 }
                 // Migrate a generic (no-device) default window to the first
                 // newly-connected tablet that doesn't already have a window —
@@ -658,17 +638,31 @@ final class SettingsWindowManager: ObservableObject {
         }
     }
 
+    /// Closes any window whose device is now a connected tablet's companion,
+    /// and brings up the tablet's, which shows the companion's settings.
+    /// Devices connect one at a time, so a remote can have a window of its own
+    /// before its tablet arrives, and a remembered one can while it's away.
+    private func replaceCompanionWindows(connected ids: [Int]) {
+        for wc in windows {
+            guard let pid = wc.productID,
+                let owner = DeviceCompanions.connectedCompanionOwner(forProductID: pid, connectedProductIDs: ids)
+            else { continue }
+            let frame = wc.window?.frame, ownerKey = resolveKey(forProductID: owner)
+            wc.window?.close()
+            if window(for: ownerKey) == nil {
+                let new = makeWindow(instanceKey: ownerKey, frame: frame)
+                new.prepareTab(at: SettingsWindowController.Tab.buttons.rawValue)
+                saveWindowState()
+            }
+            frontExistingWindow(forProductID: owner)
+        }
+    }
+
     private func regroupRestoredWindows(
         _ restored: [(wc: SettingsWindowController, entry: [String: Any])]
     ) {
-        // A remote that connected before its window was built still has one:
-        // only a later connection would close it.
-        let connected = TabletManager.shared.connectedProductIDs
-        for (wc, _) in restored where wc.toolID == nil {
-            if let pid = wc.productID, DeviceCompanions.isConnectedCompanion(productID: pid, connectedProductIDs: connected) {
-                wc.window?.close()
-            }
-        }
+        // For a remote that connected before its window was built.
+        replaceCompanionWindows(connected: TabletManager.shared.connectedProductIDs)
         // A pen removed meanwhile, or a remote that connected, has closed its
         // window; tabbing it below would show it again.
         let created = restored.filter { item in windows.contains { $0 === item.wc } }
