@@ -539,17 +539,40 @@ struct DevicesView: View {
     @ViewBuilder
     private func toolMenuEntries(_ tool: DeviceRegistry.KnownTool, deviceID: String?, inAllSection: Bool) -> some View {
         Button("Rename…") { beginToolEdit(tool, inAllSection: inAllSection) }
-        // Settings belong to a pen on one tablet, which the list of all pens
-        // doesn't name.
-        if let key = deviceID.flatMap(DeviceInstanceKey.init(stringValue:)) {
-            Button("Show Settings") { showTool(tool, key) }
-                .disabled(TabletManager.shared.isDongleRawProductID(key.productID))
+        // Settings belong to a pen on one tablet, so a pen in the list of all
+        // pens asks which when it has been used on several.
+        let tablets = registry.knownTablets.filter {
+            (inAllSection || $0.id == deviceID) && !TabletManager.shared.isDongleRawProductID($0.productID)
+                && toolEntry(tool, on: $0) != nil
+        }
+        if tablets.count > 1 {
+            Menu("Show Settings") {
+                ForEach(tablets) { tablet in
+                    Button(tablet.nickname) { showSettings(of: tool, on: tablet) }
+                }
+            }
+        } else {
+            Button("Show Settings") { tablets.first.map { showSettings(of: tool, on: $0) } }
+                .disabled(tablets.isEmpty)
         }
         Divider()
         Button("Remove from List…", role: .destructive) {
             pendingForgetTool = tool
             pendingForgetDeviceID = deviceID
         }
+    }
+
+    /// `tool` as `tablet` lists it: either end, under the tablet's own name for it.
+    private func toolEntry(
+        _ tool: DeviceRegistry.KnownTool, on tablet: DeviceRegistry.KnownTablet
+    ) -> DeviceRegistry.KnownTool? {
+        let settingsID = DeviceRegistry.settingsID(of: tool.id)
+        return registry.listedTools(for: tablet.instanceKey).first { DeviceRegistry.settingsID(of: $0.id) == settingsID }
+    }
+
+    private func showSettings(of tool: DeviceRegistry.KnownTool, on tablet: DeviceRegistry.KnownTablet) {
+        guard let entry = toolEntry(tool, on: tablet) else { return }
+        showTool(entry, tablet.instanceKey)
     }
 
     // MARK: - All Tools
